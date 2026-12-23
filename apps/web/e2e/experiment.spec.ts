@@ -53,7 +53,7 @@ test.describe("result, review, repeat, replicated", () => {
     await expect(card.locator(".thumbs img")).toBeVisible();   // evidence is public once accepted
     await expect(page.locator(".tag.testing")).toHaveText("Needs a repeat");
     await page.goto("/?sort=replication");
-    await expect(page.locator(".card").filter({ hasText: "Shampoo leftovers" })).toBeVisible();
+    await expect(page.locator("#board .card").filter({ hasText: "Shampoo leftovers" })).toBeVisible();
   });
 
   test("the maker cannot repeat their own run; another maker can", async () => {

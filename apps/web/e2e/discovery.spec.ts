@@ -4,7 +4,7 @@ import { person, signUpInUi } from "./helpers";
 test("board: search, category, sort and list view live in the URL and survive Back", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Small problems/ })).toBeVisible();
-  const cards = page.locator(".card");
+  const cards = page.locator("#board .card");
   await expect(cards).toHaveCount(21);
   await page.getByRole("button", { name: /Show more/ }).click();
   await expect(cards).toHaveCount(42);

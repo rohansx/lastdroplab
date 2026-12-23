@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { api, fmt, gain, message, when, type Challenge, type Run } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
@@ -22,13 +22,23 @@ export default function Review() {
   const [log, setLog] = useState<Entry[]>([]);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
+  const opened = useRef(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const admin = user?.role === "admin";
   const allowed = user && user.role !== "member";
 
   const load = useCallback(() => {
     if (!allowed) return;
-    api<Queue>("/review/queue").then(setQueue).catch((e) => setError(message(e)));
+    api<Queue>("/review/queue")
+      .then((q) => {
+        setQueue(q);
+        // Open on the first queue that has work, once, so an empty Briefs tab does not hide waiting runs.
+        if (!opened.current) {
+          opened.current = true;
+          if (!q.briefs.length) setTab(q.runs.length ? "Runs" : q.reports.length ? "Reports" : "Briefs");
+        }
+      })
+      .catch((e) => setError(message(e)));
     api<Entry[]>("/review/audit").then(setLog).catch((e) => setError(message(e)));
     api<Metrics>("/review/metrics").then(setMetrics).catch((e) => setError(message(e)));
     if (admin) api<Person[]>("/review/users").then(setPeople).catch((e) => setError(message(e)));

@@ -6,7 +6,7 @@ import { person, postRun } from "./helpers";
 test("360 px: board and workbench fit, the desk collapses and touch targets are big enough", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(page.locator("#board .card").first()).toBeVisible();
   await page.locator("#board .card h3 a").first().tap();
   await expect(page).toHaveURL(/\/c\/1$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

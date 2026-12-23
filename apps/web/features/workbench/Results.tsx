@@ -20,8 +20,8 @@ function unrankedReason(r: Run) {
   return "Needs reviewed evidence to be ranked.";
 }
 
-function RunCard({ run, rank, all, title, canRepeat, focused, onRepeat }: {
-  run: Run; rank?: number; all: Run[]; title: string; canRepeat: boolean; focused: boolean; onRepeat: () => void;
+function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepeat }: {
+  run: Run; rank?: number; all: Run[]; title: string; canRepeat: boolean; canReview: boolean; focused: boolean; onRepeat: () => void;
 }) {
   const g = gain(run);
   const repeats = all.filter((r) => r.repeat_of === run.id && r.state !== "pending" && r.state !== "rejected");
@@ -78,6 +78,7 @@ function RunCard({ run, rank, all, title, canRepeat, focused, onRepeat }: {
         {run.state !== "pending" && run.state !== "rejected" && (
           <Share path={`/c/${run.challenge}/results?run=${run.id}`} text={share} label={run.mine ? "Dare a friend to repeat it" : "Share"} />
         )}
+        {canReview && run.state === "pending" && !run.mine && <Link href="/review" className="btn">Review this run →</Link>}
         {!run.mine && <ReportButton kind="run" target={run.id} />}
       </div>
     </div>
@@ -109,7 +110,7 @@ export default function Results({ item, go, focus, reload }: PanelProps) {
   const rest = data.items.filter((r) => !ranked.has(r.id));
   const card = (run: Run, rank?: number, current = true) => (
     <RunCard key={run.id} run={run} rank={rank} all={data.items} title={item.title} focused={focus === run.id}
-      canRepeat={current && item.can.participate} onRepeat={() => go("test", `?repeat=${run.id}`)} />
+      canRepeat={current && item.can.participate} canReview={item.can.review} onRepeat={() => go("test", `?repeat=${run.id}`)} />
   );
   const board = (b: Ranking) => b.run_ids.map((id, i) => card(byId.get(id)!, i + 1, b.current));
   return (
