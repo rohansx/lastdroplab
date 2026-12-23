@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 
 import { label, stations, type Station } from "./stations";
 
@@ -14,6 +15,8 @@ const icons = [
 /** Isometric projection from the spec: x = 200 + 92(i − j), y = 84 + 53(i + j). */
 const project = (i: number, j: number) => [200 + 92 * (i - j), 84 + 53 * (i + j)];
 
+let unfolded = false;   // the phone visitor's choice, remembered while they move between stations
+
 /**
  * The four-station desk. It mirrors the tab row: the tabs carry keyboard focus, so the tiles are pointer
  * targets only and stay out of the tab order to avoid duplicate stops.
@@ -23,8 +26,19 @@ export default function Desk({ active, code, onSelect }: {
   code: string;
   onSelect: (station: Station) => void;
 }) {
+  // Below 600 px the desk starts folded so the content is on screen first; wider screens always show it.
+  const [wide, setWide] = useState(true);
+  const [open, setOpen] = useState(unfolded);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 601px)");
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   return (
-    <details className="desk" open>
+    <details className="desk" open={wide || open}
+      onToggle={(e) => { if (!wide) { unfolded = e.currentTarget.open; setOpen(unfolded); } }}>
       <summary>Workbench map</summary>
       <svg viewBox="0 0 400 325" stroke="#1e3541" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
         {stations.map((station, n) => {

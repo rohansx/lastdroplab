@@ -21,12 +21,22 @@ const kinds: [Run["kind"], string][] = [
   ["illustration", "Illustration · a concept, never ranked"],
 ];
 
+/** This panel only renders in the browser after the challenge has loaded, so reading storage here is safe. */
+function restore(key: string): Draft {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? { ...blank, ...JSON.parse(saved) } : blank;
+  } catch {
+    return blank;   // private mode or corrupt data: start from a blank sheet
+  }
+}
+
 export default function Test({ item, go }: PanelProps) {
   const repeatId = useSearchParams().get("repeat");
   const { user } = useAuth();
   const gate = useGate();
   const storageKey = `ldl.draft.${item.id}`;
-  const [draft, setDraft] = useState<Draft>(blank);
+  const [draft, setDraft] = useState<Draft>(() => restore(storageKey));
   const [designs, setDesigns] = useState<Design[]>([]);
   const [original, setOriginal] = useState<Run | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -34,21 +44,10 @@ export default function Test({ item, go }: PanelProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const uploaded = useRef(new Map<string, string>());   // file fingerprint -> asset id, so a retry never re-uploads
-  const restored = useRef(false);
   const protocol = item.protocol;
 
   // Unsaved readings survive reloads, sign-in redirects and lost connections.
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) setDraft({ ...blank, ...JSON.parse(saved) });
-    } catch {
-      // Private mode or corrupt data: start from a blank sheet.
-    }
-    restored.current = true;
-  }, [storageKey]);
-  useEffect(() => {
-    if (!restored.current) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(draft));
     } catch {
@@ -94,7 +93,6 @@ export default function Test({ item, go }: PanelProps) {
         revision_id: draft.revision || null, repeat_of: original?.id ?? null,
       });
       localStorage.removeItem(storageKey);
-      restored.current = false;
       go("results", `?run=${run.id}&posted=1`);
     } catch (e) {
       setError(message(e));

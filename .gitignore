@@ -13,3 +13,4 @@ apps/api/var/
 test-results/
 playwright-report/
 .pytest_cache/
+.next-e2e/

@@ -40,8 +40,7 @@ export default function MyLab() {
   }
   async function signOut() {
     await api("/auth/logout", "POST").catch(() => {});   // the cookie is cleared either way
-    setUser(null);
-    router.push("/");
+    window.location.assign("/");   // a full load, so no signed-in state lingers in memory
   }
   if (!user) return <p className="page muted">Checking your account…</p>;
   const list = (title: string, items: Challenge[], empty: string) => (

@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+import { person, signUpInUi } from "./helpers";
+
+test("board: search, category, sort and list view live in the URL and survive Back", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Small problems/ })).toBeVisible();
+  const cards = page.locator(".card");
+  await expect(cards).toHaveCount(21);
+  await page.getByRole("button", { name: /Show more/ }).click();
+  await expect(cards).toHaveCount(42);
+
+  await page.getByLabel("Search challenges").fill("spoon");
+  await expect(page).toHaveURL(/q=spoon/);
+  await expect(cards.first()).toContainText("spoon", { ignoreCase: true });
+  expect(await cards.count()).toBeLessThan(10);
+  await page.getByLabel("Search challenges").fill("zzzz-no-match");
+  await expect(page.getByText("No matches. Try another keyword or category.")).toBeVisible();
+  await page.getByLabel("Search challenges").fill("");
+
+  await page.getByRole("button", { name: "Bathroom" }).click();
+  await expect(page).toHaveURL(/category=Bathroom/);
+  await expect(cards.first().locator("small").nth(1)).toContainText("Bathroom");
+  await page.getByLabel("Sort").selectOption("newest");
+  await page.getByRole("button", { name: /List/ }).click();
+  await expect(page).toHaveURL(/view=list/);
+  const first = page.locator(".line a").first();
+  const title = (await first.textContent())!;
+  await first.click();
+  await expect(page).toHaveURL(/\/c\//);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(title.replace(/^#\S+ · /, ""));
+  await page.goBack();
+  await expect(page).toHaveURL(/category=Bathroom.*view=list|view=list.*category=Bathroom/);
+  await expect(page.locator(".line").first()).toContainText(title);
+});
+
+test("all 79 seeded challenges have stable URLs", async ({ request }) => {
+  for (const id of [1, 9, 40, 79]) {
+    const response = await request.get(`/c/${id}`);
+    expect(response.status()).toBe(200);
+  }
+  const page = await (await request.get("/api/v1/challenges?size=50&cursor=50")).json();
+  expect(page.total).toBeGreaterThanOrEqual(79);
+});
+
+test("workbench: tabs, desk tiles and URLs select the same station, with keyboard and Back", async ({ page }) => {
+  await page.goto("/c/2/nonsense");
+  await expect(page.getByRole("tab", { name: /Brief/ })).toHaveAttribute("aria-selected", "true");   // unknown -> brief
+  await page.locator('[data-station="results"]').click();
+  await expect(page).toHaveURL(/\/c\/2\/results$/);
+  await expect(page.getByRole("tab", { name: /Results/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toContainText("Results");
+
+  await page.getByRole("tab", { name: /Results/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/\/discuss$/);
+  await expect(page.getByRole("tab", { name: /Discuss/ })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(page).toHaveURL(/\/brief$/);
+  await page.keyboard.press("End");
+  await expect(page).toHaveURL(/\/discuss$/);
+  await page.goBack();
+  await expect(page.getByRole("tab", { name: /Brief/ })).toHaveAttribute("aria-selected", "true");
+  // Only the selected tab is a tab stop; the desk tiles are not.
+  expect(await page.locator('[role="tab"][tabindex="0"]').count()).toBe(1);
+});
+
+test("an upvote started as a guest is finished after sign-up, exactly once", async ({ page }) => {
+  await page.goto("/c/21");
+  const vote = page.locator('[role="tabpanel"] [data-signal="vote"]');
+  await expect(vote).toHaveText("↑ 0");
+  await vote.click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await signUpInUi(page, "voter");
+  await expect(page).toHaveURL(/\/c\/21$/);
+  await expect(vote).toHaveText("↑ 1");
+  await expect(vote).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(vote).toHaveText("↑ 1");
+  await vote.click();   // and it can be taken back
+  await expect(vote).toHaveText("↑ 0");
+});
+
+test("vote, follow and save are separate and show up privately in My lab", async ({ browser }) => {
+  const maker = await person(browser, "saver");
+  await maker.page.goto("/c/22");
+  await maker.page.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(maker.page.getByRole("button", { name: "✓ Following" })).toBeVisible();
+  await maker.page.getByRole("button", { name: "☆ Save" }).click();
+  await expect(maker.page.getByRole("button", { name: "★ Saved" })).toBeVisible();
+  await expect(maker.page.locator('[role="tabpanel"] [data-signal="vote"]')).toHaveText("↑ 0");
+  await maker.page.goto("/me");
+  const section = (name: string) => maker.page.locator("section").filter({ has: maker.page.getByRole("heading", { name }) });
+  await expect(section("Following").locator(".line")).toHaveCount(1);
+  await expect(section("Saved").locator(".line")).toHaveCount(1);
+  await expect(section("Upvoted").locator(".line")).toHaveCount(0);
+  await maker.context.close();
+});
+
+test("a failed vote rolls back and says why", async ({ browser }) => {
+  const maker = await person(browser, "offline");
+  await maker.page.goto("/c/23");
+  const vote = maker.page.locator('[role="tabpanel"] [data-signal="vote"]');
+  await expect(vote).toHaveText("↑ 0");
+  await maker.page.route("**/api/v1/challenges/23/vote", (route) => route.abort());
+  await vote.click();
+  await expect(maker.page.getByRole("alert").filter({ hasText: "offline" })).toBeVisible();
+  await expect(vote).toHaveText("↑ 0");
+  await expect(vote).toHaveAttribute("aria-pressed", "false");
+  await maker.context.close();
+});

@@ -1,4 +1,5 @@
 export default {
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",   // lets the e2e server run beside the dev server
   agentRules: false,
   experimental: { agentUpgrade: false },
   async rewrites() {

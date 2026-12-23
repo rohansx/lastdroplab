@@ -12,16 +12,21 @@ import Results from "./Results";
 import { label, stations, type Station } from "./stations";
 import Test from "./Test";
 
+// The route remounts this component when the station changes, so the loaded challenge and the pending
+// keyboard focus are kept here to avoid a loading flash and a lost focus ring.
+const loaded = new Map<string, ChallengeDetail>();
+let focusAfterMove: Station | null = null;
+
 export default function Workbench({ id, station }: { id: string; station: Station }) {
   const router = useRouter();
   const query = useSearchParams();
   const { user, ready } = useAuth();
-  const [item, setItem] = useState<ChallengeDetail | null>(null);
+  const [item, setItem] = useState<ChallengeDetail | null>(loaded.get(id) ?? null);
   const [error, setError] = useState<{ text: string; missing: boolean } | null>(null);
 
   const load = useCallback(() => {
     api<ChallengeDetail>(`/challenges/${id}`)
-      .then((data) => { setItem(data); setError(null); })
+      .then((data) => { loaded.set(id, data); setItem(data); setError(null); })
       .catch((e) => setError({ text: message(e), missing: e instanceof ApiError && e.status === 404 }));
   }, [id]);
   useEffect(() => {
@@ -40,9 +45,14 @@ export default function Workbench({ id, station }: { id: string; station: Statio
     if (to === undefined) return;
     e.preventDefault();
     const next = stations[(to + 4) % 4];
+    focusAfterMove = next;
     go(next);
-    requestAnimationFrame(() => document.getElementById(`tab-${next}`)?.focus());
   }
+  useEffect(() => {
+    if (focusAfterMove !== station || !item) return;
+    focusAfterMove = null;
+    document.getElementById(`tab-${station}`)?.focus();
+  }, [station, item]);
 
   if (error) {
     return (

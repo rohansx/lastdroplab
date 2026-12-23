@@ -1,0 +1,154 @@
+import { expect, test } from "@playwright/test";
+import { accept, person, postRun, reviewer, type Person } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("result, review, repeat, replicated", () => {
+  const challenge = "24";
+  let asha: Person, ravi: Person, editor: Person;
+  let original: string;
+
+  test.beforeAll(async ({ browser }) => {
+    [asha, ravi, editor] = [await person(browser, "asha"), await person(browser, "ravi"), await reviewer(browser)];
+  });
+  test.afterAll(async () => {
+    await Promise.all([asha, ravi, editor].map((p) => p.context.close()));
+  });
+
+  test("a maker describes a design and posts the golden fixture", async () => {
+    const page = asha.page;
+    await page.goto(`/c/${challenge}/test`);
+    await page.getByRole("button", { name: /Describe a new design/ }).click();
+    await page.getByLabel("Name").fill("Rack tilted 30°");
+    await page.getByLabel("What did you change?").fill("Raised the back of the rack by 4 cm.");
+    await page.getByRole("button", { name: "Save design" }).click();
+    await expect(page.getByLabel("Design under test")).toContainText("Rack tilted 30° · revision 1");
+
+    await page.getByLabel("Trial 1 baseline").fill("12");
+    await page.getByLabel("Trial 1 your design").fill("7");
+    await page.reload();   // the draft survives a reload
+    await expect(page.getByLabel("Trial 1 baseline")).toHaveValue("12");
+
+    original = await postRun(page, challenge);
+    const card = page.locator(`#run-${original}`);
+    await expect(card).toContainText("4 g less · 36.4%");
+    await expect(card).toContainText("Pending review");
+    await expect(page.getByRole("status").filter({ hasText: "Posted." })).toBeVisible();
+  });
+
+  test("a pending run is invisible to guests, even by direct link", async ({ page }) => {
+    await page.goto(`/c/${challenge}/results?run=${original}`);
+    await expect(page.getByText("No results yet. Be the first to measure it.")).toBeVisible();
+    expect((await page.request.get(`/api/v1/runs/${original}`)).status()).toBe(404);
+  });
+
+  test("a reviewer accepts it and it becomes the ranked result", async ({ page }) => {
+    await accept(editor, challenge);
+    await page.goto(`/c/${challenge}/results`);
+    const card = page.locator(`#run-${original}`);
+    await expect(card).toContainText("#1");
+    await expect(card).toContainText("Accepted");
+    await expect(card).toContainText("Rack tilted 30° revision 1");
+    await expect(card).toContainText("over 3 paired trials");
+    await expect(card.locator(".thumbs img")).toBeVisible();   // evidence is public once accepted
+    await expect(page.locator(".tag.testing")).toHaveText("Needs a repeat");
+    await page.goto("/?sort=replication");
+    await expect(page.locator(".card").filter({ hasText: "Shampoo leftovers" })).toBeVisible();
+  });
+
+  test("the maker cannot repeat their own run; another maker can", async () => {
+    await asha.page.goto(`/c/${challenge}/results`);
+    await expect(asha.page.getByRole("button", { name: /Repeat this test/ })).toHaveCount(0);
+
+    await ravi.page.goto(`/c/${challenge}/results`);
+    await ravi.page.getByRole("button", { name: /Repeat this test/ }).click();
+    await expect(ravi.page).toHaveURL(new RegExp(`/test\\?repeat=${original}`));
+    await expect(ravi.page.getByText(/Independent repeat of @asha/)).toBeVisible();
+    await expect(ravi.page.getByLabel("Design under test")).toBeDisabled();
+    const repeat = await postRun(ravi.page, challenge, [[12, 8], [11, 7], [10, 6.5]], `?repeat=${original}`);
+    await expect(ravi.page.locator(`#run-${repeat}`)).toContainText("Repeat · agrees");
+  });
+
+  test("accepting the agreeing repeat marks the challenge replicated and credits the tester", async ({ page }) => {
+    await accept(editor, challenge);
+    await page.goto(`/c/${challenge}`);
+    await expect(page.locator(".tag.replicated")).toHaveText("Replicated");
+    await page.goto(`/c/${challenge}/results`);
+    await expect(page.locator(`#run-${original}`)).toContainText("Repeated ×1");
+    await page.goto("/makers");
+    const row = page.locator("tr").filter({ hasText: `@${ravi.handle}` });
+    await expect(row.locator("td").nth(3)).toHaveText("1");   // repeats
+    await expect(row.locator("td").nth(4)).toHaveText("3");   // credit
+    await page.goto(`/u/${ravi.handle}`);
+    await expect(page.locator(".stats .north b")).toHaveText("1");
+    // The maker who was repeated hears about it.
+    await asha.page.goto("/me");
+    await expect(asha.page.getByText(/posted a repeat/)).toBeVisible();
+  });
+});
+
+test("invalid and incomplete readings are refused without losing the form", async ({ browser }) => {
+  const maker = await person(browser, "careful");
+  const page = maker.page;
+  await page.goto("/c/25/test");
+  await page.getByLabel("Trial 1 baseline").fill("9");
+  await page.getByLabel("Trial 1 your design").fill("4");
+  await page.getByLabel("Notes").fill("Only one trial so far.");
+  await page.getByLabel("Trial 2 baseline").fill("8");
+  await page.getByRole("button", { name: "Remove trial 3" }).click();
+  await page.getByRole("button", { name: /Post result/ }).click();   // trial 2 is half filled: browser validation stops it
+  await expect(page).toHaveURL(/\/c\/25\/test$/);
+  await page.getByRole("button", { name: "Remove trial 2" }).click();
+  await expect(page.getByText(/Add 2 more to be ranked/)).toBeVisible();
+  await page.getByRole("button", { name: /Post result/ }).click();
+  await expect(page).toHaveURL(/\/results\?run=/);
+  await expect(page.locator(".post").first()).toContainText("5 ml less · 55.6%");
+  await maker.context.close();
+});
+
+test("a lost connection keeps the readings and offers a retry", async ({ browser }) => {
+  const maker = await person(browser, "flaky");
+  const page = maker.page;
+  await page.goto("/c/26/test");
+  for (const n of [1, 2, 3]) {
+    await page.getByLabel(`Trial ${n} baseline`).fill("10");
+    await page.getByLabel(`Trial ${n} your design`).fill("6");
+  }
+  await page.getByLabel("Notes").fill("Dividers in the tray.");
+  await page.route("**/api/v1/runs", (route) => route.abort());
+  await page.getByRole("button", { name: /Post result/ }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "offline" })).toBeVisible();
+  await expect(page.getByLabel("Trial 3 your design")).toHaveValue("6");
+  await page.unroute("**/api/v1/runs");
+  await page.getByRole("button", { name: /Post result/ }).click();
+  await expect(page).toHaveURL(/\/results\?run=/);
+  const mine = await (await maker.context.request.get("/api/v1/me/lab")).json();
+  expect(mine.runs).toHaveLength(1);   // the retry did not create a duplicate
+  await maker.context.close();
+});
+
+test("decibel results show an absolute difference and no percentage", async ({ browser }) => {
+  const maker = await person(browser, "quiet");
+  await postRun(maker.page, "6", [[60, 54], [61, 55], [59, 53]]);
+  const card = maker.page.locator(".post").first();
+  await expect(card).toContainText("6 dB less");
+  await expect(card).not.toContainText("%");
+  await maker.context.close();
+});
+
+test("3D inspect loads on request, keeps the readings and falls back to the flat view", async ({ browser }) => {
+  const maker = await person(browser, "orbit");
+  const page = maker.page;
+  await page.goto("/c/1/test");
+  await page.getByLabel("Trial 1 baseline").fill("12");
+  await expect(page.locator("canvas")).toHaveCount(0);   // nothing 3D until asked
+  await page.getByRole("button", { name: /Inspect in 3D/ }).click();
+  await expect(page.locator(".viewer canvas").or(page.getByRole("button", { name: "Retry 3D" }))).toBeVisible();
+  await expect(page.getByText(/Nozzle height/)).toBeVisible();   // dimensions readable outside the canvas
+  await page.getByRole("button", { name: "35°" }).click();
+  await expect(page.getByText(/35° about the bowl centre/)).toBeVisible();
+  await page.getByRole("button", { name: /Flat view|Close/ }).click();
+  await expect(page.getByRole("img", { name: /spoon tilted 35 degrees/ })).toBeVisible();
+  await expect(page.getByLabel("Trial 1 baseline")).toHaveValue("12");
+  await maker.context.close();
+});
