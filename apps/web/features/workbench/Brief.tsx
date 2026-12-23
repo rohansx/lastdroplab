@@ -65,6 +65,15 @@ export default function Brief({ item, go, reload }: PanelProps) {
         {protocol?.method && (<><dt>How to test</dt><dd>{protocol.method}</dd></>)}
         <dt>Proposed by</dt>
         <dd>{item.author_handle ? <Link href={`/u/${item.author_handle}`}>@{item.author_handle}</Link> : "Last Drop Lab"}</dd>
+        {item.sponsor && (
+          <>
+            <dt>Sponsored by</dt>
+            <dd>
+              {item.sponsor_url ? <a href={item.sponsor_url} rel="sponsored nofollow noopener" target="_blank">{item.sponsor} ↗</a> : item.sponsor}
+              <span className="muted"> · Sponsors fund a brief. They cannot review results or change rankings.</span>
+            </dd>
+          </>
+        )}
         {item.best_percent !== null && item.best_percent > 0 && (
           <>
             <dt>Best so far</dt>

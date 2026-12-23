@@ -13,6 +13,7 @@ export type Challenge = {
   method: string; status: Status; review_note: string; help_wanted: boolean; published: string | null;
   created: string; author_handle: string | null; votes: number; comments: number; runs: number;
   best_percent: number | null; voted: boolean; saved: boolean; following: boolean;
+  sponsor: string; sponsor_url: string;   // a disclosed label only; never affects ranking
 };
 export type ChallengeDetail = Challenge & {
   protocol: Protocol | null; muted: boolean; can: { edit: boolean; review: boolean; participate: boolean };

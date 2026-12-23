@@ -30,6 +30,15 @@ test("a design keeps numbered revisions, and only its owner can add one", async 
   await expect(picker.locator("option:checked")).toHaveText("Stepped rim · revision 1");
   await owner.page.getByRole("button", { name: /Save current settings as a new revision/ }).click();
   await expect(picker.locator("option:checked")).toHaveText("Stepped rim · revision 2");
+  // The build sheet is a file a stranger can rebuild this exact revision from.
+  const [sheet] = await Promise.all([
+    owner.page.waitForEvent("download"),
+    owner.page.getByRole("link", { name: /Download build sheet/ }).click(),
+  ]);
+  expect(sheet.suggestedFilename()).toBe("Stepped-rim-build-sheet.json");
+  const built = JSON.parse((await (await import("node:fs/promises")).readFile(await sheet.path(), "utf8")));
+  expect(built.design).toBe("Stepped rim");
+  expect(built.revision.number).toBe(2);
   await expect(picker.locator("option", { hasText: "Stepped rim · revision 1" })).toHaveCount(1);   // the old one stays
 
   await visitor.page.goto("/c/35/test");

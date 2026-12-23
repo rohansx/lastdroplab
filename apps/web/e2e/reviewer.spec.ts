@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accept, evidence, person, postRun, reviewer } from "./helpers";
+import { accept, evidence, person, postRun, reviewer, admin } from "./helpers";
 
 test("share card: every challenge has a preview image and the tags that point at it", async ({ request }) => {
   const image = await request.get("/c/1/opengraph-image");
@@ -130,4 +130,28 @@ test("an accepted result reaches the home page and the weekly numbers", async ({
   await expect(tile("Tests started")).not.toHaveText("0");
   await expect(tile("Brief to test")).toHaveText(/%$/);
   await Promise.all([editor, maker].map((p) => p.context.close()));
+});
+
+test("an admin adds a disclosed sponsor to a brief; reviewers cannot", async ({ browser, page: guest }) => {
+  const host = await admin(browser);
+  await host.page.goto("/c/31");
+  await host.page.getByText("Reviewer tools").click();
+  await host.page.getByLabel(/Sponsor name/).fill("Acme Kitchenware");
+  await host.page.getByLabel("Sponsor link").fill("https://acme.example/lab");
+  await host.page.getByRole("button", { name: "Save sponsor" }).click();
+  await expect(host.page.getByText("Sponsored by", { exact: true })).toBeVisible();
+
+  await guest.goto("/c/31");
+  const link = guest.getByRole("link", { name: /Acme Kitchenware/ });
+  await expect(link).toHaveAttribute("rel", /sponsored/);
+  await expect(guest.getByText("They cannot review results or change rankings.")).toBeVisible();
+  await guest.goto("/?q=" + encodeURIComponent((await guest.title()).split(" · ")[0]) + "#board");
+  await expect(guest.locator("#board .card", { hasText: "Sponsored by Acme Kitchenware" })).toBeVisible();
+
+  const editor = await reviewer(browser);
+  await editor.page.goto("/c/31");
+  await editor.page.getByText("Reviewer tools").click();
+  await expect(editor.page.getByRole("button", { name: "Archive challenge" })).toBeVisible();
+  await expect(editor.page.getByLabel(/Sponsor name/)).toHaveCount(0);
+  await Promise.all([host, editor].map((p) => p.context.close()));
 });

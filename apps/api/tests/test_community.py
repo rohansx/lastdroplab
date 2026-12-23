@@ -218,3 +218,17 @@ def test_sign_in_attempts_are_throttled(monkeypatch, maker):
     attempt = lambda: maker.post(API + "/auth/login", json=dict(email="nobody-here@lab.test", password="wrong horse"))
     assert [attempt().status_code for _ in range(10)] == [401] * 10
     assert attempt().status_code == 429
+
+
+def test_sponsor_is_an_admin_only_disclosed_label_that_never_touches_ranking(admin, reviewer, guest):
+    before = guest.get(f"{C}/44").json()
+    assert before["sponsor"] == "" and before["sponsor_url"] == ""
+    body = dict(name="Acme Kitchenware", url="https://acme.example/lab")
+    assert reviewer.put(f"{API}/review/challenges/44/sponsor", json=body).status_code == 403
+    assert admin.put(f"{API}/review/challenges/44/sponsor", json=dict(body, url="javascript:alert(1)")).status_code == 422
+    assert admin.put(f"{API}/review/challenges/44/sponsor", json=body).status_code == 200
+    after = guest.get(f"{C}/44").json()
+    assert (after["sponsor"], after["sponsor_url"]) == ("Acme Kitchenware", "https://acme.example/lab")
+    assert {k: v for k, v in after.items() if "sponsor" not in k} == {k: v for k, v in before.items() if "sponsor" not in k}
+    assert admin.put(f"{API}/review/challenges/44/sponsor", json=dict(name="")).status_code == 200
+    assert guest.get(f"{C}/44").json()["sponsor_url"] == ""

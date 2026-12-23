@@ -1,12 +1,20 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { api, message, type ChallengeDetail } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 
 /** Archive or reopen a challenge from its own page. Shown to reviewers only; the server checks the role again. */
 export function LifecycleTools({ item, reload }: { item: ChallengeDetail; reload: () => void }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const { user } = useAuth();
   const canReopen = item.status === "replicated" || item.status === "archived";
+  function sponsor(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    api(`/review/challenges/${item.id}/sponsor`, "PUT", Object.fromEntries(new FormData(e.currentTarget)))
+      .then(reload).catch((e) => setError(message(e)));
+  }
   const send = (action: "archive" | "reopen") => () => {
     setError("");
     api(`/review/challenges/${item.id}`, "POST", { action, note }).then(reload).catch((e) => setError(message(e)));
@@ -23,6 +31,15 @@ export function LifecycleTools({ item, reload }: { item: ChallengeDetail; reload
         {item.status !== "archived" && <button type="button" onClick={send("archive")}>Archive challenge</button>}
         <span role="alert">{error}</span>
       </div>
+      {user?.role === "admin" && (
+        <form onSubmit={sponsor} key={item.sponsor + item.sponsor_url} style={{ marginTop: 14 }}>
+          <div className="split">
+            <label>Sponsor name (empty removes it)<input name="name" maxLength={60} defaultValue={item.sponsor} /></label>
+            <label>Sponsor link<input name="url" type="url" maxLength={200} placeholder="https://" defaultValue={item.sponsor_url} /></label>
+          </div>
+          <button className="mini">Save sponsor</button>
+        </form>
+      )}
     </details>
   );
 }

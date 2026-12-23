@@ -87,6 +87,23 @@ class Decision(BaseModel):
     note: text(600, 0) = ""
 
 
+class Sponsor(BaseModel):
+    name: text(60, 0) = ""       # empty removes the sponsor
+    url: text(200, 0) = ""
+
+
+@router.put("/challenges/{cid}/sponsor")
+def set_sponsor(cid: str, data: Sponsor, conn: Db, user: Admin) -> Row:
+    """A sponsor is a disclosed label on the brief. It touches nothing that decides rankings or review."""
+    get_challenge(conn, cid, user)
+    if data.url and not data.url.startswith("https://"):
+        raise HTTPException(422, "Sponsor links must start with https://")
+    values = dict(sponsor=data.name, sponsor_url=data.url if data.name else "")
+    conn.execute(challenges.update().where(challenges.c.id == cid).values(**values))
+    log(conn, user, "sponsor", cid, data.name or "removed")
+    return values
+
+
 @router.post("/runs/{rid}")
 def decide_run(rid: str, data: Decision, conn: Db, user: Reviewer) -> Row:
     run = conn.execute(select(runs).where(runs.c.id == rid)).mappings().first()

@@ -69,6 +69,8 @@ challenges = Table("challenges", metadata, _id(),
     Column("help_wanted", Boolean, nullable=False, default=False),  # author asked for help defining the metric
     Column("status", String, nullable=False, default="draft", index=True),
     Column("review_note", String, nullable=False, default=""),
+    Column("sponsor", String, nullable=False, default="", server_default=""),      # disclosed on the brief; never ranks
+    Column("sponsor_url", String, nullable=False, default="", server_default=""),
     Column("published", DateTime(timezone=True)), _at())
 protocols = Table("protocols", metadata, _id(),
     _fk("challenge", "challenges.id", nullable=False, index=True),

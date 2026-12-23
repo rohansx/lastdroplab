@@ -56,6 +56,14 @@ export default function DesignPicker({ challenge, designs, value, locked, params
         <p className="muted">
           <span className="tag">{approachLabel[chosen.approach]}</span> {chosen.description}
           {chosen.credits && <> Credit: {chosen.credits}.</>}
+          {" "}
+          {/* Everything a stranger needs to rebuild this exact revision, as one file to save or send. */}
+          <a download={`${chosen.title.replace(/[^\w-]+/g, "-")}-build-sheet.json`}
+            href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify({
+              challenge, design: chosen.title, by: chosen.owner_handle, approach: chosen.approach,
+              description: chosen.description, credits: chosen.credits,
+              revision: chosen.revisions.find((r) => r.id === value),
+            }, null, 2))}`}>Download build sheet ↓</a>
         </p>
       )}
       {!locked && !adding && (

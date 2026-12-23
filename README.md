@@ -70,6 +70,10 @@ The browser tests start their own API (port 8011) and web server (port 3100). If
 - Votes, follows and saves are separate. Votes never affect rankings. Credit on the Makers page comes from accepted results (1) and independent repeats (3).
 - Uploaded evidence is checked by content, re-encoded to strip metadata, and hidden until the run is accepted.
 
+## Sponsors and build sheets
+
+An admin can attach a sponsor name and https link to a brief from "Reviewer tools" on its page. It is shown as a disclosed label with `rel="sponsored"`; it has no effect on review or rankings. Every saved design revision has a "Download build sheet" link: a JSON file with the settings a stranger needs to rebuild it. There is no CAD export and no simulation queue.
+
 ## Database changes
 
 The schema is managed by Alembic and applied when the API starts. After changing a table in `lab/db.py`:

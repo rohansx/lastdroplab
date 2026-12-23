@@ -26,7 +26,7 @@ export function Card({ item, note }: { item: Challenge; note?: ReactNode }) {
         <Art item={item} />
       </div>
       <section>
-        <small>{item.category} / {num(item)}</small>
+        <small>{item.category} / {num(item)}{item.sponsor && ` · Sponsored by ${item.sponsor}`}</small>
         <h3><Link href={`/c/${item.id}`}>{item.title}</Link></h3>
         <span className="muted">{item.metric || "Measurement to be defined"}</span>
         {note && <p className="dare">{note}</p>}
