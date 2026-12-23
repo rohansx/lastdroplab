@@ -189,6 +189,10 @@ export default function Review() {
         {tab === "History" && (log.length ? log.map((a) => (
           <div key={a.id} className="line">
             <span style={{ flex: 1 }}><b>{a.action}</b> · {a.target}{a.detail && ` · ${a.detail}`}</span>
+            {a.action === "report.upheld" && a.target.startsWith("comment:") && (
+              <button type="button" className="mini" title="The appeal path: put the hidden comment back"
+                onClick={decide(`/review/comments/${a.target.slice(8)}/restore`, {})}>Restore comment</button>
+            )}
             <small>@{a.handle}</small><small>{when(a.created)}</small>
           </div>
         )) : <p>No decisions recorded yet.</p>)}

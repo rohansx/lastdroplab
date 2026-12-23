@@ -153,6 +153,8 @@ footer { margin-top: 42px; border-top: 1px solid var(--line); }
   .line small { display: none; }
   .post.reply { margin-left: 12px; }
   h2 { font-size: 29px; }
+  .tabs { flex-wrap: nowrap; gap: 6px; }                     /* four stations on one row */
+  .tabs [role="tab"] { padding-inline: 12px; white-space: nowrap; }
   .viewer { height: 280px; }
 }
 @media (prefers-reduced-motion: reduce) {
