@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+import { stations, type Station } from "../../../../features/workbench/stations";
+import Workbench from "../../../../features/workbench/Workbench";
+import { fetchChallenge } from "../../../../lib/server";
+
+type Props = { params: Promise<{ id: string; station?: string[] }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const item = await fetchChallenge(id);   // public data only: no cookie is forwarded
+  if (!item) return { title: "Challenge" };
+  const won = item.best_percent && item.best_percent > 0 ? `Best result so far: ${Math.round(item.best_percent)}% better. ` : "";
+  const description = `${won}${item.brief} Measured by: ${item.metric}. Can you repeat it?`;
+  return { title: item.title, description, openGraph: { title: item.title, description }, alternates: { canonical: `/c/${id}` } };
+}
+
+export default async function Page({ params }: Props) {
+  const { id, station } = await params;
+  const wanted = station?.[0] as Station | undefined;
+  // Unknown stations fall back to the brief.
+  return <Workbench id={id} station={wanted && stations.includes(wanted) ? wanted : "brief"} />;
+}

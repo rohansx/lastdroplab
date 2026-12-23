@@ -1,0 +1,150 @@
+"use client";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { api, fmt, gain, message, when, type Ranking, type Run } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
+import { approachLabel } from "./DesignPicker";
+import { ReportButton, Share } from "./Share";
+import type { PanelProps } from "./Workbench";
+
+const kindLabel = { physical: "Physical tests", simulation: "Simulations", illustration: "Illustrations" };
+const stateLabel = { pending: "Pending review", accepted: "Accepted", rejected: "Not accepted", conflict: "Conflicting repeat" };
+
+function unrankedReason(r: Run) {
+  if (r.state === "pending") return "Waiting for a reviewer.";
+  if (r.state === "rejected") return r.review_note || "Not accepted.";
+  if (r.state === "conflict") return "Disagrees with the run it repeats. Kept visible on purpose.";
+  if (r.kind === "illustration") return "Illustrations are never ranked.";
+  if (r.pairs.length < r.min_pairs) return `Needs ${r.min_pairs} paired trials to be ranked.`;
+  return "Needs reviewed evidence to be ranked.";
+}
+
+function RunCard({ run, rank, all, title, canRepeat, focused, onRepeat }: {
+  run: Run; rank?: number; all: Run[]; title: string; canRepeat: boolean; focused: boolean; onRepeat: () => void;
+}) {
+  const g = gain(run);
+  const repeats = all.filter((r) => r.repeat_of === run.id && r.state !== "pending" && r.state !== "rejected");
+  const agreed = repeats.filter((r) => r.agrees).length;
+  const share = g.better
+    ? `I got ${g.percent ?? g.text} on “${title}” at Last Drop Lab. Can you repeat it?`
+    : `My test on “${title}” did not beat the baseline. Can you do better?`;
+  return (
+    <div className={`post ${focused ? "target" : ""}`} id={`run-${run.id}`}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <small>
+          {rank && <>#{rank} · </>}
+          <Link href={`/u/${run.performer}`}>@{run.performer}</Link> · {when(run.created)}
+        </small>
+        <span className="row">
+          {agreed > 0 && <span className="tag replicated">Repeated ×{agreed}</span>}
+          {run.repeat_of && <span className="tag">{run.agrees ? "Repeat · agrees" : "Repeat · disagrees"}</span>}
+          <span className={`tag ${run.state}`}>{stateLabel[run.state]}</span>
+        </span>
+      </div>
+      <p className="big">{g.text}{g.percent && <> · {g.percent}</>}</p>
+      <p>
+        {run.design_title
+          ? <><b>{run.design_title}</b> revision {run.revision_number} · {approachLabel[run.approach as keyof typeof approachLabel]}</>
+          : <b>Quick comparison</b>}
+        <br />
+        Mean {fmt(run.baseline)} → {fmt(run.variant)} {run.unit} over {run.pairs.length} paired trial{run.pairs.length === 1 ? "" : "s"} ·
+        spread {fmt(run.spread[0])} / {fmt(run.spread[1])} · method v{run.protocol_version}
+      </p>
+      <details>
+        <summary className="muted">Raw trials and notes</summary>
+        <table>
+          <thead><tr><th>Trial</th><th>Baseline</th><th>Design</th></tr></thead>
+          <tbody>{run.pairs.map(([b, v], i) => <tr key={i}><td>{i + 1}</td><td>{b}</td><td>{v}</td></tr>)}</tbody>
+        </table>
+        <p>{run.notes}</p>
+      </details>
+      {run.evidence.length > 0 && (
+        <div className="thumbs">
+          {run.evidence.map((e) => (
+            <a key={e.id} href={`/api/v1/assets/${e.id}`} target="_blank" rel="noopener">
+              {e.mime.startsWith("image/")
+                ? <img src={`/api/v1/assets/${e.id}`} alt={`Evidence: ${e.name || "photo"}`} loading="lazy" />
+                : <span className="tag">{e.mime === "video/mp4" ? "▶ Video" : "◈ 3D model"}</span>}
+            </a>
+          ))}
+        </div>
+      )}
+      {!rank && <p className="muted">{unrankedReason(run)}</p>}
+      <div className="row" style={{ marginTop: 10 }}>
+        {canRepeat && run.state === "accepted" && !run.mine && !run.repeat_of && (
+          <button type="button" onClick={onRepeat}>⟳ Repeat this test</button>
+        )}
+        {run.state !== "pending" && run.state !== "rejected" && (
+          <Share path={`/c/${run.challenge}/results?run=${run.id}`} text={share} label={run.mine ? "Dare a friend to repeat it" : "Share"} />
+        )}
+        {!run.mine && <ReportButton kind="run" target={run.id} />}
+      </div>
+    </div>
+  );
+}
+
+export default function Results({ item, go, focus, reload }: PanelProps) {
+  const posted = useSearchParams().get("posted");
+  const { user } = useAuth();
+  const [data, setData] = useState<{ items: Run[]; rankings: Ranking[] } | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    api<{ items: Run[]; rankings: Ranking[] }>(`/challenges/${item.id}/runs`)
+      .then((d) => { setData(d); setError(""); })
+      .catch((e) => setError(message(e)));
+  }, [item.id]);
+  useEffect(load, [load, user?.id]);
+  useEffect(() => {
+    if (posted) reload();   // refresh the tab count after posting
+  }, [posted, reload]);
+  useEffect(() => {
+    if (data && focus) document.getElementById(`run-${focus}`)?.scrollIntoView({ block: "center" });
+  }, [data, focus]);
+
+  if (error) return <><p role="alert">{error}</p><button type="button" onClick={load}>Retry</button></>;
+  if (!data) return <p className="muted">Loading results…</p>;
+  const byId = new Map(data.items.map((r) => [r.id, r]));
+  const ranked = new Set(data.rankings.flatMap((b) => b.run_ids));
+  const rest = data.items.filter((r) => !ranked.has(r.id));
+  const card = (run: Run, rank?: number, current = true) => (
+    <RunCard key={run.id} run={run} rank={rank} all={data.items} title={item.title} focused={focus === run.id}
+      canRepeat={current && item.can.participate} onRepeat={() => go("test", `?repeat=${run.id}`)} />
+  );
+  const board = (b: Ranking) => b.run_ids.map((id, i) => card(byId.get(id)!, i + 1, b.current));
+  return (
+    <>
+      {posted && focus && byId.get(focus)?.mine && (
+        <div className="callout warm" role="status">
+          <b>Posted.</b> A reviewer will check it before it appears publicly. Until then only you can see it.
+        </div>
+      )}
+      <h3>Results</h3>
+      <p className="muted">
+        Rankings only compare reviewed, evidence-backed runs under the same method. Votes never affect them.
+      </p>
+      {data.rankings.filter((b) => b.current).map((b) => (
+        <section key={b.kind} aria-label={`${kindLabel[b.kind]} ranking`}>
+          <small>{kindLabel[b.kind]} · method v{b.protocol_version}</small>
+          {board(b)}
+        </section>
+      ))}
+      {rest.length > 0 && (
+        <section aria-label="Other runs">
+          <small>Not ranked</small>
+          {rest.map((r) => card(r))}
+        </section>
+      )}
+      {!data.items.length && <p>No results yet. Be the first to measure it.</p>}
+      {data.rankings.filter((b) => !b.current).map((b) => (
+        <details key={`${b.protocol_version}-${b.kind}`}>
+          <summary className="label">Historical · method v{b.protocol_version} · {kindLabel[b.kind]}</summary>
+          {board(b)}
+        </details>
+      ))}
+      {item.can.participate && (
+        <p><button type="button" className="orange" onClick={() => go("test")}>Add a result →</button></p>
+      )}
+    </>
+  );
+}

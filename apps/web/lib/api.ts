@@ -1,35 +1,95 @@
+export type User = { id: string; handle: string; role: "member" | "reviewer" | "admin"; bio: string };
+export type Status = "draft" | "submitted" | "open" | "testing" | "replicated" | "archived";
+export type Protocol = {
+  id: string; version: number; metric: string; unit: string; direction: "lower" | "higher";
+  scale: "ratio" | "interval"; method: string; constraints: string; min_pairs: number;
+  tolerance: number | null; evidence_required: boolean; created: string;
+};
 export type Challenge = {
-  id: string;
-  title: string;
-  category: string;
-  brief: string;
-  method: string;
-  metric: string;
-  votes: number;
-  voted: boolean;
+  id: string; legacy: number | null; title: string; category: string; metric: string; brief: string;
+  method: string; status: Status; review_note: string; help_wanted: boolean; published: string | null;
+  created: string; author_handle: string | null; votes: number; comments: number; runs: number;
+  best_percent: number | null; voted: boolean; saved: boolean; following: boolean;
 };
-export type Entry = {
-  id: number;
-  body: string;
-  kind: "run" | "comment";
-  baseline: number | null;
-  variant: number | null;
+export type ChallengeDetail = Challenge & {
+  protocol: Protocol | null; muted: boolean; can: { edit: boolean; review: boolean; participate: boolean };
 };
-export async function request<T>(
-  path = "",
-  method = "GET",
-  data?: unknown,
-): Promise<T> {
-  const response = await fetch("/api/v1/challenges" + path, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!response.ok)
-    throw Error(
-      response.status === 422
-        ? "Check your fields. Use positive readings or zero."
-        : "Request failed. Check the API and retry.",
-    );
-  return response.json();
+export type Page = { items: Challenge[]; total: number; next_cursor: number | null };
+export type Evidence = { id: string; mime: string; name: string; state: string };
+export type Run = {
+  id: string; challenge: string; challenge_title?: string; performer: string; mine: boolean;
+  kind: "physical" | "simulation" | "illustration"; state: "pending" | "accepted" | "rejected" | "conflict";
+  review_note: string; notes: string; pairs: [number, number][]; baseline: number; variant: number;
+  improvement: number; percent: number | null; agrees: boolean | null; repeat_of: string | null;
+  revision: string | null; revision_number: number | null; design_title: string | null; design_id: string | null;
+  approach: string | null; protocol_version: number; unit: string; direction: "lower" | "higher";
+  min_pairs: number; evidence: Evidence[]; ranked: boolean; spread: [number, number]; created: string;
+};
+export type Ranking = { protocol_version: number; kind: Run["kind"]; current: boolean; run_ids: string[] };
+export type Revision = { id: string; number: number; params: Record<string, string | number>; notes: string };
+export type Design = {
+  id: string; title: string; description: string; approach: "human" | "ai" | "nature"; credits: string;
+  parent: string | null; owner_handle: string; mine: boolean; revisions: Revision[];
+};
+export type Comment = {
+  id: string; parent: string | null; run: string | null; created: string; pinned: boolean; edited: boolean;
+  state: "visible" | "hidden" | "deleted"; helpful: number; reacted: boolean; body: string; author: string;
+  author_role: string; mine: boolean;
+};
+export type Note = { id: number; text: string; link: string; read: boolean; created: string };
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+const fallback: Record<number, string> = {
+  401: "Sign in to continue.",
+  403: "You are not allowed to do that.",
+  404: "We could not find that.",
+  409: "That changed while you were away. Reload and try again.",
+  422: "Check the highlighted fields and try again.",
+  429: "Slow down a little and try again in a moment.",
+};
+
+/** One typed entry point for every request. Throws ApiError with a message that is safe to show. */
+export async function api<T>(path: string, method = "GET", data?: unknown): Promise<T> {
+  let response: Response;
+  const form = data instanceof FormData;
+  try {
+    response = await fetch("/api/v1" + path, {
+      method,
+      headers: data && !form ? { "Content-Type": "application/json" } : undefined,
+      body: form ? data : data ? JSON.stringify(data) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "You appear to be offline. Your work is still here, so retry when you are back.");
+  }
+  if (response.status === 204) return undefined as T;
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : null;
+    throw new ApiError(response.status, detail ?? fallback[response.status] ?? "Something went wrong. Please retry.");
+  }
+  return body as T;
+}
+
+export const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please retry.");
+
+/** Display rounding only. Stored values are never rounded. */
+export const fmt = (n: number) => String(Number(n.toPrecision(4)));
+/** Percentages show one decimal at most: 36.4%. */
+export const pct = (n: number) => `${Math.round(Math.abs(n) * 10) / 10}%`;
+export const num = (c: { legacy: number | null }) => (c.legacy ? String(c.legacy).padStart(3, "0") : "NEW");
+export const when = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+/** "4 g less" for lower-is-better, "4 cm more" for higher-is-better. */
+export function gain(r: Pick<Run, "improvement" | "unit" | "direction" | "percent">) {
+  const size = fmt(Math.abs(r.improvement)) + (r.unit ? " " + r.unit : "");
+  const better = r.improvement > 0;
+  const word = r.improvement === 0 ? "no change" : (r.direction === "lower") === better ? "less" : "more";
+  const text = r.improvement === 0 ? word : `${size} ${word}`;
+  return { text, better, percent: r.percent === null ? null : pct(r.percent) };
 }

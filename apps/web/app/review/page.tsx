@@ -1,0 +1,184 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { api, fmt, gain, message, when, type Challenge, type Run } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
+
+type Report = { id: string; kind: string; target: string; reason: string; reporter_handle: string; excerpt: string; challenge: string };
+type Queue = { briefs: Challenge[]; runs: Run[]; reports: Report[] };
+type Person = { id: string; handle: string; email: string; role: string; status: string };
+type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
+const tabs = ["Briefs", "Runs", "Reports", "People", "History"] as const;
+
+export default function Review() {
+  const { user, ready } = useAuth();
+  const [tab, setTab] = useState<(typeof tabs)[number]>("Briefs");
+  const [queue, setQueue] = useState<Queue | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [log, setLog] = useState<Entry[]>([]);
+  const [error, setError] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const admin = user?.role === "admin";
+  const allowed = user && user.role !== "member";
+
+  const load = useCallback(() => {
+    if (!allowed) return;
+    api<Queue>("/review/queue").then(setQueue).catch((e) => setError(message(e)));
+    api<Entry[]>("/review/audit").then(setLog).catch((e) => setError(message(e)));
+    if (admin) api<Person[]>("/review/users").then(setPeople).catch((e) => setError(message(e)));
+  }, [allowed, admin]);
+  useEffect(load, [load]);
+
+  // Every decision goes through here: send it, then refresh the queue from the server.
+  const decide = (path: string, body: Record<string, unknown>, method = "POST") => () => {
+    setError("");
+    api(path, method, body).then(load).catch((e) => setError(message(e)));
+  };
+  const note = (key: string, placeholder: string) => (
+    <input aria-label={placeholder} placeholder={placeholder} value={notes[key] ?? ""} maxLength={600}
+      onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} />
+  );
+
+  if (!ready) return <p className="page muted">Checking your account…</p>;
+  if (!allowed) {
+    return (
+      <div className="page"><div className="panel narrow">
+        <h2>Reviewers only</h2>
+        <p>This desk is for editors who publish briefs and check evidence. <Link href="/">Back to the board</Link></p>
+      </div></div>
+    );
+  }
+  const counts: Record<string, number | undefined> = {
+    Briefs: queue?.briefs.length, Runs: queue?.runs.length, Reports: queue?.reports.length,
+  };
+  return (
+    <div className="page">
+      <div className="panel">
+        <small>Review desk</small>
+        <h2 style={{ margin: "12px 0 18px" }}>Queue</h2>
+        <div className="row tabs" role="tablist" aria-label="Review queues">
+          {tabs.filter((t) => t !== "People" || admin).map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>
+              {t} {counts[t] ?? ""}
+            </button>
+          ))}
+        </div>
+        <p role="alert">{error}</p>
+
+        {tab === "Briefs" && (queue?.briefs.length ? queue.briefs.map((b) => (
+          <div key={b.id} className="post">
+            <small>{b.category} · @{b.author_handle} · {when(b.created)}</small>
+            <h3 style={{ marginTop: 8 }}><Link href={`/c/${b.id}`}>{b.title}</Link></h3>
+            <p>{b.brief}</p>
+            {b.help_wanted && <p className="tag pending">Author asked for help defining the measurement</p>}
+            <label>Measurement, with the unit in brackets
+              <input defaultValue={b.metric} maxLength={100} placeholder="Leak (g)"
+                onChange={(e) => setNotes({ ...notes, [`metric-${b.id}`]: e.target.value })} />
+            </label>
+            <label>Test method
+              <textarea defaultValue={b.method} maxLength={1200}
+                onChange={(e) => setNotes({ ...notes, [`method-${b.id}`]: e.target.value })} />
+            </label>
+            {note(`brief-${b.id}`, "Reason, if you request changes")}
+            <div className="row">
+              <button type="button" className="orange" onClick={decide(`/review/challenges/${b.id}`, {
+                action: "publish", metric: notes[`metric-${b.id}`] ?? b.metric, method: notes[`method-${b.id}`] ?? b.method })}>
+                Publish
+              </button>
+              <button type="button" onClick={decide(`/review/challenges/${b.id}`, { action: "request_changes", note: notes[`brief-${b.id}`] ?? "" })}>
+                Request changes
+              </button>
+              <button type="button" className="plain" onClick={decide(`/review/challenges/${b.id}`, { action: "archive", note: notes[`brief-${b.id}`] ?? "" })}>
+                Archive
+              </button>
+            </div>
+          </div>
+        )) : <p>No briefs are waiting.</p>)}
+
+        {tab === "Runs" && (queue?.runs.length ? queue.runs.map((r) => (
+          <div key={r.id} className="post">
+            <small>@{r.performer} · {r.kind} · {when(r.created)}</small>
+            <h3 style={{ marginTop: 8 }}><Link href={`/c/${r.challenge}/results?run=${r.id}`}>{r.challenge_title}</Link></h3>
+            <p className="big">{gain(r).text}{gain(r).percent && ` · ${gain(r).percent}`}</p>
+            <p>
+              {r.pairs.map(([b, v]) => `${b}→${v}`).join("  ·  ")} {r.unit} · mean {fmt(r.baseline)} → {fmt(r.variant)}
+              {r.pairs.length < r.min_pairs && <> · <b>fewer than {r.min_pairs} pairs, will not be ranked</b></>}
+            </p>
+            {r.repeat_of && (
+              <p className={`tag ${r.agrees ? "accepted" : "conflict"}`}>
+                Repeat · {r.agrees ? "agrees with the original" : "disagrees: accepting records a visible conflict"}
+              </p>
+            )}
+            <p>{r.notes}</p>
+            <div className="thumbs">
+              {r.evidence.map((e) => (
+                <a key={e.id} href={`/api/v1/assets/${e.id}`} target="_blank" rel="noopener">
+                  {e.mime.startsWith("image/") ? <img src={`/api/v1/assets/${e.id}`} alt={`Evidence ${e.name}`} /> : <span className="tag">{e.mime}</span>}
+                </a>
+              ))}
+              {!r.evidence.length && <span className="muted">No evidence attached.</span>}
+            </div>
+            {r.mine ? <p className="muted">This is your own run. Another reviewer has to check it.</p> : (
+              <>
+                {note(`run-${r.id}`, "Reason, if you do not accept it")}
+                <div className="row">
+                  <button type="button" className="orange" onClick={decide(`/review/runs/${r.id}`, { action: "accept" })}>Accept</button>
+                  <button type="button" onClick={decide(`/review/runs/${r.id}`, { action: "reject", note: notes[`run-${r.id}`] ?? "" })}>Do not accept</button>
+                </div>
+              </>
+            )}
+          </div>
+        )) : <p>No runs are waiting.</p>)}
+
+        {tab === "Reports" && (queue?.reports.length ? queue.reports.map((r) => (
+          <div key={r.id} className="post">
+            <small>{r.kind} reported by @{r.reporter_handle}</small>
+            <p><b>{r.reason}</b></p>
+            <p>“{r.excerpt}”</p>
+            <p><Link href={`/c/${r.challenge}/${r.kind === "comment" ? `discuss?comment=${r.target}` : r.kind === "run" ? `results?run=${r.target}` : ""}`}>Open in context ↗</Link></p>
+            {note(`report-${r.id}`, "Decision note (required)")}
+            <div className="row">
+              <button type="button" className="orange" onClick={decide(`/review/reports/${r.id}`, { action: "uphold", note: notes[`report-${r.id}`] ?? "" })}>
+                Uphold and {r.kind === "comment" ? "hide" : r.kind === "run" ? "reject run" : "archive"}
+              </button>
+              <button type="button" onClick={decide(`/review/reports/${r.id}`, { action: "dismiss", note: notes[`report-${r.id}`] ?? "" })}>Dismiss</button>
+            </div>
+          </div>
+        )) : <p>No open reports.</p>)}
+
+        {tab === "People" && admin && (
+          <table>
+            <thead><tr><th>Maker</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+            <tbody>
+              {people.map((p) => (
+                <tr key={p.id}>
+                  <td><Link href={`/u/${p.handle}`}>@{p.handle}</Link></td>
+                  <td>{p.email}</td>
+                  <td>
+                    <select aria-label={`Role for ${p.handle}`} value={p.role} disabled={p.id === user!.id}
+                      onChange={(e) => decide(`/review/users/${p.id}`, { role: e.target.value }, "PATCH")()}>
+                      {["member", "reviewer", "admin"].map((r) => <option key={r}>{r}</option>)}
+                    </select>
+                  </td>
+                  <td>
+                    <button type="button" className="mini" disabled={p.id === user!.id}
+                      onClick={decide(`/review/users/${p.id}`, { status: p.status === "active" ? "suspended" : "active" }, "PATCH")}>
+                      {p.status === "active" ? "Suspend" : "Reinstate"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {tab === "History" && (log.length ? log.map((a) => (
+          <div key={a.id} className="line">
+            <span style={{ flex: 1 }}><b>{a.action}</b> · {a.target}{a.detail && ` · ${a.detail}`}</span>
+            <small>@{a.handle}</small><small>{when(a.created)}</small>
+          </div>
+        )) : <p>No decisions recorded yet.</p>)}
+      </div>
+    </div>
+  );
+}

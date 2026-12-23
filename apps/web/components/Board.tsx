@@ -1,0 +1,154 @@
+"use client";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { api, message, num, pct, type Challenge, type Page } from "../lib/api";
+import { useAuth, useRefresh } from "../lib/auth";
+import Art, { groups, tint } from "./Art";
+import { VoteButton } from "./Signals";
+
+const sorts = [
+  ["featured", "Featured"], ["votes", "Most voted"], ["newest", "Newest"],
+  ["discussed", "Most discussed"], ["replication", "Needs replication"],
+];
+export const statusLabel: Record<string, string> = {
+  open: "Open", testing: "Needs a repeat", replicated: "Replicated", draft: "Draft", submitted: "In review",
+  archived: "Archived",
+};
+// Pages already loaded, per query, so Back returns to the same cards and scroll position.
+const cache = new Map<string, Page>();
+
+export function Card({ item }: { item: Challenge }) {
+  return (
+    <article className="card">
+      <div className="art" style={{ background: tint(item) }}>
+        <small className="status">● {statusLabel[item.status]}</small>
+        <Art item={item} />
+      </div>
+      <section>
+        <small>{item.category} / {num(item)}</small>
+        <h3><Link href={`/c/${item.id}`}>{item.title}</Link></h3>
+        <span className="muted">{item.metric || "Measurement to be defined"}</span>
+        <div className="row">
+          <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
+          <Link href={`/c/${item.id}/discuss`} className="btn plain">{item.comments} comments</Link>
+          {item.best_percent !== null && item.best_percent > 0 ? (
+            <span className="win" title="Best accepted physical result against baseline">{pct(item.best_percent)} better</span>
+          ) : (
+            <span aria-hidden="true">↗</span>
+          )}
+        </div>
+      </section>
+    </article>
+  );
+}
+
+export function Line({ item }: { item: Challenge }) {
+  return (
+    <div className="line">
+      <Link href={`/c/${item.id}`}>#{num(item)} · {item.title}</Link>
+      <small>{item.category}</small>
+      <span className="muted">{statusLabel[item.status]}</span>
+      <span className="muted">{item.comments} replies</span>
+      <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
+    </div>
+  );
+}
+
+export default function Board() {
+  const router = useRouter();
+  const path = usePathname();
+  const query = useSearchParams();
+  const { user } = useAuth();
+  const get = (key: string, fallback = "") => query.get(key) ?? fallback;
+  const [q, category, sort, view] = [get("q"), get("category"), get("sort", "featured"), get("view", "cards")];
+  const key = new URLSearchParams({ q, category, sort }).toString();
+  const [page, setPage] = useState<Page | null>(cache.get(key) ?? null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState(q);
+
+  // Filters live in the URL so a view can be shared; changing one starts again from the first page.
+  const set = useCallback((name: string, value: string) => {
+    const next = new URLSearchParams(query.toString());
+    if (value) next.set(name, value);
+    else next.delete(name);
+    router.replace(path + (next.size ? "?" + next : ""), { scroll: false });
+  }, [query, router, path]);
+
+  const load = useCallback(async (cursor: number) => {
+    setBusy(true);
+    setError("");
+    try {
+      const size = cursor ? 21 : Math.max(21, cache.get(key)?.items.length ?? 0);
+      const next = await api<Page>(`/challenges?${key}&cursor=${cursor}&size=${Math.min(size, 50)}`);
+      const merged = cursor ? { ...next, items: [...(cache.get(key)?.items ?? []), ...next.items] } : next;
+      cache.set(key, merged);
+      setPage(merged);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [key]);
+  const reload = useCallback(() => void load(0), [load]);
+
+  useEffect(() => {
+    setPage(cache.get(key) ?? null);
+    reload();
+  }, [key, user?.id, reload]);
+  useRefresh(reload);
+  useEffect(() => {
+    if (typed === q) return;
+    const timer = setTimeout(() => set("q", typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed, q, set]);
+
+  const items = page?.items ?? [];
+  return (
+    <section id="board" aria-label="Challenge board">
+      <div className="bar row">
+        <h2>Challenge board <sup style={{ font: "15px monospace" }}>{page?.total ?? ""}</sup></h2>
+        <div className="row">
+          <input type="search" aria-label="Search challenges" placeholder="Search challenges" value={typed}
+            onChange={(e) => setTyped(e.target.value)} />
+          <select aria-label="Sort" value={sort} onChange={(e) => set("sort", e.target.value === "featured" ? "" : e.target.value)}>
+            {sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <button type="button" onClick={() => set("view", view === "list" ? "" : "list")}>
+            {view === "list" ? "▦ Cards" : "☰ List"}
+          </button>
+        </div>
+      </div>
+      <div className="row filter" role="group" aria-label="Category">
+        {["All", ...groups].map((c) => {
+          const active = (c === "All" && !category) || c === category;
+          return (
+            <button key={c} type="button" className="pill" aria-pressed={active}
+              onClick={() => set("category", c === "All" ? "" : c)}>{c}</button>
+          );
+        })}
+      </div>
+      <p role="alert">{error}</p>
+      {error && <button type="button" onClick={reload}>Retry</button>}
+      {view === "list" ? (
+        <div>{items.map((c) => <Line key={c.id} item={c} />)}</div>
+      ) : (
+        <div className="grid">{items.map((c) => <Card key={c.id} item={c} />)}</div>
+      )}
+      {page && !items.length && !error && (
+        <p>{sort === "replication"
+          ? "Nothing is waiting for a repeat right now. Post the first result on any open challenge."
+          : "No matches. Try another keyword or category."}</p>
+      )}
+      {!page && !error && <p className="muted">Loading challenges…</p>}
+      {page?.next_cursor != null && (
+        <p style={{ textAlign: "center", marginTop: 26 }}>
+          <button type="button" disabled={busy} onClick={() => load(page.next_cursor!)}>
+            {busy ? "Loading…" : `Show more · ${page.total - items.length} left`}
+          </button>
+        </p>
+      )}
+    </section>
+  );
+}
