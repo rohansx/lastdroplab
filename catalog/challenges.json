@@ -1,0 +1,634 @@
+[
+  {
+    "id": 1,
+    "title": "The spoon splash",
+    "category": "Kitchen",
+    "metric": "Water escaped (g)",
+    "brief": "Change the tilt of the spoon.",
+    "method": "Weigh dry towels and lay them around the basin. Run cold water onto the spoon for 10 seconds. Reweigh the towels and record the gain. Keep flow and height fixed."
+  },
+  {
+    "id": 2,
+    "title": "The dribbling tumbler",
+    "category": "Kitchen",
+    "metric": "Spillage (g)",
+    "brief": "Compare a rolled rim with a thin rim.",
+    "method": "Pour 200 ml of water into a bowl over five seconds. Weigh the gain of a cloth wrapped below the rim. Keep the pouring angle steady."
+  },
+  {
+    "id": 3,
+    "title": "Rain on the visor",
+    "category": "Outdoors",
+    "metric": "Drops remaining",
+    "brief": "Vary the visor angle.",
+    "method": "Mount a spare visor on a table. Spray twice from 30 cm away. Count drops in the same central square after 10 seconds."
+  },
+  {
+    "id": 4,
+    "title": "The last puddle",
+    "category": "Bathroom",
+    "metric": "Water left (g)",
+    "brief": "Test different drain positions.",
+    "method": "Tilt a plastic tray over a sink. Pour in 250 ml and weigh the water left after one minute. Keep the slope constant."
+  },
+  {
+    "id": 5,
+    "title": "Jet spray splashback",
+    "category": "Bathroom",
+    "metric": "Water escaped (g)",
+    "brief": "Change the spray angle.",
+    "method": "Aim cold water at a tile inside a basin for five seconds. Weigh the gain of towels placed around the basin. Keep pressure fixed."
+  },
+  {
+    "id": 6,
+    "title": "The noisy fan",
+    "category": "Home",
+    "metric": "Noise (dB)",
+    "brief": "Compare two fan models at similar airflow.",
+    "method": "Use the same sound meter one metre away for 30 seconds in a quiet room. Compare average readings."
+  },
+  {
+    "id": 7,
+    "title": "Milk boiling over",
+    "category": "Kitchen",
+    "metric": "Foam overflow (g)",
+    "brief": "Compare pot shapes using a cold foam model.",
+    "method": "Whisk equal batches of soapy water for 20 seconds in different bowls on a tray. Weigh overflow. This only tests cold foam."
+  },
+  {
+    "id": 8,
+    "title": "Mudguard spray",
+    "category": "Outdoors",
+    "metric": "Splash marks",
+    "brief": "Compare mudguard lengths.",
+    "method": "Roll a toy wheel through a shallow water tray. Count marks on a paper screen behind it at a fixed speed."
+  },
+  {
+    "id": 9,
+    "title": "The last drop",
+    "category": "Bathroom",
+    "metric": "Moisture transferred (g)",
+    "brief": "Compare fabric inserts using a measured drop of water. Weigh blotting paper pressed underneath.",
+    "method": ""
+  },
+  {
+    "id": 10,
+    "title": "Squat pan splash",
+    "category": "Bathroom",
+    "metric": "Escaped drops",
+    "brief": "Drop the same clay ball into model pans with different slopes. Count marks outside the rim.",
+    "method": ""
+  },
+  {
+    "id": 11,
+    "title": "The flush plume",
+    "category": "Bathroom",
+    "metric": "Visible spray marks",
+    "brief": "Compare rim angles in a clean miniature bowl with coloured water and paper above. This only tracks visible drops.",
+    "method": ""
+  },
+  {
+    "id": 12,
+    "title": "Dal in the whistle",
+    "category": "Kitchen",
+    "metric": "Foam carried over (g)",
+    "brief": "Compare baffles on an open model using cold soapy water and a hand whisk. Leave actual pressure cookers untouched.",
+    "method": ""
+  },
+  {
+    "id": 13,
+    "title": "The tadka escape",
+    "category": "Kitchen",
+    "metric": "Mist escaping (%)",
+    "brief": "Film cool mist entering a model hood. Compare visible leakage frames with two hood depths.",
+    "method": ""
+  },
+  {
+    "id": 14,
+    "title": "The gentle speed bump",
+    "category": "Outdoors",
+    "metric": "Peak bounce (mm)",
+    "brief": "Roll a toy car down a fixed ramp over different bump profiles and film wheel lift.",
+    "method": ""
+  },
+  {
+    "id": 15,
+    "title": "Trapped toothpaste",
+    "category": "Bathroom",
+    "metric": "Paste left (g)",
+    "brief": "Weigh identical tubes after ten squeezes using flat and rolling grips.",
+    "method": ""
+  },
+  {
+    "id": 16,
+    "title": "Runaway soap",
+    "category": "Bathroom",
+    "metric": "Slips per 10 grips",
+    "brief": "Compare oval and ridged soap with equally wet hands over a towel.",
+    "method": ""
+  },
+  {
+    "id": 17,
+    "title": "Shampoo dominoes",
+    "category": "Bathroom",
+    "metric": "Topples per 10 nudges",
+    "brief": "Give bottles with different bases the same pendulum tap at half fill.",
+    "method": ""
+  },
+  {
+    "id": 18,
+    "title": "Foggy mirror",
+    "category": "Bathroom",
+    "metric": "Seconds obscured",
+    "brief": "Time a mirror clearing after the same mist exposure with two vent gaps.",
+    "method": ""
+  },
+  {
+    "id": 19,
+    "title": "Soggy slippers",
+    "category": "Bathroom",
+    "metric": "Retained water (g)",
+    "brief": "Dip different tread patterns and weigh each after ten seconds of drainage.",
+    "method": ""
+  },
+  {
+    "id": 20,
+    "title": "Wet seat",
+    "category": "Bathroom",
+    "metric": "Drying time (min)",
+    "brief": "Mist curved plastic samples equally and compare drying times.",
+    "method": ""
+  },
+  {
+    "id": 21,
+    "title": "The hair trap",
+    "category": "Bathroom",
+    "metric": "Drain time (s)",
+    "brief": "Add equal lengths of thread to two strainers and time a litre draining through each.",
+    "method": ""
+  },
+  {
+    "id": 22,
+    "title": "Water down your elbows",
+    "category": "Bathroom",
+    "metric": "Runoff (g)",
+    "brief": "Compare two wrist cuffs while pouring 30 ml down a model arm into a cup.",
+    "method": ""
+  },
+  {
+    "id": 23,
+    "title": "Toothbrush spray",
+    "category": "Bathroom",
+    "metric": "Splatter marks",
+    "brief": "Brush a model surface for 20 strokes with different bristles over dark card.",
+    "method": ""
+  },
+  {
+    "id": 24,
+    "title": "Shampoo leftovers",
+    "category": "Bathroom",
+    "metric": "Residue (g)",
+    "brief": "Invert different bottle shapes filled with equal amounts of gel for one minute.",
+    "method": ""
+  },
+  {
+    "id": 25,
+    "title": "Chai on the move",
+    "category": "Kitchen",
+    "metric": "Spill (ml)",
+    "brief": "Walk the same course with cold water in two cup shapes at equal fill.",
+    "method": ""
+  },
+  {
+    "id": 26,
+    "title": "The perfect chai biscuit",
+    "category": "Kitchen",
+    "metric": "Breaks per 10 dips",
+    "brief": "Dip each biscuit for three seconds in warm tea. Lift at different angles.",
+    "method": ""
+  },
+  {
+    "id": 27,
+    "title": "The exploding chips packet",
+    "category": "Kitchen",
+    "metric": "Crumbs lost (g)",
+    "brief": "Compare tear notches on identical paper pouches filled with cereal.",
+    "method": ""
+  },
+  {
+    "id": 28,
+    "title": "Oil splatter",
+    "category": "Kitchen",
+    "metric": "Escaped marks",
+    "brief": "Use cold water and a dropper to compare splash shields. Count paper marks beyond the pan.",
+    "method": ""
+  },
+  {
+    "id": 29,
+    "title": "The kadhai pour",
+    "category": "Kitchen",
+    "metric": "Spill (g)",
+    "brief": "Pour 300 ml of cold water over two rim shapes in five seconds.",
+    "method": ""
+  },
+  {
+    "id": 30,
+    "title": "Sticky rice spoon",
+    "category": "Kitchen",
+    "metric": "Grains left",
+    "brief": "Serve equal scoops with two spoon textures. Count grains after one tap.",
+    "method": ""
+  },
+  {
+    "id": 31,
+    "title": "Onion tears",
+    "category": "Kitchen",
+    "metric": "Mist near face (%)",
+    "brief": "Use a cool mist model to compare fan directions. Count frames with mist at a marked position.",
+    "method": ""
+  },
+  {
+    "id": 32,
+    "title": "Inverted glasses",
+    "category": "Kitchen",
+    "metric": "Water retained (g)",
+    "brief": "Rinse matching glasses and weigh them after one minute at two rack angles.",
+    "method": ""
+  },
+  {
+    "id": 33,
+    "title": "Ice cube clusters",
+    "category": "Kitchen",
+    "metric": "Stuck pairs",
+    "brief": "Freeze equal portions in trays with different dividers. Count joined cubes.",
+    "method": ""
+  },
+  {
+    "id": 34,
+    "title": "The uneven reheat",
+    "category": "Kitchen",
+    "metric": "Temperature range (°C)",
+    "brief": "Compare centre and edge readings on equal servings arranged as a ring or mound after identical heating.",
+    "method": ""
+  },
+  {
+    "id": 35,
+    "title": "The last rice grains",
+    "category": "Kitchen",
+    "metric": "Grains missed",
+    "brief": "Try collecting 20 grains in one sweep with different spoon edges.",
+    "method": ""
+  },
+  {
+    "id": 36,
+    "title": "Soggy cereal",
+    "category": "Kitchen",
+    "metric": "Liquid absorbed (g)",
+    "brief": "Compare divided and standard bowls after two minutes. Drain and weigh the cereal.",
+    "method": ""
+  },
+  {
+    "id": 37,
+    "title": "Dosa batter trail",
+    "category": "Kitchen",
+    "metric": "Drops on counter",
+    "brief": "Move equal ladles of batter between bowls over paper. Compare lip shapes.",
+    "method": ""
+  },
+  {
+    "id": 38,
+    "title": "Pizza flop",
+    "category": "Kitchen",
+    "metric": "Tip sag (mm)",
+    "brief": "Photograph matching slices against a grid while varying the fold at the crust.",
+    "method": ""
+  },
+  {
+    "id": 39,
+    "title": "The silent bottle",
+    "category": "Kitchen",
+    "metric": "Glugs per pour",
+    "brief": "Time a 500 ml pour with two neck shapes. Count glugs at matched pour times.",
+    "method": ""
+  },
+  {
+    "id": 40,
+    "title": "Pocket spaghetti",
+    "category": "Home",
+    "metric": "Knots per 10 trials",
+    "brief": "Shake a closed box for 30 seconds with differently coiled earphones.",
+    "method": ""
+  },
+  {
+    "id": 41,
+    "title": "Escaping bedsheet",
+    "category": "Home",
+    "metric": "Loose corners",
+    "brief": "Roll a weighted cushion across two fitted sheet designs 20 times.",
+    "method": ""
+  },
+  {
+    "id": 42,
+    "title": "Slamming doors",
+    "category": "Home",
+    "metric": "Impact speed (cm/s)",
+    "brief": "Film a small hinged cardboard door closing with different paper dampers.",
+    "method": ""
+  },
+  {
+    "id": 43,
+    "title": "Impossible plastic bags",
+    "category": "Home",
+    "metric": "Opening time (s)",
+    "brief": "Time five attempts with staggered versus flush bag edges.",
+    "method": ""
+  },
+  {
+    "id": 44,
+    "title": "Dust under the sofa",
+    "category": "Home",
+    "metric": "Crumbs left (g)",
+    "brief": "Sweep equal crumbs under a model sofa at two clearances using one brush stroke.",
+    "method": ""
+  },
+  {
+    "id": 45,
+    "title": "Missing pen caps",
+    "category": "Home",
+    "metric": "Lost caps per 10 trials",
+    "brief": "Compare clip and tether retention during identical bag shakes.",
+    "method": ""
+  },
+  {
+    "id": 46,
+    "title": "Screeching chairs",
+    "category": "Home",
+    "metric": "Peak noise (dB)",
+    "brief": "Slide a chair an equal distance with two foot pads. Keep the meter fixed.",
+    "method": ""
+  },
+  {
+    "id": 47,
+    "title": "Frayed cables",
+    "category": "Home",
+    "metric": "Peak bend angle (°)",
+    "brief": "Hang identical weights on dummy cords with different flexible sleeves. Photograph the sharpest bend.",
+    "method": ""
+  },
+  {
+    "id": 48,
+    "title": "Slippery hangers",
+    "category": "Home",
+    "metric": "Slips per 10 trials",
+    "brief": "Tilt hangers with different shoulder finishes to the same angle using one shirt.",
+    "method": ""
+  },
+  {
+    "id": 49,
+    "title": "The last line of dust",
+    "category": "Home",
+    "metric": "Crumbs left (g)",
+    "brief": "Sweep 10 g of crumbs once into two pans with different edge thicknesses.",
+    "method": ""
+  },
+  {
+    "id": 50,
+    "title": "Rolling bottles",
+    "category": "Home",
+    "metric": "Travel distance (cm)",
+    "brief": "Release different bottle profiles on the same tilted tray for two seconds.",
+    "method": ""
+  },
+  {
+    "id": 51,
+    "title": "Flying curtains",
+    "category": "Home",
+    "metric": "Swing distance (cm)",
+    "brief": "Film curtain hems against a grid with different weights at fixed fan speed.",
+    "method": ""
+  },
+  {
+    "id": 52,
+    "title": "Collapsing bin bags",
+    "category": "Home",
+    "metric": "Rim slips",
+    "brief": "Drop ten small paper balls into bags held by different rim clips.",
+    "method": ""
+  },
+  {
+    "id": 53,
+    "title": "The dripping umbrella",
+    "category": "Outdoors",
+    "metric": "Runoff (g)",
+    "brief": "Mist an umbrella equally and compare folding patterns over a dry towel.",
+    "method": ""
+  },
+  {
+    "id": 54,
+    "title": "The cold side of the pillow",
+    "category": "Home",
+    "metric": "Surface warming (°C)",
+    "brief": "Place a warm water bottle on two pillow fabrics for five minutes and compare temperature changes.",
+    "method": ""
+  },
+  {
+    "id": 55,
+    "title": "The mud-free chappal",
+    "category": "Outdoors",
+    "metric": "Splash marks",
+    "brief": "Swing different soles through a shallow tray at a fixed speed against paper.",
+    "method": ""
+  },
+  {
+    "id": 56,
+    "title": "Monsoon auto rides",
+    "category": "Outdoors",
+    "metric": "Rain inside (g)",
+    "brief": "Mist a model auto sideways and weigh interior paper with different window fins.",
+    "method": ""
+  },
+  {
+    "id": 57,
+    "title": "The sloshing tanker",
+    "category": "Outdoors",
+    "metric": "Spill (ml)",
+    "brief": "Pull a model tank through one bend with and without internal dividers at equal speed.",
+    "method": ""
+  },
+  {
+    "id": 58,
+    "title": "Flying paperwork",
+    "category": "Home",
+    "metric": "Sheet travel (cm)",
+    "brief": "Compare desk positions under a fan at fixed speed while keeping airflow at the seat similar.",
+    "method": ""
+  },
+  {
+    "id": 59,
+    "title": "Railway chai",
+    "category": "Outdoors",
+    "metric": "Spill (g)",
+    "brief": "Rock a tray of cold water cups for ten cycles. Compare rim shapes.",
+    "method": ""
+  },
+  {
+    "id": 60,
+    "title": "Pani puri breach",
+    "category": "Kitchen",
+    "metric": "Leaks per 10 shells",
+    "brief": "Fill ten shells of each thickness with equal liquid. Count leaks after ten seconds.",
+    "method": ""
+  },
+  {
+    "id": 61,
+    "title": "Samosa corners",
+    "category": "Kitchen",
+    "metric": "Thickness difference (mm)",
+    "brief": "Cut model dough folds across two seams and compare corner and centre thickness.",
+    "method": ""
+  },
+  {
+    "id": 62,
+    "title": "Soggy rotis",
+    "category": "Kitchen",
+    "metric": "Condensate (g)",
+    "brief": "Compare two lid vents on warm covered plates. Weigh droplets collected after five minutes.",
+    "method": ""
+  },
+  {
+    "id": 63,
+    "title": "Mosquito doorway",
+    "category": "Home",
+    "metric": "Particles crossing",
+    "brief": "Compare airflow barriers at a model doorway using lightweight paper dots as a rough proxy.",
+    "method": ""
+  },
+  {
+    "id": 64,
+    "title": "The fading cricket ball",
+    "category": "Outdoors",
+    "metric": "Bounce lost (mm)",
+    "brief": "Drop two tennis balls from one metre before and after 50 identical bounces.",
+    "method": ""
+  },
+  {
+    "id": 65,
+    "title": "Dusty windows",
+    "category": "Home",
+    "metric": "Particles admitted",
+    "brief": "Compare mesh designs with paper flecks in a model window at equal airflow.",
+    "method": ""
+  },
+  {
+    "id": 66,
+    "title": "The spill-proof spoon",
+    "category": "Kitchen",
+    "metric": "Loss (g)",
+    "brief": "Move equal spoonfuls of water across a marked path. Compare bowl depths.",
+    "method": ""
+  },
+  {
+    "id": 67,
+    "title": "Cool air, calm hair",
+    "category": "Home",
+    "metric": "Ribbon swing (cm)",
+    "brief": "Compare fan positions at matching desk airflow with ribbons at head height.",
+    "method": ""
+  },
+  {
+    "id": 68,
+    "title": "The untippable cup",
+    "category": "Kitchen",
+    "metric": "Topples per 10 trials",
+    "brief": "Apply equal taps to different cup bases with the same amount of water.",
+    "method": ""
+  },
+  {
+    "id": 69,
+    "title": "Silent chappals",
+    "category": "Outdoors",
+    "metric": "Peak sound (dB)",
+    "brief": "Record ten steps on dry tile with two sole designs at the same pace.",
+    "method": ""
+  },
+  {
+    "id": 70,
+    "title": "Human vs AI paper planes",
+    "category": "Outdoors",
+    "metric": "Distance short of target (cm)",
+    "brief": "Fold human and AI designs from identical sheets. Aim for a five metre line.",
+    "method": ""
+  },
+  {
+    "id": 71,
+    "title": "The wobbly chair",
+    "category": "Home",
+    "metric": "Rocking height (mm)",
+    "brief": "Place model chairs on a stepped board and measure foot lift with different supports.",
+    "method": ""
+  },
+  {
+    "id": 72,
+    "title": "Peas on the run",
+    "category": "Kitchen",
+    "metric": "Peas dropped",
+    "brief": "Carry ten peas across a tray on spoons of different curvatures.",
+    "method": ""
+  },
+  {
+    "id": 73,
+    "title": "Splashless stones",
+    "category": "Outdoors",
+    "metric": "Splash height (cm)",
+    "brief": "Drop equal masses of clay in different shapes into a clear tub from a fixed height.",
+    "method": ""
+  },
+  {
+    "id": 74,
+    "title": "The square wheel",
+    "category": "Outdoors",
+    "metric": "Axle bounce (mm)",
+    "brief": "Film model wheels on matched tracks against a grid and compare vertical travel.",
+    "method": ""
+  },
+  {
+    "id": 75,
+    "title": "Chocolate fault lines",
+    "category": "Kitchen",
+    "metric": "Off-line breaks",
+    "brief": "Score chocolate at different depths and count misses in ten snaps.",
+    "method": ""
+  },
+  {
+    "id": 76,
+    "title": "Nested plastic chairs",
+    "category": "Home",
+    "metric": "Separation force (N)",
+    "brief": "Measure pull force on nested model seats with different spacer heights.",
+    "method": ""
+  },
+  {
+    "id": 77,
+    "title": "The rogue trolley wheel",
+    "category": "Outdoors",
+    "metric": "Sideways drift (cm)",
+    "brief": "Roll a model trolley down a short ramp and compare caster offsets.",
+    "method": ""
+  },
+  {
+    "id": 78,
+    "title": "Two-minute noodle knots",
+    "category": "Kitchen",
+    "metric": "Clumps per bowl",
+    "brief": "Drain equal noodle portions after the same cooking time and compare strand shapes.",
+    "method": ""
+  },
+  {
+    "id": 79,
+    "title": "Dry in the rain",
+    "category": "Outdoors",
+    "metric": "Blind spots (%)",
+    "brief": "Mist two visor vent designs on a bench and count obscured grid squares.",
+    "method": ""
+  }
+]

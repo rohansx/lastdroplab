@@ -1,0 +1,137 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font: 16px Arial;
+  color: #192321;
+  background: #faf9f3;
+  margin: auto;
+  width: min(1060px, 92%);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 0;
+  border-bottom: 1px solid #cad1cc;
+  font-size: 22px;
+  letter-spacing: -1px;
+}
+h1 {
+  font-size: clamp(42px, 6vw, 76px);
+  line-height: 1;
+  letter-spacing: -0.065em;
+}
+em {
+  font-style: normal;
+  color: #ef5221;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  padding: 11px 15px;
+  border: 1px solid #cad1cc;
+  border-radius: 9px;
+  background: white;
+}
+button {
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 14px;
+}
+button:hover,
+button[aria-pressed="true"] {
+  background: #ff743c;
+  color: #192321;
+}
+header button {
+  background: #192321;
+  color: white;
+}
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin: 6px 0 14px;
+}
+section,
+article {
+  background: white;
+  border-radius: 16px;
+  padding: 22px;
+  border: 1px solid #d9ded8;
+  overflow-wrap: anywhere;
+}
+small,
+label {
+  font: bold 12px monospace;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+p {
+  line-height: 1.5;
+}
+h2 {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.split,
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 16px;
+}
+.desk {
+  background:
+    radial-gradient(#b4c8d9 1px, transparent 1px) 0 0/14px 14px,
+    #e1edf6;
+  border-radius: 14px;
+  position: relative;
+  height: 280px;
+}
+.desk button {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 38%;
+  height: 37%;
+  border: none;
+  transform: translate(-50%, -50%) translateY(-53%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: #ffebb9;
+  transition: 0.18s;
+}
+.desk button:nth-child(2) {
+  transform: translate(-102%, -50%);
+  background: #aad8f8;
+}
+.desk button:nth-child(3) {
+  transform: translate(2%, -50%);
+  background: #b9e5cb;
+}
+.desk button:nth-child(4) {
+  transform: translate(-50%, 3%);
+  background: #dbceff;
+}
+.desk button[aria-pressed="true"] {
+  background: #ff7741;
+}
+.desk button:is(:hover, :focus-visible) {
+  top: 44%;
+  text-decoration: underline;
+}
+article:nth-child(3n + 2) {
+  background: #fff2e9;
+}
+article:nth-child(3n) {
+  background: #ebf6ed;
+}
+span[role="alert"] {
+  color: #a23a01;
+}
+form {
+  margin-bottom: 18px;
+}
