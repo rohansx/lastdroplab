@@ -33,6 +33,7 @@ def main() -> int:
         logger.error("Set LDL_SEED_PASSWORD (8+ characters). See infra/dev.env.example.")
         return 1
     os.environ.setdefault("LDL_ADMIN_EMAIL", "host@lastdroplab.test")
+    from . import db
     from .main import app   # imported late so the admin email above is in place
 
     def join(handle: str) -> TestClient:
@@ -43,6 +44,9 @@ def main() -> int:
             raise SystemExit("Demo data is already there. Nothing changed.")
         r.raise_for_status()
         client.uid = r.json()["id"]
+        with db.engine.begin() as conn:   # demo addresses have no inbox, so they start confirmed
+            conn.execute(db.users.update().where(db.users.c.id == client.uid).values(
+                verified=True, **(dict(role="admin") if handle == "host" else {})))
         return client
 
     def ok(response):
