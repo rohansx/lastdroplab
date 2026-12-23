@@ -103,6 +103,12 @@ test("an accepted result reaches the home page and the weekly numbers", async ({
   const rail = guest.getByRole("region", { name: "Needs a repeat" });
   await expect(rail.locator(".card").first()).toBeVisible();
   await expect(rail.locator(".card .status").first()).toContainText("Needs a repeat");
+  // Each one names who made the unchecked claim and dares the visitor to check it.
+  const dare = rail.locator(".card", { hasText: `@${maker.handle} says` });
+  await expect(dare).toContainText("Nobody has checked.");
+  await dare.getByRole("link", { name: /Prove it/ }).click();
+  await expect(guest).toHaveURL(/\/c\/32$/);
+  await expect(guest.getByRole("button", { name: /Repeat the leading result/ })).toBeVisible();
 
   // The maker's own accepted result invites them to share it, and their profile has a share card too.
   await maker.page.goto(`/c/32/results?run=${run}`);

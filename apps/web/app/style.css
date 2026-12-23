@@ -171,3 +171,7 @@ footer { margin-top: 42px; border-top: 1px solid var(--line); }
   html { scroll-behavior: auto; }
   .card:hover, .desk g.tile:hover, button:hover:not(:disabled) { transform: none; }
 }
+.dare { margin: 8px 0 0; font-size: 13px; line-height: 1.35; }
+.card.invite { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; padding: 24px; text-decoration: none; border-style: dashed; background: none; }
+.card.invite b { font-size: 21px; letter-spacing: -.5px; }
+.dare a { position: relative; z-index: 1; }   /* above the whole-card link */

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef, type ReactNode } from "react";
 import { api, message, num, pct, type Challenge, type Page } from "../lib/api";
 import { useAuth, useRefresh } from "../lib/auth";
 import Art, { groups, tint } from "./Art";
@@ -18,7 +18,7 @@ export const statusLabel: Record<string, string> = {
 // Pages already loaded, per query, so Back returns to the same cards and scroll position.
 const cache = new Map<string, Page>();
 
-export function Card({ item }: { item: Challenge }) {
+export function Card({ item, note }: { item: Challenge; note?: ReactNode }) {
   return (
     <article className="card">
       <div className="art" style={{ background: tint(item) }}>
@@ -29,6 +29,7 @@ export function Card({ item }: { item: Challenge }) {
         <small>{item.category} / {num(item)}</small>
         <h3><Link href={`/c/${item.id}`}>{item.title}</Link></h3>
         <span className="muted">{item.metric || "Measurement to be defined"}</span>
+        {note && <p className="dare">{note}</p>}
         <div className="row">
           <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
           <Link href={`/c/${item.id}/discuss`} className="btn plain">{item.comments} comments</Link>

@@ -59,7 +59,23 @@ export default function Home() {
           <p className="muted" style={{ marginTop: 0 }}>
             Someone measured a fix. Nobody has checked it yet. Rebuild it, run the same test and settle it.
           </p>
-          <div className="grid">{waiting.map((c) => <Card key={c.id} item={c} />)}</div>
+          <div className="grid">
+            {waiting.map((c) => {
+              const claim = wins.find((w) => w.challenge === c.id && !w.repeat_of);   // the unchecked result, if recent
+              return (
+                <Card key={c.id} item={c} note={claim && (
+                  <><Link href={`/u/${claim.performer}`}>@{claim.performer}</Link> says {gain(claim).percent ? `${gain(claim).percent} better` : gain(claim).text}. Nobody has checked. <Link href={`/c/${c.id}`}>Prove it →</Link></>
+                )} />
+              );
+            })}
+            {waiting.length < 3 && (
+              <Link href="/#board" className="card invite">
+                <b>Start the next one</b>
+                <span>{stats ? stats.challenges - stats.testing - stats.replicated : "Dozens of"} problems have no result yet. The first accepted one goes straight to #1.</span>
+                <span className="btn">Pick a problem ↓</span>
+              </Link>
+            )}
+          </div>
         </section>
       )}
       {wins.length > 0 && (
