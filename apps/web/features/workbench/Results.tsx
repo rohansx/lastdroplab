@@ -116,7 +116,11 @@ export default function Results({ item, go, focus, reload }: PanelProps) {
     <>
       {posted && focus && byId.get(focus)?.mine && (
         <div className="callout warm" role="status">
-          <b>Posted.</b> A reviewer will check it before it appears publicly. Until then only you can see it.
+          <b>Posted: {gain(byId.get(focus)!).text}{gain(byId.get(focus)!).percent && ` · ${gain(byId.get(focus)!).percent}`}.</b>{" "}
+          A reviewer will check it before it appears publicly. Until then only you can see it.
+          <p style={{ margin: "10px 0 6px" }}>While you wait, pass the problem on. A result only counts for more when someone else repeats it.</p>
+          <Share path={`/c/${item.id}`} label="Challenge a friend"
+            text={`I just tested “${item.title}” on Last Drop Lab. Think you can beat my fix?`} />
         </div>
       )}
       <h3>Results</h3>

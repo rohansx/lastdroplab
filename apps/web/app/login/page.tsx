@@ -6,7 +6,7 @@ import { useAuth } from "../../lib/auth";
 
 /** Resolve it the way the browser would, then keep it only if it stays on this origin ("/\\evil.com" does not). */
 function safePath(wanted: string | null): string {
-  if (!wanted || typeof window === "undefined") return "/";
+  if (!wanted) return "/";
   try {
     const url = new URL(wanted, window.location.origin);
     return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
@@ -23,11 +23,14 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Only ever return to a path on this site.
-  const next = safePath(query.get("next"));
+  // Worked out after mount: the server cannot know the origin, and both renders must match.
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => setTarget(safePath(query.get("next"))), [query]);
+  const next = target ?? "/";
 
   useEffect(() => {
-    if (user) router.replace(next);
-  }, [user, next, router]);
+    if (user && target !== null) router.replace(target);
+  }, [user, target, router]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

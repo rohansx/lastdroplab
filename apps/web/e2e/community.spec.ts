@@ -111,6 +111,12 @@ test("threads: comment, reply, edit, helpful, pin, report and hide", async ({ br
   await expect(guest.getByText("Buy cheap watches")).toHaveCount(0);
   await expect(guest.getByRole("tab", { name: "Discuss 1" })).toBeVisible();   // hidden comments leave the count
   await expect(guest.locator(".post.pinned")).toContainText("Leave the centre empty.");
+
+  // The appeal path: a reviewer restores the comment from the decision history.
+  await editor.page.getByRole("button", { name: "Restore comment" }).first().click();
+  await guest.reload();
+  await expect(guest.getByText("Buy cheap watches")).toBeVisible();
+  await expect(guest.getByRole("tab", { name: "Discuss 2" })).toBeVisible();
   await Promise.all([asha, ravi, editor].map((p) => p.context.close()));
 });
 

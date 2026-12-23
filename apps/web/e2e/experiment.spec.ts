@@ -33,7 +33,7 @@ test.describe("result, review, repeat, replicated", () => {
     const card = page.locator(`#run-${original}`);
     await expect(card).toContainText("4 g less · 36.4%");
     await expect(card).toContainText("Pending review");
-    await expect(page.getByRole("status").filter({ hasText: "Posted." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Posted:" })).toBeVisible();
   });
 
   test("a pending run is invisible to guests, even by direct link", async ({ page }) => {

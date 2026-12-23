@@ -79,7 +79,15 @@ export default function Brief({ item, go, reload }: PanelProps) {
       {live && (
         <>
           <div className="row" style={{ margin: "18px 0" }}>
-            <button type="button" className="orange" onClick={() => go("test")}>Start test →</button>
+            {item.status === "testing" ? (
+              <>
+                {/* One repeat away from a confirmed result: that is the most valuable thing a visitor can do here. */}
+                <button type="button" className="orange" onClick={() => go("results")}>Repeat the leading result →</button>
+                <button type="button" onClick={() => go("test")}>Test your own idea</button>
+              </>
+            ) : (
+              <button type="button" className="orange" onClick={() => go("test")}>Start test →</button>
+            )}
             <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
             <Signal id={item.id} kind="follow" on={item.following} title="Follow: get updates on replies and results" onChange={reload}
               label={(on) => (on ? "✓ Following" : "Follow")} />
