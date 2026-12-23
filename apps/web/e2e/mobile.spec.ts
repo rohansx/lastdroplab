@@ -7,6 +7,9 @@ test("360 px: board and workbench fit, the desk collapses and touch targets are 
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator("#board .card").first()).toBeVisible();
+  // The header stays compact: logo and actions share a row, links sit below, content starts early.
+  expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(120);
+  await expect(page.getByRole("link", { name: "Submit a problem" })).toBeVisible();
   await page.locator("#board .card h3 a").first().tap();
   await expect(page).toHaveURL(/\/c\/1$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

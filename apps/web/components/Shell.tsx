@@ -43,8 +43,8 @@ function Header() {
             Sign in
           </Link>
         )}
-        <Link href="/submit" className="btn dark">
-          ＋ Submit a problem
+        <Link href="/submit" className="btn dark" aria-label="Submit a problem">
+          ＋ Submit<span className="wide-only"> a problem</span>
         </Link>
       </div>
     </header>

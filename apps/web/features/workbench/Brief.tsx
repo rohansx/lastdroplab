@@ -43,7 +43,8 @@ export default function Brief({ item, go, reload }: PanelProps) {
       {item.status === "replicated" && (
         <div className="callout">
           <b>Independently repeated.</b> A different maker rebuilt the leading design, ran the same method and got a
-          matching result. <button type="button" className="mini" onClick={() => go("results")}>See the evidence →</button>
+          matching result.
+          <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => go("results")}>See the evidence →</button></div>
         </div>
       )}
       {item.status === "archived" && (
