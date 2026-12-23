@@ -20,6 +20,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const useAuth = () => useContext(Context);
 
+const INTENT = "ldl.intent";
+
 /**
  * Returns a guard for member-only actions. Signed in: runs the action. Otherwise sends the visitor to sign in
  * and brings them back to this page, optionally with an intent (such as "vote=7") to finish what they started.
@@ -35,6 +37,7 @@ export function useGate() {
       const params = new URLSearchParams(query.toString());
       const [key, value] = intent.split("=");
       if (key) params.set(key, value ?? "1");
+      if (intent) sessionStorage.setItem(INTENT, intent);   // proof that the visitor clicked, not just a link
       const here = path + (params.size ? "?" + params : "");
       router.push("/login?next=" + encodeURIComponent(here));
     },
@@ -51,9 +54,12 @@ export function VoteIntent() {
   const target = query.get("vote");
   useEffect(() => {
     if (!user || !target) return;
+    // Only finish a vote this visitor started in this tab. A bare ?vote= link from someone else does nothing.
+    const started = sessionStorage.getItem(INTENT) === `vote=${target}`;
+    sessionStorage.removeItem(INTENT);
     const rest = new URLSearchParams(query.toString());
     rest.delete("vote");
-    api("/challenges/" + encodeURIComponent(target) + "/vote", "PUT")
+    (started ? api("/challenges/" + encodeURIComponent(target) + "/vote", "PUT") : Promise.resolve())
       .catch(() => {})   // already voted, own brief or gone: nothing to finish
       .finally(() => {
         router.replace(path + (rest.size ? "?" + rest : ""), { scroll: false });

@@ -1,3 +1,4 @@
+import pytest
 from conftest import API, client
 
 C = API + "/challenges"
@@ -169,3 +170,51 @@ def test_events_are_deduplicated_and_feed_review_metrics(maker, guest, reviewer)
 def test_activity_only_lists_reviewed_runs(guest):
     for row in guest.get(API + "/activity").json():
         assert set(row) >= {"challenge_title", "performer", "improvement"} and "notes" not in row
+
+
+def test_archiving_an_unpublished_brief_keeps_it_private(maker, guest, reviewer):
+    cid = maker.post(C, json=dict(title="Something that should not be public", category="Other",
+                                  brief="Reviewer will archive this.")).json()["id"]
+    maker.post(f"{C}/{cid}/submit")
+    done = reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="archive", note="Not a lab problem."))
+    assert done.json()["status"] == "archived"
+    assert guest.get(f"{C}/{cid}").status_code == 404
+    assert maker.get(f"{C}/{cid}").json()["review_note"] == "Not a lab problem."      # the author still sees why
+
+
+def test_a_reported_challenge_is_taken_down_and_every_decision_notifies(maker, other, guest, reviewer):
+    cid = maker.post(C, json=dict(title="Sticky jar lids forever", category="Kitchen", brief="Honey glues the lid.",
+                                  metric="Opening force (N)")).json()["id"]
+    notes = lambda: [i["text"] for i in maker.get(API + "/me/inbox").json()["items"] if "Changes requested" in i["text"]]
+    for _ in range(2):                                      # the second request must not be swallowed as a duplicate
+        maker.post(f"{C}/{cid}/submit")
+        reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="request_changes", note="Say which jar."))
+    assert len(notes()) == 2
+    maker.post(f"{C}/{cid}/submit")
+    reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="publish", direction="higher"))
+    assert guest.get(f"{C}/{cid}").json()["protocol"]["direction"] == "higher"
+
+    report = other.post(API + "/reports", json=dict(kind="challenge", target=cid, reason="This is an advert."))
+    reviewer.post(f"{API}/review/reports/{report.json()['receipt']}", json=dict(action="uphold", note="Advertising."))
+    assert guest.get(f"{C}/{cid}").status_code == 404       # archived by takedown: gone for the public
+    assert maker.get(f"{C}/{cid}").json()["status"] == "archived"
+
+
+def test_hidden_comments_are_frozen_and_suspension_signs_out(maker, other, reviewer, admin):
+    comment = maker.post(f"{C}/41/comments", json=dict(body="Buy my miracle sponge")).json()["id"]
+    report = other.post(API + "/reports", json=dict(kind="comment", target=comment, reason="Advertising."))
+    reviewer.post(f"{API}/review/reports/{report.json()['receipt']}", json=dict(action="uphold", note="Spam."))
+    assert maker.patch(f"{API}/comments/{comment}", json=dict(body="Nothing to see")).status_code == 403
+    assert maker.delete(f"{API}/comments/{comment}").status_code == 403
+
+    assert admin.patch(f"{API}/review/users/{maker.uid}", json=dict(status="suspended")).status_code == 200
+    admin.patch(f"{API}/review/users/{maker.uid}", json=dict(status="active"))
+    assert maker.get(API + "/auth/me").json() is None       # the old session did not come back
+
+
+def test_sign_in_attempts_are_throttled(monkeypatch, maker):
+    from lab import deps
+    monkeypatch.setattr(deps, "TESTING", False)
+    attempt = lambda: maker.post(API + "/auth/login", json=dict(email="nobody-here@lab.test", password="wrong horse"))
+    assert [attempt().status_code for _ in range(10)] == [401] * 10
+    assert attempt().status_code == 429

@@ -4,9 +4,9 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import Connection, Table, and_, func, or_, select
+from sqlalchemy import Connection, Table, and_, exists, func, or_, select
 
-from .db import (CATEGORIES, PUBLIC, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
+from .db import (CATEGORIES, PUBLIC, assets, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
                  votes)
 from .deps import Db, Member, Row, Viewer, get_challenge, is_reviewer, limit, log, text
 
@@ -21,8 +21,16 @@ def _count(table: Table, *where):
 VOTES = _count(votes).label("votes")
 COMMENTS = _count(comments, comments.c.state == "visible").label("comments")
 RUNS = _count(runs, runs.c.state.in_(("accepted", "conflict", "pending"))).label("runs")
-BEST = (select(func.max(runs.c.percent)).where(runs.c.challenge == challenges.c.id, runs.c.state == "accepted",
-                                               runs.c.kind == "physical").correlate(challenges).scalar_subquery().label("best_percent"))
+LATEST = (select(func.max(protocols.c.version)).where(protocols.c.challenge == challenges.c.id)
+          .correlate(challenges).scalar_subquery())
+# The headline number follows the ranking rule: accepted physical runs under the current method,
+# with enough pairs and approved evidence.
+BEST = (select(func.max(runs.c.percent)).select_from(runs.join(protocols, protocols.c.id == runs.c.protocol))
+        .where(runs.c.challenge == challenges.c.id, runs.c.state == "accepted", runs.c.kind == "physical",
+               protocols.c.version == LATEST, runs.c.pairs_n >= protocols.c.min_pairs,
+               or_(~protocols.c.evidence_required,
+                   exists().where(assets.c.run == runs.c.id, assets.c.state == "approved")))
+        .correlate(challenges).scalar_subquery().label("best_percent"))
 AUTHOR = select(users.c.handle).where(users.c.id == challenges.c.author).correlate(challenges).scalar_subquery().label("author_handle")
 SUMMARY = [challenges, VOTES, COMMENTS, RUNS, BEST, AUTHOR]
 

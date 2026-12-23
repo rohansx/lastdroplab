@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { api, message, num, pct, type Challenge, type Page } from "../lib/api";
 import { useAuth, useRefresh } from "../lib/auth";
 import Art, { groups, tint } from "./Art";
@@ -67,6 +67,14 @@ export default function Board() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState(q);
+  // When the URL changes from outside (a nav link, Back), the box follows it.
+  const [seenQ, setSeenQ] = useState(q);
+  if (seenQ !== q) {
+    setSeenQ(q);
+    if (typed.trim() !== q) setTyped(q);
+  }
+  const latest = useRef(key);
+  latest.current = key;
 
   // Filters live in the URL so a view can be shared; changing one starts again from the first page.
   const set = useCallback((name: string, value: string) => {
@@ -84,7 +92,7 @@ export default function Board() {
       const next = await api<Page>(`/challenges?${key}&cursor=${cursor}&size=${Math.min(size, 50)}`);
       const merged = cursor ? { ...next, items: [...(cache.get(key)?.items ?? []), ...next.items] } : next;
       cache.set(key, merged);
-      setPage(merged);
+      if (latest.current === key) setPage(merged);   // a slow answer to an older filter must not replace a newer one
     } catch (e) {
       setError(message(e));
     } finally {
@@ -99,7 +107,7 @@ export default function Board() {
   }, [key, user?.id, reload]);
   useRefresh(reload);
   useEffect(() => {
-    if (typed === q) return;
+    if (typed.trim() === q) return;
     const timer = setTimeout(() => set("q", typed.trim()), 250);
     return () => clearTimeout(timer);
   }, [typed, q, set]);

@@ -4,6 +4,17 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, message, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
+/** Resolve it the way the browser would, then keep it only if it stays on this origin ("/\\evil.com" does not). */
+function safePath(wanted: string | null): string {
+  if (!wanted || typeof window === "undefined") return "/";
+  try {
+    const url = new URL(wanted, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
+}
+
 export default function Login() {
   const router = useRouter();
   const query = useSearchParams();
@@ -12,8 +23,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Only ever return to a path on this site.
-  const wanted = query.get("next") ?? "/";
-  const next = wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/";
+  const next = safePath(query.get("next"));
 
   useEffect(() => {
     if (user) router.replace(next);

@@ -85,10 +85,18 @@ export default function Review() {
               <textarea defaultValue={b.method} maxLength={1200}
                 onChange={(e) => setNotes({ ...notes, [`method-${b.id}`]: e.target.value })} />
             </label>
+            <label>Better is
+              <select className="wide" defaultValue="lower"
+                onChange={(e) => setNotes({ ...notes, [`direction-${b.id}`]: e.target.value })}>
+                <option value="lower">Lower (less spill, less noise)</option>
+                <option value="higher">Higher (more distance, longer life)</option>
+              </select>
+            </label>
             {note(`brief-${b.id}`, "Reason, if you request changes")}
             <div className="row">
               <button type="button" className="orange" onClick={decide(`/review/challenges/${b.id}`, {
-                action: "publish", metric: notes[`metric-${b.id}`] ?? b.metric, method: notes[`method-${b.id}`] ?? b.method })}>
+                action: "publish", metric: notes[`metric-${b.id}`] ?? b.metric, method: notes[`method-${b.id}`] ?? b.method,
+                direction: notes[`direction-${b.id}`] ?? "lower" })}>
                 Publish
               </button>
               <button type="button" onClick={decide(`/review/challenges/${b.id}`, { action: "request_changes", note: notes[`brief-${b.id}`] ?? "" })}>

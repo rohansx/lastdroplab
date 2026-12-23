@@ -34,7 +34,9 @@ def db() -> Iterator[Connection]:
         yield conn
 
 
-Db = Annotated[Connection, Depends(db)]
+# scope="function" commits before the response is sent, so a client that refetches at once sees its own write
+# and a failed commit is reported as a failure.
+Db = Annotated[Connection, Depends(db, scope="function")]
 
 
 def viewer(request: Request, conn: Db) -> Row | None:
@@ -85,10 +87,18 @@ Admin = Annotated[Row, Depends(admin)]
 _hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
 
-def limit(user: Row, action: str, count: int, seconds: int) -> None:
+def client(request: Request) -> str:
+    """The caller's address. The forwarded header is believed only when the direct peer is our own proxy."""
+    peer = request.client.host if request.client else "unknown"
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[-1].strip() if forwarded and peer in ("127.0.0.1", "::1") else peer
+
+
+def limit(who: Row | str, action: str, count: int, seconds: int) -> None:
+    """`who` is a signed-in user, or any string key such as an email or address for anonymous callers."""
     if TESTING:
         return
-    hits, t = _hits[(user["id"], action)], time.monotonic()
+    hits, t = _hits[(who if isinstance(who, str) else who["id"], action)], time.monotonic()
     while hits and hits[0] <= t - seconds:
         hits.popleft()
     if len(hits) >= count:
@@ -110,10 +120,10 @@ def notify(conn: Connection, challenge: str, event: str, message: str, link: str
 
 
 def get_challenge(conn: Connection, cid: str, user: Row | None = None, public_only: bool = False) -> Row:
-    """Fetch a challenge the viewer may see. Unpublished work is visible to its author and reviewers only."""
+    """Fetch a challenge the viewer may see. Unpublished or taken-down work is visible to its author and reviewers only."""
     row = conn.execute(select(challenges).where(challenges.c.id == cid)).mappings().first()
     visible = row and (row["status"] in PUBLIC or (not public_only and (
-        row["status"] == "archived" or is_reviewer(user) or (user and user["id"] == row["author"]))))
+(row["status"] == "archived" and row["published"]) or is_reviewer(user) or (user and user["id"] == row["author"]))))
     if not visible:
         raise HTTPException(404, "Challenge not found.")
     return dict(row)

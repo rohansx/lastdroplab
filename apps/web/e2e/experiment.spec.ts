@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accept, person, postRun, reviewer, type Person } from "./helpers";
+import { accept, person, postRun, reviewer, type Person, evidence } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -83,7 +83,7 @@ test.describe("result, review, repeat, replicated", () => {
     await expect(page.locator(".stats .north b")).toHaveText("1");
     // The maker who was repeated hears about it.
     await asha.page.goto("/me");
-    await expect(asha.page.getByText(/posted a repeat/)).toBeVisible();
+    await expect(asha.page.getByText(/has been independently repeated/)).toBeVisible();
   });
 });
 
@@ -100,6 +100,10 @@ test("invalid and incomplete readings are refused without losing the form", asyn
   await expect(page).toHaveURL(/\/c\/25\/test$/);
   await page.getByRole("button", { name: "Remove trial 2" }).click();
   await expect(page.getByText(/Add 2 more to be ranked/)).toBeVisible();
+  await page.getByRole("button", { name: /Post result/ }).click();   // no photo yet: asked for, readings kept
+  await expect(page.getByRole("alert").filter({ hasText: "Add a photo or video" })).toBeVisible();
+  await expect(page.getByLabel("Trial 1 your design")).toHaveValue("4");
+  await page.locator('input[type="file"]').setInputFiles(evidence);
   await page.getByRole("button", { name: /Post result/ }).click();
   await expect(page).toHaveURL(/\/results\?run=/);
   await expect(page.locator(".post").first()).toContainText("5 ml less · 55.6%");
@@ -115,6 +119,7 @@ test("a lost connection keeps the readings and offers a retry", async ({ browser
     await page.getByLabel(`Trial ${n} your design`).fill("6");
   }
   await page.getByLabel("Notes").fill("Dividers in the tray.");
+  await page.locator('input[type="file"]').setInputFiles(evidence);
   await page.route("**/api/v1/runs", (route) => route.abort());
   await page.getByRole("button", { name: /Post result/ }).click();
   await expect(page.getByRole("alert").filter({ hasText: "offline" })).toBeVisible();

@@ -1,6 +1,10 @@
 """Protocols, designs, measured runs and evidence files. Scores are always computed here, never in the browser."""
 import io
+import json
 import os
+import shutil
+import subprocess
+import tempfile
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
@@ -16,10 +20,13 @@ from .challenges import active_protocol
 from .db import assets, designs, new_id, protocols, revisions, runs, users
 from .deps import Db, Member, Reviewer, Row, Viewer, get_challenge, is_reviewer, limit, log, notify, text
 
+Image.MAX_IMAGE_PIXELS = 40_000_000   # a 40 megapixel photo; anything larger is refused before decoding
+
 router = APIRouter(prefix="/api/v1", tags=["experiments"])
 STORE = Path(os.getenv("LDL_ASSET_DIR", Path(__file__).resolve().parents[1] / "var" / "assets"))
 LIMITS = {"image/jpeg": 8, "image/png": 8, "model/gltf-binary": 5, "video/mp4": 50}   # MB, pilot limits
 PUBLIC_RUNS = ("accepted", "conflict")
+MP4_BRANDS = (b"isom", b"iso2", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"qt  ")
 
 
 # ---- protocols -------------------------------------------------------------------------------------------------
@@ -59,7 +66,7 @@ def revise_protocol(cid: str, data: Protocol, conn: Db, user: Reviewer) -> Row:
 
 # ---- designs ---------------------------------------------------------------------------------------------------
 
-Params = dict[str, float | int | str | bool]
+Params = dict[text(40), float | int | bool | text(200, 0)]
 
 
 class Revision(BaseModel):
@@ -110,6 +117,7 @@ def add_revision(did: str, data: Revision, conn: Db, user: Member) -> Row:
         raise HTTPException(404, "Design not found.")
     if design["owner"] != user["id"]:
         raise HTTPException(403, "Only the owner can revise this design.")
+    limit(user, "revision", 20, 3600)
     number = conn.scalar(select(func.max(revisions.c.number)).where(revisions.c.design == did)) + 1
     rid = conn.execute(revisions.insert().values(design=did, number=number, **data.model_dump())).inserted_primary_key[0]
     return dict(id=rid, number=number)
@@ -125,7 +133,7 @@ def sniff(head: bytes) -> str | None:
         return "image/png"
     if head[:4] == b"glTF":
         return "model/gltf-binary"
-    if head[4:8] == b"ftyp":
+    if head[4:8] == b"ftyp" and head[8:12] in MP4_BRANDS:   # not HEIC or other look-alike containers
         return "video/mp4"
     return None
 
@@ -134,6 +142,8 @@ def clean_image(data: bytes, mime: str) -> bytes:
     """Re-encode pixels only, which drops EXIF including GPS location."""
     try:
         image = Image.open(io.BytesIO(data))
+        if image.width * image.height > Image.MAX_IMAGE_PIXELS:
+            raise ValueError("too many pixels")
         image.load()
     except Exception:
         raise HTTPException(422, "That image could not be read.")
@@ -145,19 +155,46 @@ def clean_image(data: bytes, mime: str) -> bytes:
     return out.getvalue()
 
 
+def clean_video(data: bytes) -> bytes:
+    """Copy the streams into a fresh container without metadata, which is where phones put GPS location."""
+    tool = shutil.which("ffmpeg")
+    if not tool:
+        raise HTTPException(422, "Video evidence is not available on this server yet. Upload photos instead.")
+    with tempfile.TemporaryDirectory() as folder:
+        source, target = Path(folder) / "in.mp4", Path(folder) / "out.mp4"
+        source.write_bytes(data)
+        try:
+            subprocess.run([tool, "-v", "error", "-i", str(source), "-map_metadata", "-1", "-map_chapters", "-1",
+                            "-c", "copy", "-f", "mp4", str(target)], check=True, timeout=60, capture_output=True)
+        except (subprocess.SubprocessError, OSError):
+            raise HTTPException(422, "That video could not be read.")
+        return target.read_bytes()
+
+
+def self_contained(data: bytes) -> bool:
+    """A GLB's first chunk is its JSON scene. Any `uri` there points outside the file."""
+    try:
+        scene = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
+    except ValueError:
+        return False
+    return '"uri"' not in json.dumps(scene)   # re-serialising undoes escapes such as \u0075ri
+
+
 @router.post("/assets", status_code=201)
-async def upload(file: UploadFile, conn: Db, user: Member) -> Row:
+def upload(file: UploadFile, conn: Db, user: Member) -> Row:
     limit(user, "upload", 20, 3600)
-    data = await file.read(51 * 2**20)
+    data = file.file.read(51 * 2**20)
     mime = sniff(data[:16])
     if not mime:
         raise HTTPException(422, "Upload a JPEG, PNG, MP4 or self-contained GLB file.")
     if len(data) > LIMITS[mime] * 2**20:
         raise HTTPException(422, f"That file is over the {LIMITS[mime]} MB limit.")
-    if mime == "model/gltf-binary" and b'"uri"' in data[:int.from_bytes(data[12:16], "little") + 20]:
+    if mime == "model/gltf-binary" and not self_contained(data):
         raise HTTPException(422, "Models must be self-contained, with no external references.")
     if mime.startswith("image/"):
         data = clean_image(data, mime)
+    elif mime == "video/mp4":
+        data = clean_video(data)
     # ponytail: local disk, files quarantined until a reviewer approves; swap for private object storage in production.
     aid = new_id()
     STORE.mkdir(parents=True, exist_ok=True)
@@ -189,6 +226,7 @@ class NewRun(BaseModel):
     kind: Literal["physical", "simulation", "illustration"] = "physical"
     evidence_ids: list[str] = Field(default_factory=list, max_length=6)
     repeat_of: str | None = None
+    protocol_id: str | None = None   # the method version the maker was looking at
 
 
 def check_repeat(conn: Connection, data: NewRun, protocol: Row, user: Row) -> Row:
@@ -203,6 +241,15 @@ def check_repeat(conn: Connection, data: NewRun, protocol: Row, user: Row) -> Ro
         raise HTTPException(422, "Repeat the same design revision as the original run.")
     if not data.evidence_ids and protocol["evidence_required"]:
         raise HTTPException(422, "A repeat needs its own new evidence.")
+    if original["repeat_of"]:
+        raise HTTPException(422, "Repeat the original run, not another repeat of it.")
+    if data.kind != original["kind"] or data.kind == "illustration":
+        raise HTTPException(422, f"Repeat it the same way as the original: a {original['kind']} test.")
+    if len(data.pairs) < protocol["min_pairs"]:
+        raise HTTPException(422, f"A repeat needs at least {protocol['min_pairs']} paired trials.")
+    if conn.scalar(select(func.count()).select_from(runs).where(
+            runs.c.repeat_of == original["id"], runs.c.performer == user["id"], runs.c.state != "rejected")):
+        raise HTTPException(409, "You have already repeated this run.")
     return dict(original)
 
 
@@ -211,6 +258,8 @@ def post_run(data: NewRun, conn: Db, user: Member) -> Row:
     limit(user, "run", 10, 3600)
     challenge = get_challenge(conn, data.challenge_id, user, public_only=True)
     protocol = active_protocol(conn, data.challenge_id)
+    if data.protocol_id and data.protocol_id != protocol["id"]:
+        raise HTTPException(409, "The test method changed while you were working. Reload, check it and post again.")
     if data.revision_id:
         owner_challenge = conn.scalar(select(designs.c.challenge).join(revisions, revisions.c.design == designs.c.id)
                                       .where(revisions.c.id == data.revision_id))
@@ -220,21 +269,24 @@ def post_run(data: NewRun, conn: Db, user: Member) -> Row:
         score = scoring.compare(data.pairs, protocol["direction"], protocol["scale"])
     except scoring.Invalid as problem:
         raise HTTPException(422, str(problem))
-    original = check_repeat(conn, data, protocol, user) if data.repeat_of else None
     files = conn.execute(select(assets).where(assets.c.id.in_(data.evidence_ids))).mappings().all()
+    # A retry after a lost response: the same maker, files and readings give back the run already recorded.
+    earlier = {f["run"] for f in files if f["owner"] == user["id"]}
+    if len(files) == len(set(data.evidence_ids)) > 0 and len(earlier) == 1 and None not in earlier:
+        same = conn.execute(select(runs).where(runs.c.id == earlier.pop())).mappings().first()
+        if same["performer"] == user["id"] and same["pairs"] == data.pairs:
+            return dict(id=same["id"], state=same["state"], unit=protocol["unit"], **score)
+    original = check_repeat(conn, data, protocol, user) if data.repeat_of else None
     if len(files) != len(set(data.evidence_ids)) or any(f["owner"] != user["id"] or f["run"] for f in files):
         raise HTTPException(422, "Evidence must be your own new uploads.")
     rid = conn.execute(runs.insert().values(
         challenge=data.challenge_id, protocol=protocol["id"], revision=data.revision_id, performer=user["id"],
-        repeat_of=data.repeat_of, kind=data.kind, notes=data.notes, pairs=data.pairs,
+        repeat_of=data.repeat_of, kind=data.kind, notes=data.notes, pairs=data.pairs, pairs_n=len(data.pairs),
         agrees=scoring.agrees(original["improvement"], score["improvement"], protocol["tolerance"]) if original else None,
         **{k: score[k] for k in ("baseline", "variant", "improvement", "percent")})).inserted_primary_key[0]
     if files:
         conn.execute(assets.update().where(assets.c.id.in_(data.evidence_ids)).values(run=rid))
-    also = (original["performer"],) if original else ()
-    notify(conn, data.challenge_id, f"run:{rid}",
-           f"@{user['handle']} posted a {'repeat' if original else 'result'} on {challenge['title']}",
-           f"/c/{data.challenge_id}/results?run={rid}", skip=user["id"], also=also)
+    # Followers hear about a run when a reviewer accepts it, not while it is still private.
     return dict(id=rid, state="pending", unit=protocol["unit"], **score)
 
 

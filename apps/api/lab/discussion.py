@@ -77,6 +77,8 @@ def edit(comment_id: str, data: Body, conn: Db, user: Member) -> Row:
     row = find(conn, comment_id)
     if row["author"] != user["id"]:
         raise HTTPException(403, "You can only edit your own comments.")
+    if row["state"] == "hidden":
+        raise HTTPException(403, "A reviewer hid this comment, so it can no longer be changed.")
     conn.execute(comments.update().where(comments.c.id == comment_id).values(body=data.body, edited=True))
     return dict(id=comment_id, edited=True)
 
@@ -86,6 +88,8 @@ def remove(comment_id: str, conn: Db, user: Member) -> None:
     row = find(conn, comment_id)
     if row["author"] != user["id"]:
         raise HTTPException(403, "You can only delete your own comments.")
+    if row["state"] == "hidden":   # the text is the moderation record and may be restored on appeal
+        raise HTTPException(403, "A reviewer hid this comment, so it can no longer be changed.")
     # Keep the row as a tombstone so replies stay attached; drop the text.
     conn.execute(comments.update().where(comments.c.id == comment_id).values(state="deleted", body="", pinned=False))
 

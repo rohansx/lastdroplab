@@ -1,45 +1,80 @@
 # Last Drop Lab
 
-A local development starter for an everyday engineering community. One React client, one Python API, one shared catalogue. The HTML prototype is preserved separately and uses its own browser storage.
+Small problems. Big experiments. A community site where people post everyday annoyances, test a fix with paired trials, and see whether someone else can repeat the result.
 
-## Quick start
+- `apps/web` is the Next.js client (React 19, plain CSS ported from the prototype).
+- `apps/api` is the FastAPI service (SQLAlchemy Core, Postgres or SQLite).
+- `catalog/challenges.json` holds the 79 starter challenges.
+- `reference/Last_Drop_Lab.html` is the original standalone prototype, kept for visual comparison.
 
-Use Python 3.12, Node 24 and npm. Run commands from the unpacked last-drop-lab directory in two terminals. The examples use a POSIX shell.
+## Run it locally
 
-### Terminal 1 — API
+Needs Python 3.12+, Node 24 and Docker (for Postgres). Without `DATABASE_URL` the API falls back to a local SQLite file.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
+docker compose -f infra/compose.yaml up -d --wait     # Postgres on 127.0.0.1:5434
+cp infra/dev.env.example infra/dev.env                # local settings, including the demo password
+
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r apps/api/requirements.txt
 cd apps/api
-python -m pip install -r requirements.txt
-python -m uvicorn lab.main:app --reload --host 127.0.0.1 --port 8000
+set -a; source ../../infra/dev.env; set +a
+python -m lab.seed                                    # optional: demo accounts, runs and comments
+python -m uvicorn lab.main:app --reload --host 127.0.0.1 --port 8010
 ```
-
-The first start creates a local SQLite database and inserts the 79 starter challenges. Visit http://127.0.0.1:8000/docs for the API explorer. On Windows activate with .venv/Scripts/Activate.ps1.
-
-### Terminal 2 — website
 
 ```sh
 cd apps/web
 npm ci
-npm run dev -- --hostname 127.0.0.1
+npm run dev -- --hostname 127.0.0.1                   # http://127.0.0.1:3000
 ```
 
-Open http://127.0.0.1:3000. Next proxies /api/v1 to FastAPI. Open the spoon challenge, choose Test, record a comparison and inspect Results. Try a comment and vote in a separate private window to see a second visitor. Reload the board to refresh contributions.
+Next proxies `/api/v1/*` to `API_URL` (default `http://127.0.0.1:8010`). The API explorer is at http://127.0.0.1:8010/docs.
 
-## Optional development database
+The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. Sign in with `<handle>@lastdroplab.test` and the `LDL_SEED_PASSWORD` from your env file. The first account that signs up with `LDL_ADMIN_EMAIL` becomes the admin, so register it yourself before anyone else can reach the site.
 
-From the root run `docker compose -f infra/compose.yaml up -d --wait`. In terminal 1 before starting the API, set `export DATABASE_URL=postgresql+psycopg://lab:localonly@127.0.0.1:5434/lab`. These credentials are for a local sandbox only. Switching databases does not migrate SQLite data. Use a single API instance while bootstrap creates tables. Introduce Alembic migrations before sharing a persistent deployment.
+## Settings
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | SQLAlchemy URL. Defaults to a SQLite file, `lab.db`, in the directory the API starts from. |
+| `LDL_ADMIN_EMAIL` | Signing up with this email grants the admin role, but only while the site has no admin. |
+| `LDL_ORIGINS` | Comma-separated origins allowed to make state-changing requests (CSRF check). |
+| `LDL_SEED_PASSWORD` | Password for the demo accounts. Only read by `lab.seed`. |
+| `LDL_TESTING` | `1` turns off rate limits. Tests only. |
+| `LDL_SECURE_COOKIES` | `1` marks the session cookie Secure. Set it whenever the site is served over HTTPS. |
+| `LDL_ASSET_DIR` | Where evidence files are stored. Defaults to `apps/api/var/assets`. |
+| `API_URL` | Where the web app proxies API calls. |
 
 ## Checks
 
-- In apps/api with the virtual environment active run `python -m unittest discover -s tests`. Tests default to temporary SQLite. TEST_DATABASE_URL must point to an empty disposable database because tests write records.
-- In apps/web run `npm run build` and `npm run check`.
-- To view the earlier standalone prototype open reference/Last_Drop_Lab.html directly. It does not sync to FastAPI.
+```sh
+cd apps/api && python -m pytest -q          # API rules. TEST_DATABASE_URL may point at an empty disposable database
+cd apps/web && npx tsc --noEmit && npm run build
+cd apps/web && npm run e2e                  # Playwright, desktop and a 360 px phone, against a throwaway database
+```
 
-## Scope
+The browser tests start their own API (port 8011) and web server (port 3100). If Playwright's browser is not installed, either run `npx playwright install chromium` or point `PW_CHROME` at an existing Chromium binary.
 
-This is a fresh starter, separate from the deployed Worker and D1 site. No private user activity is bundled. The React example has a searchable catalogue, an isometric CSS workbench, submission form, anonymous votes, comments and simple before/after results. Some older prototype UX, including the tap animation and My Lab, remains in the reference file. The workbench is a 2D navigation surface. No actual 3D assets or simulation services ship here.
+## How the product works
 
-Use locally. Anonymous cookies are easy to reset and unsuitable for judging contests. Before public exposure add verified accounts, authorisation, moderation, secure cookies, abuse limits, CSRF checks, migrations and backups. Treat reported results as unverified. See docs/architecture.md for the expansion plan.
+- A challenge moves through draft, submitted, open, testing, replicated and archived. Reviewers publish briefs and define the measurement method.
+- A run is a set of baseline and design readings taken in pairs. The server scores it; the browser never sends a score.
+- A run is ranked only after a reviewer accepts it, with enough pairs and approved evidence. Rankings are kept per method version, and simulations and illustrations are never ranked with physical tests.
+- A challenge becomes replicated when a different maker repeats the leading design under the same method and the result agrees. Disagreeing repeats stay visible as conflicts.
+- Votes, follows and saves are separate. Votes never affect rankings. Credit on the Makers page comes from accepted results (1) and independent repeats (3).
+- Uploaded evidence is checked by content, re-encoded to strip metadata, and hidden until the run is accepted.
+
+## Known limits
+
+Built for local use and a small pilot. Before a public launch:
+
+- Tables are created at startup with `create_all`; add Alembic migrations before keeping long-lived data.
+- Rate limits are in memory, so they apply per API process.
+- Evidence files live on local disk in `apps/api/var/assets`.
+- There is no email verification or password reset.
+- Video evidence needs `ffmpeg` on the API host; it is used to remove location metadata. Without it only photos and models are accepted.
+- Sign-in throttling trusts `X-Forwarded-For` only from a proxy on the same host. Revisit `client()` in `lab/deps.py` for any other topology.
+- Only the spoon challenge has a 3D model, and it shows geometry only. Nothing here simulates fluid.
+
+See `docs/architecture.md` for the longer-term plan.

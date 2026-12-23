@@ -54,7 +54,7 @@ export default function Workbench({ id, station }: { id: string; station: Statio
     document.getElementById(`tab-${station}`)?.focus();
   }, [station, item]);
 
-  if (error) {
+  if (error && (!item || error.missing)) {
     return (
       <div className="page">
         <div className="panel narrow">
@@ -82,6 +82,7 @@ export default function Workbench({ id, station }: { id: string; station: Statio
           <span className={`tag ${item.status}`}>{statusLabel[item.status]}</span>
         </div>
         <h2 style={{ margin: "12px 0 18px" }}>{item.title}</h2>
+        {error && <p role="alert">Could not refresh: {error.text} <button type="button" className="mini" onClick={load}>Retry</button></p>}
         <div className="row tabs" role="tablist" aria-label="Workbench stations" onKeyDown={keys}>
           {stations.map((s) => (
             <button key={s} type="button" role="tab" id={`tab-${s}`} aria-selected={s === station}

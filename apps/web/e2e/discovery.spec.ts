@@ -108,3 +108,16 @@ test("a failed vote rolls back and says why", async ({ browser }) => {
   await expect(vote).toHaveAttribute("aria-pressed", "false");
   await maker.context.close();
 });
+
+test("a crafted link cannot cast a vote or send a signed-in visitor off the site", async ({ browser }) => {
+  const visitor = await person(browser, "wary");
+  const votes = async () => (await (await visitor.context.request.get("/api/v1/challenges/33")).json()).votes;
+  const before = await votes();
+  await visitor.page.goto("/?vote=33");
+  await expect(visitor.page).toHaveURL(/\/$/);          // the parameter is dropped
+  expect(await votes()).toBe(before);                   // and nothing was voted
+  await visitor.page.goto("/login?next=/%5Cevil.example");
+  await expect(visitor.page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\//);
+  await expect(visitor.page.getByRole("heading", { name: "Challenge board" })).toBeVisible();
+  await visitor.context.close();
+});

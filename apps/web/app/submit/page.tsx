@@ -24,6 +24,11 @@ export default function Submit() {
   useEffect(() => {
     if (ready && !user) router.replace("/login?next=" + encodeURIComponent("/submit" + (draftId ? `?draft=${draftId}` : "")));
   }, [ready, user, router, draftId]);
+  // "Submit a problem" from an open draft is a fresh form, never an edit of that draft.
+  useEffect(() => {
+    setId(draftId);
+    if (!draftId) { setFields(empty); setNote(""); }
+  }, [draftId]);
   useEffect(() => {
     if (!draftId || !user) return;
     api<ChallengeDetail>(`/challenges/${draftId}`)

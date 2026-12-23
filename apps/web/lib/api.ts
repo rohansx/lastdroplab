@@ -78,7 +78,7 @@ export async function api<T>(path: string, method = "GET", data?: unknown): Prom
 export const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please retry.");
 
 /** Display rounding only. Stored values are never rounded. */
-export const fmt = (n: number) => String(Number(n.toPrecision(4)));
+export const fmt = (n: number) => String(Number(n.toPrecision(3)));
 /** Percentages show one decimal at most: 36.4%. */
 export const pct = (n: number) => `${Math.round(Math.abs(n) * 10) / 10}%`;
 export const num = (c: { legacy: number | null }) => (c.legacy ? String(c.legacy).padStart(3, "0") : "NEW");

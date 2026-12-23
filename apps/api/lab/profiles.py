@@ -2,13 +2,13 @@
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import Connection, case, func, select
 
 from .challenges import SUMMARY, summaries
 from .db import PUBLIC, audit, challenges, designs, events, follows, inbox, insert_ignore, reports, runs, saves, users, votes
-from .deps import Db, Member, Reviewer, Row, Viewer, digest, now, text
+from .deps import Db, Member, Reviewer, Row, Viewer, client, digest, limit, now, text
 from .experiments import PUBLIC_RUNS, shape_runs
 
 router = APIRouter(prefix="/api/v1", tags=["profiles"])
@@ -113,8 +113,9 @@ class Event(BaseModel):
 
 
 @router.post("/events", status_code=204)
-def track(data: Event, conn: Db, user: Viewer) -> None:
+def track(data: Event, conn: Db, user: Viewer, request: Request) -> None:
     """Product analytics with no comment text, identity tokens or evidence. One row per visitor, event and day."""
+    limit(user or "ip:" + client(request), "event", 200, 3600)
     who = digest(user["id"] if user else "guest:" + data.visitor)
     insert_ignore(conn, events, name=data.name, challenge=data.challenge, visitor=who, day=now().date().isoformat())
 

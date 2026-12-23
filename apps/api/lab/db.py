@@ -92,6 +92,7 @@ runs = Table("runs", metadata, _id(),
     Column("review_note", String, nullable=False, default=""),
     Column("notes", String, nullable=False, default=""),
     Column("pairs", JSON, nullable=False),                         # [[baseline, variant], ...] as entered
+    Column("pairs_n", Integer, nullable=False, default=0),         # len(pairs), so SQL can apply min_pairs
     Column("baseline", Float, nullable=False), Column("variant", Float, nullable=False),
     Column("improvement", Float, nullable=False), Column("percent", Float),
     Column("agrees", Boolean), _at())

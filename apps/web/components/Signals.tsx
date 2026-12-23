@@ -13,13 +13,14 @@ interface SignalProps {
   count?: number;
   label: (on: boolean, count: number) => string;
   title: string;
+  onChange?: () => void;   // called after the server confirms, for callers that show dependent state
 }
 
 /**
  * Upvote, follow and save are three separate requests with three separate meanings.
  * Optimistic: flips at once, locks while pending and restores the previous state if the request fails.
  */
-export function Signal({ id, kind, on, count = 0, label, title }: SignalProps) {
+export function Signal({ id, kind, on, count = 0, label, title, onChange }: SignalProps) {
   const [state, setState] = useState({ on, count });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +36,7 @@ export function Signal({ id, kind, on, count = 0, label, title }: SignalProps) {
     try {
       const result = await api<{ count: number }>(`/challenges/${id}/${kind}`, next ? "PUT" : "DELETE");
       setState({ on: next, count: result.count });
+      onChange?.();
     } catch (e) {
       setState(before);
       setError(message(e));

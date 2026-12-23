@@ -19,6 +19,31 @@ async def lifespan(app: FastAPI):
     yield
 
 
+class BodyLimit:
+    """Refuse oversized request bodies before anything is buffered: 51 MB for evidence uploads, 1 MB elsewhere."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        cap = 51 * 2**20 if scope["path"] == "/api/v1/assets" else 2**20
+        declared = dict(scope["headers"]).get(b"content-length", b"0")
+        if declared.isdigit() and int(declared) > cap:
+            return await JSONResponse({"detail": "That request is too large."}, status_code=413)(scope, receive, send)
+        seen = 0
+
+        async def counted():
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            # A body without a declared length that runs past the cap is treated as a dropped connection.
+            return {"type": "http.disconnect"} if seen > cap else message
+
+        await self.inner(scope, counted, send)
+
+
 app = FastAPI(title="Last Drop Lab", lifespan=lifespan)
 for module in (auth, challenges, discussion, experiments, review, profiles):
     app.include_router(module.router)
@@ -35,6 +60,9 @@ async def guard(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("Cache-Control", "private, no-store")
     return response
+
+
+app.add_middleware(BodyLimit)   # added last, so it runs first
 
 
 @app.exception_handler(Exception)

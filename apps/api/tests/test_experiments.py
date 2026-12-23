@@ -1,5 +1,8 @@
+import shutil
+import subprocess
+
 import pytest
-from conftest import API, GOLDEN, evidence, png, post_run
+from conftest import API, GOLDEN, client, evidence, png, post_run
 
 from lab import scoring
 
@@ -73,6 +76,7 @@ def test_rejection_needs_a_reason_and_stays_private(maker, reviewer, guest):
 
 
 def test_replication_needs_a_different_maker_and_agreement(maker, other, reviewer, guest):
+    third = client("third")
     cid = "15"
     design = maker.post(f"{C}/{cid}/designs", json=dict(title="Rolling grip", approach="nature",
                                                         params=dict(grip="roll"), credits="After a toothpaste key"))
@@ -89,14 +93,18 @@ def test_replication_needs_a_different_maker_and_agreement(maker, other, reviewe
     shown = {r["id"]: r for r in guest.get(f"{C}/{cid}/runs").json()["items"]}
     assert shown[conflict]["agrees"] is False and shown[conflict]["ranked"] is False       # visible, never buried
 
-    agreeing = post_run(other, cid, revision_id=rev, repeat_of=original, pairs=[[12, 8], [11, 7], [10, 6.5]])
+    assert post_run(other, cid, revision_id=rev, repeat_of=original).status_code == 409     # one repeat per maker
+    assert post_run(third, cid, revision_id=rev, repeat_of=conflict).status_code == 422     # not a repeat of a repeat
+    assert post_run(third, cid, revision_id=rev, repeat_of=original, pairs=[[12, 8]]).status_code == 422
+    assert post_run(third, cid, revision_id=rev, repeat_of=original, kind="illustration").status_code == 422
+    agreeing = post_run(third, cid, revision_id=rev, repeat_of=original, pairs=[[12, 8], [11, 7], [10, 6.5]])
     done = accept(reviewer, agreeing.json()["id"]).json()
     assert (done["state"], done["challenge_status"]) == ("accepted", "replicated")
     assert guest.get(API + "/stats").json()["replicated"] >= 1
     board = {r["handle"]: r for r in guest.get(API + "/leaderboard").json()}
-    assert board[other.handle]["repeats"] == 2 and board[maker.handle]["results"] == 1
+    assert board[other.handle]["repeats"] == 1 and board[third.handle]["repeats"] == 1 and board[maker.handle]["results"] == 1
     profile = guest.get(f"{API}/users/{other.handle}").json()
-    assert profile["repeats"] == 2 and "email" not in profile
+    assert profile["repeats"] == 1 and "email" not in profile
 
     reopened = reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="reopen", note="Disputed scale."))
     assert reopened.json()["status"] == "testing"
@@ -150,3 +158,78 @@ def test_my_lab_is_private_and_profiles_are_public_only(maker, guest):
     assert len(maker.get(API + "/me/lab").json()["runs"]) == 1
     assert guest.get(f"{API}/users/{maker.handle}").json()["runs"] == []            # pending work stays private
     assert guest.get(API + "/users/nobody").status_code == 404
+
+
+def test_followers_hear_about_a_run_when_it_is_accepted_not_before(maker, other, reviewer):
+    cid = "21"
+    other.put(f"{C}/{cid}/follow")
+    inbox = lambda: [i["text"] for i in other.get(API + "/me/inbox").json()["items"]]
+    rid = post_run(maker, cid).json()["id"]
+    assert inbox() == []                                    # still private, so nothing to open yet
+    accept(reviewer, rid)
+    assert len(inbox()) == 1 and "new result" in inbox()[0]
+
+
+def test_withdrawing_a_run_takes_its_repeats_and_the_replicated_badge_with_it(maker, other, reviewer, guest):
+    cid = "22"
+    rev = maker.post(f"{C}/{cid}/designs", json=dict(title="Wider funnel")).json()["revision_id"]
+    original = post_run(maker, cid, revision_id=rev).json()["id"]
+    accept(reviewer, original)
+    repeat = post_run(other, cid, revision_id=rev, repeat_of=original).json()["id"]
+    assert accept(reviewer, repeat).json()["challenge_status"] == "replicated"
+    assert round(guest.get(f"{C}/{cid}").json()["best_percent"], 1) == 36.4
+
+    report = guest_report = client("reporter").post(API + "/reports", json=dict(
+        kind="run", target=original, reason="The photo shows a different kitchen."))
+    assert report.status_code == 201, report.text
+    assert reviewer.post(f"{API}/review/reports/{guest_report.json()['receipt']}",
+                         json=dict(action="uphold", note="Evidence did not match.")).status_code == 200
+    assert guest.get(f"{C}/{cid}").json()["status"] == "open"
+    assert guest.get(f"{C}/{cid}").json()["best_percent"] is None
+    assert guest.get(f"{C}/{cid}/runs").json()["items"] == []
+
+
+def test_a_run_against_an_outdated_method_is_refused(maker, reviewer):
+    cid = "23"
+    seen = maker.get(f"{C}/{cid}").json()["protocol"]
+    made = reviewer.post(f"{C}/{cid}/protocols", json=dict(metric="Drips", unit="ml", method="Catch them in a cup."))
+    assert made.status_code == 201
+    assert post_run(maker, cid, protocol_id=seen["id"]).status_code == 409
+    assert post_run(maker, cid, protocol_id=made.json()["id"]).status_code == 201
+
+
+def test_headline_ignores_runs_that_cannot_be_ranked(maker, reviewer, guest):
+    cid = "25"
+    accept(reviewer, post_run(maker, cid, pairs=[[10, 1]]).json()["id"])            # one pair: accepted, not ranked
+    accept(reviewer, post_run(maker, cid, evidence_ids=[]).json()["id"])            # no evidence: not ranked
+    assert guest.get(f"{C}/{cid}").json()["best_percent"] is None
+
+
+def test_lookalike_and_oversized_uploads_are_refused(maker):
+    heic = b"\x00\x00\x00\x18ftypheic" + b"\x00" * 64
+    assert maker.post(API + "/assets", files={"file": ("photo.mp4", heic, "video/mp4")}).status_code == 422
+    escaped = b'{"buffers":[{"\\u0075ri":"https://example.test/x.bin"}]}'
+    glb = b"glTF" + (2).to_bytes(4, "little") + (20 + len(escaped)).to_bytes(4, "little") \
+        + len(escaped).to_bytes(4, "little") + b"JSON" + escaped
+    assert maker.post(API + "/assets", files={"file": ("m.glb", glb, "model/gltf-binary")}).status_code == 422
+    big = maker.post(API + "/runs", content=b"x" * (2**20 + 1), headers={"content-type": "application/json"})
+    assert big.status_code == 413
+
+
+def test_posting_the_same_run_twice_returns_the_first(maker):
+    files = [evidence(maker)]
+    first = post_run(maker, "26", evidence_ids=files).json()["id"]
+    assert post_run(maker, "26", evidence_ids=files).json()["id"] == first          # the response was lost; retry
+    assert post_run(maker, "26", evidence_ids=files, pairs=[[9, 9]]).status_code == 422   # not a way to reuse files
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="video evidence needs ffmpeg on the server")
+def test_video_evidence_loses_its_location_metadata(maker, tmp_path):
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=32x32:d=0.2", "-c:v", "mpeg4",
+                    "-metadata", "location=+51.5007-000.1246/", "-metadata", "title=Home kitchen", str(clip)], check=True)
+    assert b"Home kitchen" in clip.read_bytes()
+    made = maker.post(API + "/assets", files={"file": ("clip.mp4", clip.read_bytes(), "video/mp4")})
+    assert made.status_code == 201, made.text
+    stored = maker.get(f"{API}/assets/{made.json()['id']}").content
+    assert stored[4:8] == b"ftyp" and b"Home kitchen" not in stored and b"+51.5007" not in stored

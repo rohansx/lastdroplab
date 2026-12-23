@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from .db import sessions, users
-from .deps import COOKIE, Db, Member, Row, Viewer, digest, now, text
+from .deps import COOKIE, Db, Member, Row, Viewer, client, digest, limit, now, text
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 LIFETIME = timedelta(days=30)
@@ -31,6 +31,9 @@ def hash_password(password: str, salt: bytes | None = None) -> str:
 def check_password(password: str, stored: str) -> bool:
     salt, _, key = stored.partition("$")
     return hmac.compare_digest(hash_password(password, bytes.fromhex(salt)), stored) if key else False
+
+
+DUMMY = hash_password("no such account")
 
 
 class Credentials(BaseModel):
@@ -55,6 +58,7 @@ def start_session(conn: Db, response: Response, user_id: str) -> None:
 
 @router.post("/signup", status_code=201)
 def signup(data: Signup, conn: Db, response: Response, request: Request) -> Row:
+    limit("ip:" + client(request), "signup", 5, 3600)
     handle, email = data.handle.lower(), data.email.lower()
     if not HANDLE.match(handle) or handle in RESERVED:
         raise HTTPException(422, "Handles use 3–24 letters, numbers, dashes or underscores.")
@@ -62,7 +66,9 @@ def signup(data: Signup, conn: Db, response: Response, request: Request) -> Row:
                         .where(or_(users.c.email == email, users.c.handle == handle)))
     if taken:
         raise HTTPException(409, "That email or handle is already in use.")
-    role = "admin" if ADMIN_EMAIL and email == ADMIN_EMAIL else "member"
+    # The configured address is promoted only while the site has no admin, so it cannot be claimed later.
+    no_admin = not conn.scalar(select(func.count()).select_from(users).where(users.c.role == "admin"))
+    role = "admin" if ADMIN_EMAIL and email == ADMIN_EMAIL and no_admin else "member"
     try:
         # ponytail: no email verification yet; add it with a mail provider before public launch.
         uid = conn.execute(users.insert().values(email=email, handle=handle, role=role,
@@ -74,9 +80,13 @@ def signup(data: Signup, conn: Db, response: Response, request: Request) -> Row:
 
 
 @router.post("/login")
-def login(data: Credentials, conn: Db, response: Response) -> Row:
+def login(data: Credentials, conn: Db, response: Response, request: Request) -> Row:
+    limit("email:" + data.email.lower(), "login", 10, 900)
+    limit("ip:" + client(request), "login", 40, 900)
     user = conn.execute(select(users).where(users.c.email == data.email.lower())).mappings().first()
-    if not user or not check_password(data.password, user["pw"]) or user["status"] != "active":
+    # Unknown emails still pay for one hash, so response time does not reveal which accounts exist.
+    right = check_password(data.password, user["pw"] if user else DUMMY)
+    if not user or not right or user["status"] != "active":
         raise HTTPException(401, "Email or password is incorrect.")
     start_session(conn, response, user["id"])
     return public(user)

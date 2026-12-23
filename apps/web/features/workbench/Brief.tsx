@@ -13,6 +13,7 @@ const stepLabel = ["Open", "First result", "Independently repeated"];
 
 export default function Brief({ item, go, reload }: PanelProps) {
   const [muted, setMuted] = useState(item.muted);
+  useEffect(() => setMuted(item.muted), [item.muted]);
   const [error, setError] = useState("");
   useEffect(() => track("brief_opened", item.id), [item.id]);
   function toggleMute() {
@@ -80,7 +81,7 @@ export default function Brief({ item, go, reload }: PanelProps) {
           <div className="row" style={{ margin: "18px 0" }}>
             <button type="button" className="orange" onClick={() => go("test")}>Start test →</button>
             <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
-            <Signal id={item.id} kind="follow" on={item.following} title="Follow: get updates on replies and results"
+            <Signal id={item.id} kind="follow" on={item.following} title="Follow: get updates on replies and results" onChange={reload}
               label={(on) => (on ? "✓ Following" : "Follow")} />
             <Signal id={item.id} kind="save" on={item.saved} title="Save: a private bookmark in My lab"
               label={(on) => (on ? "★ Saved" : "☆ Save")} />

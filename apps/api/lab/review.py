@@ -6,8 +6,8 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, func, select
 
 from .challenges import AUTHOR, active_protocol
-from .db import (assets, audit, challenges, comments, inbox, insert_ignore, protocol_defaults, protocols, reports,
-                 runs, users)
+from .db import (assets, audit, challenges, comments, inbox, insert_ignore, new_id, protocol_defaults, protocols,
+                 reports, runs, sessions, users)
 from .deps import Admin, Db, Reviewer, Row, get_challenge, log, notify, text
 from .experiments import shape_runs
 
@@ -44,6 +44,7 @@ class BriefDecision(BaseModel):
     note: text(600, 0) = ""
     metric: text(100, 0) = ""    # a reviewer can settle the measurement while publishing
     method: text(1200, 0) = ""
+    direction: Literal["lower", "higher"] = "lower"
 
 
 @router.post("/challenges/{cid}")
@@ -59,7 +60,8 @@ def decide_brief(cid: str, data: BriefDecision, conn: Db, user: Reviewer) -> Row
         values = dict(status="open", published=func.now(), metric=metric, method=method, help_wanted=False,
                       review_note="")
         if not active_protocol(conn, cid):
-            conn.execute(protocols.insert().values(challenge=cid, version=1, **protocol_defaults(metric, method)))
+            conn.execute(protocols.insert().values(challenge=cid, version=1, direction=data.direction,
+                                                   **protocol_defaults(metric, method)))
         message = f"Your brief “{row['title']}” is live."
     elif data.action == "request_changes":
         if row["status"] != "submitted" or not data.note:
@@ -71,9 +73,11 @@ def decide_brief(cid: str, data: BriefDecision, conn: Db, user: Reviewer) -> Row
         if row["status"] not in ("replicated", "archived"):
             raise HTTPException(409, "Only replicated or archived challenges can be reopened.")
         values, message = dict(status="testing", review_note=data.note), f"“{row['title']}” was reopened for testing."
+        if not row["published"]:   # it was taken down; reopening puts it back on the board
+            values["published"] = func.now()
     conn.execute(challenges.update().where(challenges.c.id == cid).values(**values))
     log(conn, user, f"challenge.{data.action}", cid, data.note)
-    tell(conn, row["author"], f"brief:{cid}:{data.action}:{values['status']}", message,
+    tell(conn, row["author"], f"brief:{cid}:{data.action}:{new_id()}", message,   # every decision is its own notice
          f"/c/{cid}" if values["status"] != "draft" else f"/submit?draft={cid}")
     return dict(id=cid, status=values["status"])
 
@@ -91,12 +95,19 @@ def decide_run(rid: str, data: Decision, conn: Db, user: Reviewer) -> Row:
     if run["performer"] == user["id"]:
         raise HTTPException(403, "You cannot verify your own run.")
     challenge = get_challenge(conn, run["challenge"], user)
+    original = conn.execute(select(runs).where(runs.c.id == run["repeat_of"])).mappings().first()
+    if original and original["performer"] == user["id"]:
+        raise HTTPException(403, "You cannot verify a repeat of your own run.")
     state, status = "rejected", challenge["status"]
     if data.action == "accept":
+        if original and original["state"] != "accepted":
+            raise HTTPException(409, "The run this repeats is no longer accepted, so it cannot count as a repeat.")
         # A repeat that disagrees stays visible as a conflict instead of being buried.
         state = "conflict" if run["repeat_of"] and run["agrees"] is False else "accepted"
         conn.execute(assets.update().where(assets.c.run == rid).values(state="approved"))
-        if state == "accepted" and run["repeat_of"]:
+        if status == "archived":
+            pass   # a decision on a leftover run never brings an archived challenge back
+        elif state == "accepted" and run["repeat_of"]:
             status = "replicated"
         elif status == "open":
             status = "testing"
@@ -110,10 +121,26 @@ def decide_run(rid: str, data: Decision, conn: Db, user: Reviewer) -> Row:
     log(conn, user, f"run.{state}", rid, data.note)
     link = f"/c/{challenge['id']}/results?run={rid}"
     tell(conn, run["performer"], f"run:{rid}:{state}", f"Your run on “{challenge['title']}” was {state}.", link)
-    if status == "replicated":
+    author = (challenge["author"],) if challenge["author"] else ()
+    if status == "replicated" and status != challenge["status"]:
         notify(conn, challenge["id"], f"replicated:{rid}", f"“{challenge['title']}” has been independently repeated.",
-               link, also=(challenge["author"],) if challenge["author"] else ())
+               link, skip=run["performer"], also=author + (original["performer"],))
+    elif state != "rejected":
+        news = "a repeat that disagrees" if state == "conflict" else "a repeat" if original else "a new result"
+        notify(conn, challenge["id"], f"run:{rid}", f"“{challenge['title']}” has {news}.", link,
+               skip=run["performer"], also=(original["performer"],) if original else ())
     return dict(id=rid, state=state, challenge_status=status)
+
+
+def restate(conn: Connection, cid: str) -> None:
+    """Derive open / testing / replicated from the runs that are still standing."""
+    current = conn.scalar(select(challenges.c.status).where(challenges.c.id == cid))
+    if current not in ("open", "testing", "replicated"):
+        return
+    standing = conn.execute(select(runs.c.repeat_of).where(runs.c.challenge == cid, runs.c.state == "accepted")).all()
+    status = "replicated" if any(r.repeat_of for r in standing) else "testing" if standing else "open"
+    if status != current:
+        conn.execute(challenges.update().where(challenges.c.id == cid).values(status=status))
 
 
 class ReportDecision(BaseModel):
@@ -131,11 +158,14 @@ def decide_report(report_id: str, data: ReportDecision, conn: Db, user: Reviewer
         if kind == "comment":
             conn.execute(comments.update().where(comments.c.id == target).values(state="hidden", pinned=False))
         elif kind == "run":
-            conn.execute(runs.update().where(runs.c.id == target).values(state="rejected", review_note=data.note))
-            conn.execute(assets.update().where(assets.c.run == target).values(state="rejected"))
-        else:
-            conn.execute(challenges.update().where(challenges.c.id == target).values(status="archived",
-                                                                                     review_note=data.note))
+            # Repeats of a withdrawn run fall with it, then the challenge status is worked out again.
+            gone = [target, *conn.scalars(select(runs.c.id).where(runs.c.repeat_of == target))]
+            conn.execute(runs.update().where(runs.c.id.in_(gone)).values(state="rejected", review_note=data.note))
+            conn.execute(assets.update().where(assets.c.run.in_(gone)).values(state="rejected"))
+            restate(conn, conn.scalar(select(runs.c.challenge).where(runs.c.id == target)))
+        else:   # a takedown: archived and unpublished, so only the author and reviewers can still open it
+            conn.execute(challenges.update().where(challenges.c.id == target)
+                         .values(status="archived", published=None, review_note=data.note))
     state = "upheld" if data.action == "uphold" else "dismissed"
     conn.execute(reports.update().where(reports.c.id == report_id)
                  .values(state=state, resolver=user["id"], resolution=data.note))
@@ -180,5 +210,7 @@ def set_access(user_id: str, data: Access, conn: Db, user: Admin) -> Row:
     values = data.model_dump(exclude_none=True)
     if not values or not conn.execute(users.update().where(users.c.id == user_id).values(**values)).rowcount:
         raise HTTPException(404, "Nothing to change.")
+    if values.get("status") == "suspended":   # sign them out everywhere, so reinstating does not revive old sessions
+        conn.execute(sessions.delete().where(sessions.c.user == user_id))
     log(conn, user, "user.access", user_id, str(values))
     return dict(id=user_id, **values)

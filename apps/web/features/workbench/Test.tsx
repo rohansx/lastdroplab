@@ -76,9 +76,14 @@ export default function Test({ item, go, reload }: PanelProps) {
   const patch = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const params: Record<string, number> = HAS_MODEL.has(item.id) ? { tilt_deg: draft.angle } : {};
 
+  const needsEvidence = protocol.evidence_required && draft.kind !== "illustration";
+
   async function submit() {
     const pairs = readings(draft.pairs);
     if (!pairs) return setError("Fill in every baseline and design reading, or remove the empty trial.");
+    if (needsEvidence && !files.length) {
+      return setError("Add a photo or video of your setup. Without evidence a result cannot be reviewed for ranking.");
+    }
     setBusy(true);
     setError("");
     try {
@@ -94,7 +99,7 @@ export default function Test({ item, go, reload }: PanelProps) {
       }
       const run = await api<Run>("/runs", "POST", {
         challenge_id: item.id, pairs, notes: draft.notes, kind: draft.kind, evidence_ids,
-        revision_id: draft.revision || null, repeat_of: original?.id ?? null,
+        revision_id: draft.revision || null, repeat_of: original?.id ?? null, protocol_id: protocol!.id,
       });
       localStorage.removeItem(storageKey);
       go("results", `?run=${run.id}&posted=1`);
@@ -104,7 +109,6 @@ export default function Test({ item, go, reload }: PanelProps) {
       setBusy(false);
     }
   }
-  const needsEvidence = protocol.evidence_required && draft.kind !== "illustration";
   return (
     <>
       <h3>{protocol.metric}</h3>
