@@ -72,7 +72,7 @@ Built for local use and a small pilot. Before a public launch:
 - Tables are created at startup with `create_all`; add Alembic migrations before keeping long-lived data.
 - Rate limits are in memory, so they apply per API process.
 - Evidence files live on local disk in `apps/api/var/assets`.
-- There is no email verification or password reset.
+- There is no email verification or password reset. Until there is, sign-up still reveals whether an email is registered.
 - Video evidence needs `ffmpeg` on the API host; it is used to remove location metadata. Without it only photos and models are accepted.
 - Sign-in throttling trusts `X-Forwarded-For` only from a proxy on the same host. Revisit `client()` in `lab/deps.py` for any other topology.
 - Only the spoon challenge has a 3D model, and it shows geometry only. Nothing here simulates fluid.
