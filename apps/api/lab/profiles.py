@@ -1,10 +1,14 @@
 """My Lab (private), public profiles, the inbox and community-wide numbers."""
+from datetime import timedelta
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import Connection, case, func, select
 
 from .challenges import SUMMARY, summaries
-from .db import PUBLIC, challenges, designs, follows, inbox, runs, saves, users, votes
-from .deps import Db, Member, Row, Viewer
+from .db import PUBLIC, audit, challenges, designs, events, follows, inbox, insert_ignore, reports, runs, saves, users, votes
+from .deps import Db, Member, Reviewer, Row, Viewer, digest, now, text
 from .experiments import PUBLIC_RUNS, shape_runs
 
 router = APIRouter(prefix="/api/v1", tags=["profiles"])
@@ -88,3 +92,54 @@ def stats(conn: Db) -> Row:
                 replicated=by_status.get("replicated", 0),
                 runs=conn.scalar(select(func.count()).select_from(runs).where(runs.c.state.in_(PUBLIC_RUNS))),
                 makers=conn.scalar(select(func.count()).select_from(users).where(users.c.status == "active")))
+
+
+@router.get("/activity")
+def activity(conn: Db) -> list[Row]:
+    """The latest public results, for the home page. Only reviewed runs appear."""
+    rows = shape_runs(conn, None, [runs.c.state.in_(PUBLIC_RUNS)])[:6]
+    titles = dict(conn.execute(select(challenges.c.id, challenges.c.title)
+                               .where(challenges.c.id.in_([r["challenge"] for r in rows]))).all())
+    return [dict(id=r["id"], challenge=r["challenge"], challenge_title=titles.get(r["challenge"], ""),
+                 performer=r["performer"], improvement=r["improvement"], percent=r["percent"], unit=r["unit"],
+                 direction=r["direction"], repeat_of=r["repeat_of"], agrees=r["agrees"], created=r["created"])
+            for r in rows]
+
+
+class Event(BaseModel):
+    name: Literal["brief_opened", "test_started"]   # the rest are derived from records the server already keeps
+    challenge: text(40)
+    visitor: text(64, 8)
+
+
+@router.post("/events", status_code=204)
+def track(data: Event, conn: Db, user: Viewer) -> None:
+    """Product analytics with no comment text, identity tokens or evidence. One row per visitor, event and day."""
+    who = digest(user["id"] if user else "guest:" + data.visitor)
+    insert_ignore(conn, events, name=data.name, challenge=data.challenge, visitor=who, day=now().date().isoformat())
+
+
+@router.get("/review/metrics")
+def metrics(conn: Db, user: Reviewer) -> Row:
+    """The weekly numbers from the product overview: conversion, first results, repeats and open reports."""
+    since = now() - timedelta(days=7)
+
+    def seen(name: str) -> int:
+        return conn.scalar(select(func.count()).select_from(events)
+                           .where(events.c.name == name, events.c.created >= since))
+
+    def logged(action: str) -> int:
+        return conn.scalar(select(func.count()).select_from(audit)
+                           .where(audit.c.action.like(action), audit.c.created >= since))
+
+    opened, started = seen("brief_opened"), seen("test_started")
+    submitted = conn.scalar(select(func.count()).select_from(runs).where(runs.c.created >= since))
+    repeats = conn.scalar(select(func.count()).select_from(runs)
+                          .where(runs.c.created >= since, runs.c.repeat_of.is_not(None), runs.c.state == "accepted"))
+    returning = conn.scalar(select(func.count()).select_from(
+        select(runs.c.performer).group_by(runs.c.performer).having(func.count() > 1).subquery()))
+    return dict(brief_opened=opened, test_started=started, run_submitted=submitted, repeat_accepted=repeats,
+                report_resolved=logged("report.%"), returning_makers=returning,
+                unresolved_reports=conn.scalar(select(func.count()).select_from(reports)
+                                               .where(reports.c.state == "open")),
+                brief_to_test=round(100 * started / opened) if opened else None)

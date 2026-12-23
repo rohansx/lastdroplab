@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import TapFigure, { ANGLES } from "../../components/TapFigure";
 import { api, gain, message, type Design, type Run } from "../../lib/api";
 import { useAuth, useGate } from "../../lib/auth";
+import { track } from "../../lib/track";
 import DesignPicker from "./DesignPicker";
+import { MethodEditor } from "./ReviewerTools";
 import Trials, { readings, type Pair } from "./Trials";
 import type { PanelProps } from "./Workbench";
 
@@ -31,7 +33,7 @@ function restore(key: string): Draft {
   }
 }
 
-export default function Test({ item, go }: PanelProps) {
+export default function Test({ item, go, reload }: PanelProps) {
   const repeatId = useSearchParams().get("repeat");
   const { user } = useAuth();
   const gate = useGate();
@@ -54,6 +56,8 @@ export default function Test({ item, go }: PanelProps) {
       // Storage unavailable: the draft lives for this page view only.
     }
   }, [draft, storageKey]);
+
+  useEffect(() => track("test_started", item.id), [item.id]);
 
   const loadDesigns = useCallback(() => {
     api<Design[]>(`/challenges/${item.id}/designs`).then(setDesigns).catch((e) => setError(message(e)));
@@ -118,6 +122,7 @@ export default function Test({ item, go }: PanelProps) {
         <dt>Trials</dt>
         <dd>Alternate baseline and your design. {protocol.min_pairs} pairs or more to be ranked.</dd>
       </dl>
+      {item.can.review && <MethodEditor item={item} reload={reload} />}
       {HAS_MODEL.has(item.id) && (
         <>
           {show3d ? (

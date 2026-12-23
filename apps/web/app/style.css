@@ -102,6 +102,8 @@ svg { display: block; width: 100%; }
 .post p { margin: 8px 0; font-size: 16px; }
 .post button, .mini { font-size: 11px; padding: 4px 8px; }
 .post .row { gap: 6px; }
+.desk-card .row button { font-size: 14px; padding: 11px 16px; }   /* review decisions get full-size buttons */
+.desk-card .row { gap: 12px; margin-top: 6px; }
 .tag { font: bold 11px monospace; text-transform: uppercase; letter-spacing: 1px; padding: 4px 8px; border-radius: 6px; background: var(--diagram); display: inline-block; }
 .tag.accepted, .tag.replicated { background: var(--ok); }
 .tag.pending, .tag.submitted, .tag.draft { background: var(--warn); }
@@ -123,7 +125,7 @@ td input { margin: 0; padding: 8px 10px; }
 .callout.warm { background: #fff2e9; }
 .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .thumbs img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
-.viewer { height: 340px; border-radius: 14px; overflow: hidden; background: var(--diagram); border: 1px solid #bdcfd9; position: relative; }
+.viewer { height: 380px; border-radius: 14px; overflow: hidden; background: var(--diagram); border: 1px solid #bdcfd9; position: relative; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: white; padding: 13px 18px; border-radius: 10px; z-index: 5; font-weight: 600; }
 footer { margin-top: 42px; border-top: 1px solid var(--line); }

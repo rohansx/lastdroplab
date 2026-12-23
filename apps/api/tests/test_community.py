@@ -150,3 +150,22 @@ def test_admin_assigns_roles_and_suspends(admin, maker):
     assert admin.patch(f"{API}/review/users/{maker.uid}", json=dict(status="suspended")).status_code == 200
     assert maker.get(API + "/auth/me").json() is None        # suspension ends the session
     assert maker.put(C + "/8/vote").status_code == 401
+
+
+def test_events_are_deduplicated_and_feed_review_metrics(maker, guest, reviewer):
+    event = dict(name="brief_opened", challenge="40", visitor="anon-visitor-1")
+    for _ in range(3):
+        assert guest.post(API + "/events", json=event).status_code == 204
+    assert maker.post(API + "/events", json=dict(event, name="test_started")).status_code == 204
+    assert guest.post(API + "/events", json=dict(event, name="password_typed")).status_code == 422
+    assert maker.get(API + "/review/metrics").status_code == 403
+    numbers = reviewer.get(API + "/review/metrics").json()
+    assert numbers["brief_opened"] >= 1 and numbers["test_started"] >= 1 and numbers["brief_to_test"] is not None
+    again = reviewer.get(API + "/review/metrics").json()
+    guest.post(API + "/events", json=event)
+    assert reviewer.get(API + "/review/metrics").json()["brief_opened"] == again["brief_opened"]
+
+
+def test_activity_only_lists_reviewed_runs(guest):
+    for row in guest.get(API + "/activity").json():
+        assert set(row) >= {"challenge_title", "performer", "improvement"} and "notes" not in row

@@ -11,7 +11,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!item) return { title: "Challenge" };
   const won = item.best_percent && item.best_percent > 0 ? `Best result so far: ${Math.round(item.best_percent)}% better. ` : "";
   const description = `${won}${item.brief} Measured by: ${item.metric}. Can you repeat it?`;
-  return { title: item.title, description, openGraph: { title: item.title, description }, alternates: { canonical: `/c/${id}` } };
+  const images = [{ url: `/c/${id}/opengraph-image`, width: 1200, height: 630, alt: item.title }];
+  return {
+    title: item.title, description, alternates: { canonical: `/c/${id}` },
+    openGraph: { title: item.title, description, images },
+    twitter: { card: "summary_large_image", title: item.title, description, images },
+  };
 }
 
 export default async function Page({ params }: Props) {

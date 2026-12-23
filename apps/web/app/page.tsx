@@ -3,15 +3,21 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Board from "../components/Board";
 import TapFigure from "../components/TapFigure";
-import { api } from "../lib/api";
+import { api, gain, when } from "../lib/api";
 
+type Win = {
+  id: string; challenge: string; challenge_title: string; performer: string; improvement: number;
+  percent: number | null; unit: string; direction: "lower" | "higher"; repeat_of: string | null; agrees: boolean | null; created: string;
+};
 type Stats = { challenges: number; testing: number; replicated: number; runs: number; makers: number };
 
 export default function Home() {
   const [angle, setAngle] = useState(18);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [wins, setWins] = useState<Win[]>([]);
   useEffect(() => {
     api<Stats>("/stats").then(setStats).catch(() => setStats(null));   // decorative: the page works without it
+    api<Win[]>("/activity").then(setWins).catch(() => setWins([]));
   }, []);
   return (
     <>
@@ -43,6 +49,25 @@ export default function Home() {
           <div><b>{stats.runs}</b><small>Results on record</small></div>
           <div><b>{stats.challenges}</b><small>Open challenges</small></div>
         </div>
+      )}
+      {wins.length > 0 && (
+        <section aria-label="Latest results" style={{ marginBottom: 34 }}>
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+            <h3 style={{ margin: 0 }}>Fresh from the lab</h3>
+            <Link href="/?sort=replication#board" className="btn">Repeat a result, earn 3× credit →</Link>
+          </div>
+          {wins.map((w) => {
+            const g = gain(w);
+            return (
+              <div key={w.id} className="line">
+                <Link href={`/c/${w.challenge}/results?run=${w.id}`}>{w.challenge_title}</Link>
+                <span><b>{g.text}</b>{g.percent && ` · ${g.percent}`}</span>
+                {w.repeat_of && <span className={`tag ${w.agrees ? "accepted" : "conflict"}`}>{w.agrees ? "Repeat agrees" : "Repeat disagrees"}</span>}
+                <small><Link href={`/u/${w.performer}`}>@{w.performer}</Link> · {when(w.created)}</small>
+              </div>
+            );
+          })}
+        </section>
       )}
       <Board />
     </>

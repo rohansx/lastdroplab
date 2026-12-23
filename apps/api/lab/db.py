@@ -138,6 +138,11 @@ inbox = Table("inbox", metadata, Column("id", Integer, primary_key=True),
     Column("text", String, nullable=False), Column("link", String, nullable=False),
     Column("read", Boolean, nullable=False, default=False), _at(),
     UniqueConstraint("user", "event"))
+events = Table("events", metadata, Column("id", Integer, primary_key=True),
+    Column("name", String, nullable=False), Column("challenge", String, nullable=False, default=""),
+    Column("visitor", String, nullable=False),                     # hashed; never a raw token or email
+    Column("day", String, nullable=False), _at(),
+    UniqueConstraint("name", "challenge", "visitor", "day"))        # the server dedupes repeats
 
 
 def insert_ignore(conn, table, **values):

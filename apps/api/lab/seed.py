@@ -82,10 +82,10 @@ def main() -> int:
         ok(editor.put(f"{API}/comments/{top['id']}/pin"))
         ok(ravi.put(f"{API}/comments/{top['id']}/helpful"))
 
-        # 2 and 31 · first results posted, still waiting for an independent repeat.
+        # 2 and 39 · first results posted, still waiting for an independent repeat.
         run(ravi, "2", [[9, 4], [8, 5], [10, 4.5]], "Rolled rim versus thin rim, 200 ml over five seconds.",
             "cloth under tumbler rim")
-        run(mei, "31", [[14, 6], [13, 7], [15, 6]], "Wider neck with an air channel. Counted glugs on video.",
+        run(mei, "39", [[14, 6], [13, 7], [15, 6]], "Wider neck with an air channel. Counted glugs on video.",
             "bottle neck comparison")
         # A run waiting at the review desk, so the queue is not empty.
         pending = ok(asha.post(API + "/assets", files={"file": ("visor.png", photo("visor at 40 degrees", "#ffd4b9"),
@@ -104,8 +104,8 @@ def main() -> int:
             title="Tangled charging cables", category="Home", brief="The drawer of cables is a knot by Friday.")))
         ok(ravi.post(f"{API}/challenges/{waiting['id']}/submit"))
 
-        for voter, picks in ((asha, "1 2 5 18 31"), (ravi, "1 5 17 18 26"), (mei, "1 2 18 26 31"),
-                             (host, "1 18"), (editor, "1 5 31")):
+        for voter, picks in ((asha, "1 2 5 18 39"), (ravi, "1 5 17 18 26"), (mei, "1 2 18 26 39"),
+                             (host, "1 18"), (editor, "1 5 39")):
             for cid in picks.split():
                 ok(voter.put(f"{API}/challenges/{cid}/vote"))
         ok(mei.put(f"{API}/challenges/1/follow"))

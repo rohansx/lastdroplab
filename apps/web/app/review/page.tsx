@@ -8,7 +8,11 @@ type Report = { id: string; kind: string; target: string; reason: string; report
 type Queue = { briefs: Challenge[]; runs: Run[]; reports: Report[] };
 type Person = { id: string; handle: string; email: string; role: string; status: string };
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
-const tabs = ["Briefs", "Runs", "Reports", "People", "History"] as const;
+type Metrics = {
+  brief_opened: number; test_started: number; run_submitted: number; repeat_accepted: number; report_resolved: number;
+  returning_makers: number; unresolved_reports: number; brief_to_test: number | null;
+};
+const tabs = ["Briefs", "Runs", "Reports", "People", "History", "Numbers"] as const;
 
 export default function Review() {
   const { user, ready } = useAuth();
@@ -16,6 +20,7 @@ export default function Review() {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [log, setLog] = useState<Entry[]>([]);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const admin = user?.role === "admin";
@@ -25,6 +30,7 @@ export default function Review() {
     if (!allowed) return;
     api<Queue>("/review/queue").then(setQueue).catch((e) => setError(message(e)));
     api<Entry[]>("/review/audit").then(setLog).catch((e) => setError(message(e)));
+    api<Metrics>("/review/metrics").then(setMetrics).catch((e) => setError(message(e)));
     if (admin) api<Person[]>("/review/users").then(setPeople).catch((e) => setError(message(e)));
   }, [allowed, admin]);
   useEffect(load, [load]);
@@ -66,7 +72,7 @@ export default function Review() {
         <p role="alert">{error}</p>
 
         {tab === "Briefs" && (queue?.briefs.length ? queue.briefs.map((b) => (
-          <div key={b.id} className="post">
+          <div key={b.id} className="post desk-card">
             <small>{b.category} · @{b.author_handle} · {when(b.created)}</small>
             <h3 style={{ marginTop: 8 }}><Link href={`/c/${b.id}`}>{b.title}</Link></h3>
             <p>{b.brief}</p>
@@ -96,7 +102,7 @@ export default function Review() {
         )) : <p>No briefs are waiting.</p>)}
 
         {tab === "Runs" && (queue?.runs.length ? queue.runs.map((r) => (
-          <div key={r.id} className="post">
+          <div key={r.id} className="post desk-card">
             <small>@{r.performer} · {r.kind} · {when(r.created)}</small>
             <h3 style={{ marginTop: 8 }}><Link href={`/c/${r.challenge}/results?run=${r.id}`}>{r.challenge_title}</Link></h3>
             <p className="big">{gain(r).text}{gain(r).percent && ` · ${gain(r).percent}`}</p>
@@ -131,7 +137,7 @@ export default function Review() {
         )) : <p>No runs are waiting.</p>)}
 
         {tab === "Reports" && (queue?.reports.length ? queue.reports.map((r) => (
-          <div key={r.id} className="post">
+          <div key={r.id} className="post desk-card">
             <small>{r.kind} reported by @{r.reporter_handle}</small>
             <p><b>{r.reason}</b></p>
             <p>“{r.excerpt}”</p>
@@ -178,6 +184,22 @@ export default function Review() {
             <small>@{a.handle}</small><small>{when(a.created)}</small>
           </div>
         )) : <p>No decisions recorded yet.</p>)}
+
+        {tab === "Numbers" && metrics && (
+          <>
+            <p className="muted">Last 7 days. Events are counted once per visitor per day and hold no comment text or identity.</p>
+            <div className="stats">
+              <div className="north"><b>{metrics.repeat_accepted}</b><small>Independent repeats accepted</small></div>
+              <div><b>{metrics.brief_to_test === null ? "–" : `${metrics.brief_to_test}%`}</b><small>Brief to test</small></div>
+              <div><b>{metrics.run_submitted}</b><small>Runs submitted</small></div>
+              <div><b>{metrics.unresolved_reports}</b><small>Unresolved reports</small></div>
+              <div><b>{metrics.brief_opened}</b><small>Briefs opened</small></div>
+              <div><b>{metrics.test_started}</b><small>Tests started</small></div>
+              <div><b>{metrics.returning_makers}</b><small>Returning makers</small></div>
+              <div><b>{metrics.report_resolved}</b><small>Reports resolved</small></div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

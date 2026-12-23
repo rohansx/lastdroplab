@@ -1,14 +1,25 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Signal, VoteButton } from "../../components/Signals";
-import { pct } from "../../lib/api";
+import { api, message, pct } from "../../lib/api";
+import { track } from "../../lib/track";
+import { LifecycleTools } from "./ReviewerTools";
 import { ReportButton, Share } from "./Share";
 import type { PanelProps } from "./Workbench";
 
 const path = ["open", "testing", "replicated"];
 const stepLabel = ["Open", "First result", "Independently repeated"];
 
-export default function Brief({ item, go }: PanelProps) {
+export default function Brief({ item, go, reload }: PanelProps) {
+  const [muted, setMuted] = useState(item.muted);
+  const [error, setError] = useState("");
+  useEffect(() => track("brief_opened", item.id), [item.id]);
+  function toggleMute() {
+    api<{ muted: boolean }>(`/challenges/${item.id}/follow`, "PATCH", { muted: !muted })
+      .then((r) => setMuted(r.muted))
+      .catch((e) => setError(message(e)));
+  }
   const at = path.indexOf(item.status);
   const live = item.can.participate;
   const protocol = item.protocol;
@@ -26,6 +37,12 @@ export default function Brief({ item, go }: PanelProps) {
       {item.status === "submitted" && (
         <div className="callout warm">
           <b>Waiting for review.</b> An editor checks for duplicates, safety and a fair measurement before publishing.
+        </div>
+      )}
+      {item.status === "replicated" && (
+        <div className="callout">
+          <b>Independently repeated.</b> A different maker rebuilt the leading design, ran the same method and got a
+          matching result. <button type="button" className="mini" onClick={() => go("results")}>See the evidence →</button>
         </div>
       )}
       {item.status === "archived" && (
@@ -70,13 +87,20 @@ export default function Brief({ item, go }: PanelProps) {
           </div>
           <p className="muted">
             An upvote asks the lab to work on this. Following sends you updates. Saving is private.
+            {item.following && (
+              <> <button type="button" className="mini plain" aria-pressed={muted} onClick={toggleMute}>
+                {muted ? "Updates muted · unmute" : "Mute updates"}
+              </button></>
+            )}
           </p>
+          <p role="alert">{error}</p>
           <div className="row" style={{ justifyContent: "space-between", marginTop: 18 }}>
             <Share path={`/c/${item.id}`} text={`${item.title}: can you fix it and prove it? Last Drop Lab`} />
             <ReportButton kind="challenge" target={item.id} />
           </div>
         </>
       )}
+      {item.can.review && item.status !== "draft" && item.status !== "submitted" && <LifecycleTools item={item} reload={reload} />}
     </>
   );
 }
