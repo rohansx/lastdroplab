@@ -44,7 +44,7 @@ export default function Trials({ pairs, onChange, protocol }: {
     <>
       <table>
         <thead>
-          <tr><th>Trial</th><th>Baseline{unit}</th><th>Your design{unit}</th><th /></tr>
+          <tr><th aria-label="Trial">#</th><th>Baseline{unit}</th><th>Your design{unit}</th><th /></tr>
         </thead>
         <tbody>
           {pairs.map(([b, v], i) => (

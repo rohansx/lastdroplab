@@ -156,6 +156,10 @@ footer { margin-top: 42px; border-top: 1px solid var(--line); }
   .post button, .mini { min-height: 44px; padding: 4px 12px; }
   .bar input, .bar > .row { width: 100%; }
   .line small { display: none; }
+  .line { flex-wrap: wrap; gap: 6px 12px; }                  /* titles keep their line; numbers and tags drop below */
+  .line > a:first-child { flex: 1 1 55%; }
+  .line:has(button) > a:first-child { flex-basis: 100%; }    /* board rows: title, then status and the vote on the right */
+  .line:has(button) > :last-child { margin-left: auto; }
   .post.reply { margin-left: 12px; }
   h2 { font-size: 29px; }
   .tabs { flex-wrap: nowrap; gap: 5px; overflow-x: auto; }   /* four stations on one row */
