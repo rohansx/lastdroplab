@@ -29,7 +29,11 @@ def send(to: str, subject: str, body: str) -> None:
         client = smtplib.SMTP_SSL if url.scheme == "smtps" else smtplib.SMTP
         with client(url.hostname, url.port or (465 if url.scheme == "smtps" else 587), timeout=10) as server:
             if url.scheme != "smtps":
-                server.starttls()
+                server.ehlo()
+                if server.has_extn("starttls"):
+                    server.starttls()
+                elif url.hostname not in ("127.0.0.1", "localhost", "::1"):
+                    raise smtplib.SMTPException("The mail server does not offer TLS; refusing to send in the clear.")
             if url.username:
                 server.login(unquote(url.username), unquote(url.password or ""))
             server.send_message(message)

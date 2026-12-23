@@ -1,0 +1,4 @@
+# Only needed for the bucket storage test (and boto3 for LDL_S3_BUCKET in production).
+-r requirements.txt
+boto3
+moto[server]

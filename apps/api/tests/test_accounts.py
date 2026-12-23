@@ -98,3 +98,30 @@ def test_evidence_can_live_in_a_bucket_instead_of_on_disk(monkeypatch, maker, gu
     assert guest.get(f"{API}/assets/{aid}").status_code == 404           # still private until the run is accepted
     del bucket.files[("lab-evidence", aid)]
     assert maker.get(f"{API}/assets/{aid}").status_code == 404
+
+
+def test_evidence_round_trips_through_boto3_and_an_s3_server(monkeypatch, maker, guest):
+    """The real client over HTTP against a local S3-compatible server (moto), not a stand-in."""
+    boto3 = pytest.importorskip("boto3")
+    server = pytest.importorskip("moto.server").ThreadedMotoServer(port=0, verbose=False)
+    server.start()
+    try:
+        host, port = server.get_host_and_port()
+        for name, value in dict(AWS_ACCESS_KEY_ID="test", AWS_SECRET_ACCESS_KEY="test", AWS_DEFAULT_REGION="us-east-1",
+                                LDL_S3_ENDPOINT=f"http://{host}:{port}").items():
+            monkeypatch.setenv(name, value)
+        monkeypatch.setattr(storage, "BUCKET", "lab-evidence")
+        monkeypatch.setattr(storage, "_client", None)                    # let storage build its own client
+        boto3.client("s3", endpoint_url=f"http://{host}:{port}").create_bucket(Bucket="lab-evidence")
+
+        aid = evidence(maker)
+        stored = storage.client().get_object(Bucket="lab-evidence", Key=aid)
+        assert stored["ContentType"] == "image/png" and not (storage.LOCAL / aid).exists()
+        served = maker.get(f"{API}/assets/{aid}")
+        assert served.status_code == 200 and served.content[:4] == b"\x89PNG"
+        assert served.headers["x-content-type-options"] == "nosniff"
+        assert guest.get(f"{API}/assets/{aid}").status_code == 404       # private until its run is accepted
+        storage.client().delete_object(Bucket="lab-evidence", Key=aid)
+        assert maker.get(f"{API}/assets/{aid}").status_code == 404       # a missing object is a clean 404
+    finally:
+        server.stop()

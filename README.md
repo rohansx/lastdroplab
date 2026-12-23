@@ -84,7 +84,7 @@ A database created before migrations existed is refused at startup; start from a
 - Set `LDL_SMTP_URL`, `LDL_SITE_URL`, `LDL_REQUIRE_VERIFIED=1` and `LDL_SECURE_COOKIES=1`. Without SMTP, confirmation and reset links are only written to the API log, which is fine on a laptop and unsafe on a shared server.
 - With `LDL_REQUIRE_VERIFIED` unset, the admin role goes to whoever first signs up with `LDL_ADMIN_EMAIL`, so register it yourself first.
 - Sign-up still reveals whether an email is already registered.
-- The bucket storage path is covered by a test double only; it has not been run against a real bucket.
+- Bucket storage is tested with the real `boto3` client against a local S3-compatible server (`pip install -r apps/api/requirements-dev.txt`), not yet against a hosted bucket. Mail was checked against a local SMTP server (Mailpit). A remote mail server must offer TLS or sending is refused.
 - Video evidence needs `ffmpeg` on the API host; it is used to remove location metadata. Without it only photos and models are accepted.
 - Rate limits are stored in the database and shared between API processes. They trust `X-Forwarded-For` only from a proxy on the same host; revisit `client()` in `lab/deps.py` for any other topology.
 - Only the spoon challenge has a 3D model, and it shows geometry only. Nothing here simulates fluid.
