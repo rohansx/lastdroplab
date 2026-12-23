@@ -2,6 +2,9 @@ import re
 
 import pytest
 from conftest import API, client, evidence
+from fastapi.testclient import TestClient
+
+from lab.main import app
 
 from lab import db, deps, mail, storage
 
@@ -23,6 +26,7 @@ def test_email_confirmation_gates_contributions_when_required(monkeypatch):
     assert maker.put(f"{C}/42/vote").status_code == 403
     assert maker.get(f"{C}/42").status_code == 200                       # reading is never gated
 
+    assert maker.post(API + "/auth/verify", json=dict(token="nope")).status_code == 410   # a mangled link reads as expired
     first = link_token(email, "verify")
     assert maker.post(API + "/auth/verify/resend").status_code == 204    # a new link replaces the old one
     assert maker.post(API + "/auth/verify", json=dict(token=first)).status_code == 410
@@ -125,3 +129,63 @@ def test_evidence_round_trips_through_boto3_and_an_s3_server(monkeypatch, maker,
         assert maker.get(f"{API}/assets/{aid}").status_code == 404       # a missing object is a clean 404
     finally:
         server.stop()
+
+
+def test_registering_someone_elses_address_never_confirms_or_promotes_the_squatter(monkeypatch, guest, request):
+    monkeypatch.setattr(deps, "REQUIRE_VERIFIED", True)
+    from lab import auth
+    monkeypatch.setattr(auth, "REQUIRE_VERIFIED", True)
+    monkeypatch.setattr(auth, "ADMIN_EMAIL", "boss@lab.test")
+    with db.engine.begin() as conn:                                      # a site that has no admin yet
+        admins = list(conn.scalars(db.select(db.users.c.id).where(db.users.c.role == "admin")))
+        conn.execute(db.users.update().where(db.users.c.role == "admin").values(role="member"))
+
+    def restore():                                                       # the other tests share this database
+        with db.engine.begin() as conn:
+            conn.execute(db.users.update().where(db.users.c.role == "admin").values(role="member"))
+            conn.execute(db.users.update().where(db.users.c.id.in_(admins)).values(role="admin"))
+    request.addfinalizer(restore)
+    squatter = TestClient(app)
+    made = squatter.post(API + "/auth/signup", json=dict(email="boss@lab.test", handle="squatter", password="correct horse"))
+    assert made.status_code == 201 and made.json()["role"] == "member"
+    link = link_token("boss@lab.test", "verify")                         # lands in the real owner's inbox
+
+    assert guest.post(API + "/auth/verify", json=dict(token=link)).status_code == 401      # the owner, signed out
+    other = client("bystander")
+    assert other.post(API + "/auth/verify", json=dict(token=link)).status_code == 403      # or signed in as themselves
+    assert squatter.get(API + "/auth/me").json() | dict(bio="") == made.json() | dict(bio="")   # nothing changed
+
+    # The owner takes the account back through their inbox: new password, squatter signed out, role granted to them.
+    assert guest.post(API + "/auth/reset/request", json=dict(email="boss@lab.test")).status_code == 204
+    reset = link_token("boss@lab.test", "reset")
+    assert guest.post(API + "/auth/reset", json=dict(token=reset, password="owner's new horse")).status_code == 204
+    assert squatter.get(API + "/auth/me").json() is None
+    assert squatter.post(API + "/auth/verify", json=dict(token=link)).status_code == 401
+    owner = guest.post(API + "/auth/login", json=dict(email="boss@lab.test", password="owner's new horse")).json()
+    assert owner["role"] == "admin" and owner["verified"] is True
+    assert guest.post(API + "/auth/verify", json=dict(token=link)).status_code == 410      # the old link died with the reset
+
+
+def test_addresses_that_would_reach_a_second_mailbox_are_refused(guest):
+    for email in ("root,x@evil.test", "x<victim@evil.test>", 'a"b@evil.test', "a;b@evil.test"):
+        r = guest.post(API + "/auth/signup", json=dict(email=email, handle="sneaky", password="correct horse"))
+        assert r.status_code == 422, email
+
+
+def test_limiter_ignores_spoofed_addresses_and_never_waits_on_request_connections(monkeypatch, guest):
+    monkeypatch.setattr(deps, "TESTING", False)
+    wrong = dict(email="nobody@lab.test", password="wrong horse")
+    held = [db.engine.connect() for _ in range(15)]                      # every request connection is busy
+    try:
+        deps.limit("ip:pool-check", "probe", 1, 60)                      # still answers at once
+        with pytest.raises(deps.HTTPException):
+            deps.limit("ip:pool-check", "probe", 1, 60)
+    finally:
+        for conn in held:
+            conn.close()
+    # A made-up X-Forwarded-For on every request does not buy a fresh allowance.
+    codes = [guest.post(API + "/auth/login", json=dict(wrong, email=f"n{n}@lab.test"),
+                        headers={"x-forwarded-for": f"10.0.0.{n}"}).status_code for n in range(41)]
+    assert codes[:40] == [401] * 40 and codes[40] == 429
+    with db.engine.begin() as conn:
+        conn.execute(db.hits.delete())

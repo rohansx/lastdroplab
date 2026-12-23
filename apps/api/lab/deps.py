@@ -8,10 +8,11 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import StringConstraints
 from sqlalchemy import Connection, func, select
 
-from .db import PUBLIC, audit, challenges, engine, follows, hits, inbox, insert_ignore, sessions, users
+from .db import (PUBLIC, TESTING, audit, challenges, engine, follows, hits, inbox, insert_ignore, sessions,
+                 side_engine, users)
 
 COOKIE = "ldl_session"
-TESTING = bool(os.getenv("LDL_TESTING"))
+TRUST_FORWARDED = os.getenv("LDL_TRUST_FORWARDED") == "1"
 Row = dict[str, Any]
 
 
@@ -95,10 +96,15 @@ Admin = Annotated[Row, Depends(admin)]
 
 
 def client(request: Request) -> str:
-    """The caller's address. The forwarded header is believed only when the direct peer is our own proxy."""
+    """The caller's address, for rate limits.
+
+    X-Forwarded-For is believed only with LDL_TRUST_FORWARDED=1, which is for deployments behind a proxy that
+    overwrites it. The Next.js rewrite passes a visitor's own header through untouched, so without that proxy
+    the header is ignored and every visitor shares one address: stricter, never spoofable.
+    """
     peer = request.client.host if request.client else "unknown"
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[-1].strip() if forwarded and peer in ("127.0.0.1", "::1") else peer
+    forwarded = request.headers.get("x-forwarded-for", "") if TRUST_FORWARDED else ""
+    return forwarded.split(",")[-1].strip() or peer
 
 
 def limit(who: Row | str, action: str, count: int, seconds: int) -> None:
@@ -108,7 +114,9 @@ def limit(who: Row | str, action: str, count: int, seconds: int) -> None:
     key, t = who if isinstance(who, str) else who["id"], now()
     same = (hits.c.key == key, hits.c.action == action)
     # Its own short transaction: the count is shared by every API process and survives a request that fails.
-    with engine.begin() as conn:
+    with side_engine.begin() as conn:
+        if conn.dialect.name == "postgresql":   # one counter at a time, or a parallel burst all reads "under the limit"
+            conn.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"{key}|{action}"))))
         conn.execute(hits.delete().where(*same, hits.c.at <= t - timedelta(seconds=seconds)))
         oldest, used = conn.execute(select(func.min(hits.c.at), func.count()).where(*same)).one()
         if used < count:

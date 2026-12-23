@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, message, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -8,17 +8,20 @@ import { useAuth } from "../../lib/auth";
 /** Landing page for the link in the confirmation email. */
 export default function Verify() {
   const token = useSearchParams().get("token");
-  const { user, setUser } = useAuth();
+  const { user, ready, setUser } = useAuth();
+  const router = useRouter();
   const [state, setState] = useState<{ done: boolean; error: string }>({ done: false, error: "" });
   const sent = useRef(false);   // the link works once, so never send it twice
 
   useEffect(() => {
-    if (!token || sent.current) return;
+    if (!token || !ready || sent.current) return;
+    // The link only confirms the account it was sent for, so a signed-out visitor signs in first and comes back.
+    if (!user) return router.replace(`/login?next=${encodeURIComponent(`/verify?token=${token}`)}`);
     sent.current = true;
     api<User>("/auth/verify", "POST", { token })
       .then(() => setState({ done: true, error: "" }))
       .catch((e) => setState({ done: false, error: message(e) }));
-  }, [token]);
+  }, [token, ready, user, router]);
   // Refresh the signed-in account so the rest of the site sees the confirmed address.
   useEffect(() => {
     if (state.done && user && !user.verified) setUser({ ...user, verified: true });

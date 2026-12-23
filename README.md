@@ -46,6 +46,7 @@ The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. 
 | `LDL_ASSET_DIR` | Where evidence files are stored. Defaults to `apps/api/var/assets`. |
 | `LDL_S3_BUCKET`, `LDL_S3_ENDPOINT` | Store evidence in a private S3-compatible bucket instead of on disk. Needs `pip install boto3` and the usual AWS credentials in the environment. |
 | `LDL_SMTP_URL`, `LDL_MAIL_FROM` | Outgoing mail, for example `smtp://user:password@host:587`. Without it, emails are written to the API log instead of sent. |
+| `LDL_TRUST_FORWARDED` | `1` only behind a proxy that overwrites `X-Forwarded-For`. Lets rate limits see each visitor's address. |
 | `LDL_SITE_URL` | Public address of the website, used in emailed links. Defaults to `http://127.0.0.1:3000`. |
 | `LDL_REQUIRE_VERIFIED` | `1` means only makers with a confirmed email can post, vote or comment, and the admin role is granted when `LDL_ADMIN_EMAIL` is confirmed rather than at sign-up. |
 | `API_URL` | Where the web app proxies API calls. |
@@ -86,7 +87,9 @@ A database created before migrations existed is refused at startup; start from a
 - Sign-up still reveals whether an email is already registered.
 - Bucket storage is tested with the real `boto3` client against a local S3-compatible server (`pip install -r apps/api/requirements-dev.txt`), not yet against a hosted bucket. Mail was checked against a local SMTP server (Mailpit). A remote mail server must offer TLS or sending is refused.
 - Video evidence needs `ffmpeg` on the API host; it is used to remove location metadata. Without it only photos and models are accepted.
-- Rate limits are stored in the database and shared between API processes. They trust `X-Forwarded-For` only from a proxy on the same host; revisit `client()` in `lab/deps.py` for any other topology.
+- Rate limits are stored in the database and shared between API processes. Put a reverse proxy in front that overwrites `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $remote_addr`) and set `LDL_TRUST_FORWARDED=1`. Without both, the header is ignored and all visitors share one address for the per-address limits (5 sign-ups an hour, 40 sign-in attempts per 15 minutes for the whole site).
+- `LDL_TESTING` must be unset in production. Only the exact value `1` turns it on; it disables rate limits and exposes sent emails to the test suites.
+- A confirmation link only works while signed in to the account it was sent for. If someone else registered your address, use "Forgot your password?": it signs them out and hands the account to whoever reads the inbox.
 - Only the spoon challenge has a 3D model, and it shows geometry only. Nothing here simulates fluid.
 
 See `docs/architecture.md` for the longer-term plan.

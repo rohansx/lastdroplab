@@ -11,6 +11,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///lab.db"))
+# Rate-limit bookkeeping gets its own small pool, so a burst of requests that each hold a connection
+# can never starve the limiter they are all waiting on.
+side_engine = create_engine(engine.url)
+TESTING = os.getenv("LDL_TESTING") == "1"   # exactly "1": "0" or "false" must not switch test shortcuts on
 metadata = MetaData()
 
 CATEGORIES = ("Kitchen", "Bathroom", "Home", "Outdoors", "Other")

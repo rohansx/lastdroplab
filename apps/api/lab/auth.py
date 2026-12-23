@@ -6,13 +6,13 @@ import re
 from datetime import timedelta
 from secrets import token_bytes, token_urlsafe
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from . import mail
-from .db import sessions, tokens, users
+from .db import TESTING, sessions, tokens, users
 from .deps import COOKIE, REQUIRE_VERIFIED, Db, Member, Row, Viewer, client, digest, limit, now, text
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -38,7 +38,7 @@ DUMMY = hash_password("no such account")
 
 
 class Credentials(BaseModel):
-    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
+    email: str = Field(pattern=r"""^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$""", max_length=200)   # one plain address
     password: str = Field(min_length=8, max_length=200)
 
 
@@ -61,15 +61,28 @@ def issue(conn: Db, user_id: str, purpose: str, life: timedelta) -> str:
 def redeem(conn: Db, token: str, purpose: str) -> Row:
     row = conn.execute(select(users).join(tokens, tokens.c.user == users.c.id).where(
         tokens.c.token == digest(token), tokens.c.purpose == purpose, tokens.c.expires > now())).mappings().first()
-    if not row:
+    # The delete is the claim: of two requests racing with one link, only one removes the row.
+    if not row or conn.execute(tokens.delete().where(tokens.c.token == digest(token))).rowcount != 1:
         raise HTTPException(410, "That link has expired or was already used. Ask for a new one.")
-    conn.execute(tokens.delete().where(tokens.c.user == row["id"], tokens.c.purpose == purpose))
     return dict(row)
 
 
-def send_verification(conn: Db, user_id: str, email: str) -> None:
+def confirm(conn: Db, user: Row, **values: object) -> Row:
+    """Mark the address as confirmed. Only here does the configured admin address earn its role when
+    confirmation is required: reaching this point means the caller can read that inbox."""
+    values = dict(values, verified=True)
+    no_admin = not conn.scalar(select(func.count()).select_from(users).where(users.c.role == "admin"))
+    if ADMIN_EMAIL and user["email"] == ADMIN_EMAIL and no_admin:
+        values["role"] = "admin"
+    conn.execute(users.update().where(users.c.id == user["id"]).values(**values))
+    conn.execute(tokens.delete().where(tokens.c.user == user["id"], tokens.c.purpose == "verify"))
+    return {**user, **values}
+
+
+def send_verification(conn: Db, tasks: BackgroundTasks, user_id: str, email: str) -> None:
     link = f"{mail.SITE}/verify?token={issue(conn, user_id, 'verify', timedelta(days=3))}"
-    mail.send(email, "Confirm your email for Last Drop Lab",
+    # Mail goes out after the response, once the transaction has committed and its connection is back in the pool.
+    tasks.add_task(mail.send, email, "Confirm your email for Last Drop Lab",
               f"Welcome to the lab.\n\nConfirm this address to post results and briefs:\n{link}\n\n"
               "The link works once and lasts three days. If you did not sign up, ignore this message.")
 
@@ -82,7 +95,7 @@ def start_session(conn: Db, response: Response, user_id: str) -> None:
 
 
 @router.post("/signup", status_code=201)
-def signup(data: Signup, conn: Db, response: Response, request: Request) -> Row:
+def signup(data: Signup, conn: Db, response: Response, request: Request, tasks: BackgroundTasks) -> Row:
     limit("ip:" + client(request), "signup", 5, 3600)
     handle, email = data.handle.lower(), data.email.lower()
     if not HANDLE.match(handle) or handle in RESERVED:
@@ -96,20 +109,19 @@ def signup(data: Signup, conn: Db, response: Response, request: Request) -> Row:
     # When addresses must be confirmed, the grant waits for the confirmation (see `verify`).
     role = "admin" if ADMIN_EMAIL and email == ADMIN_EMAIL and no_admin and not REQUIRE_VERIFIED else "member"
     try:
-        # ponytail: no email verification yet; add it with a mail provider before public launch.
         uid = conn.execute(users.insert().values(email=email, handle=handle, role=role,
                                                  pw=hash_password(data.password))).inserted_primary_key[0]
     except IntegrityError:
         raise HTTPException(409, "That email or handle is already in use.")
     start_session(conn, response, uid)
-    send_verification(conn, uid, email)
+    send_verification(conn, tasks, uid, email)
     return public(dict(id=uid, handle=handle, role=role, bio="", verified=False))
 
 
 @router.post("/login")
 def login(data: Credentials, conn: Db, response: Response, request: Request) -> Row:
+    limit("ip:" + client(request), "login", 40, 900)   # first, so a blocked address cannot burn other people's quota
     limit("email:" + data.email.lower(), "login", 10, 900)
-    limit("ip:" + client(request), "login", 40, 900)
     user = conn.execute(select(users).where(users.c.email == data.email.lower())).mappings().first()
     # Unknown emails still pay for one hash, so response time does not reveal which accounts exist.
     right = check_password(data.password, user["pw"] if user else DUMMY)
@@ -133,25 +145,24 @@ def me(user: Viewer) -> Row | None:
 
 
 class Token(BaseModel):
-    token: text(100, 20)
+    token: text(100, 1)   # any wrong token gets the same "expired" answer, not a form error
 
 
 @router.post("/verify")
-def verify(data: Token, conn: Db) -> Row:
-    user = redeem(conn, data.token, "verify")
-    values: Row = dict(verified=True)
-    no_admin = not conn.scalar(select(func.count()).select_from(users).where(users.c.role == "admin"))
-    if ADMIN_EMAIL and user["email"] == ADMIN_EMAIL and no_admin:
-        values["role"] = "admin"   # only someone who can read that inbox gets here
-    conn.execute(users.update().where(users.c.id == user["id"]).values(**values))
-    return public({**user, **values})
+def verify(data: Token, conn: Db, user: Member) -> Row:
+    """Signed in as the account the link was sent for. Otherwise whoever registered someone else's address
+    would be confirmed, and promoted, the moment the real owner clicked the email."""
+    owner = redeem(conn, data.token, "verify")
+    if owner["id"] != user["id"]:
+        raise HTTPException(403, "This link belongs to a different account. Sign in to that one and open it again.")
+    return public(confirm(conn, owner))
 
 
 @router.post("/verify/resend", status_code=204)
-def resend(conn: Db, user: Member) -> None:
+def resend(conn: Db, user: Member, tasks: BackgroundTasks) -> None:
     limit(user, "verify-mail", 3, 3600)
     if not user["verified"]:
-        send_verification(conn, user["id"], user["email"])
+        send_verification(conn, tasks, user["id"], user["email"])
 
 
 class Forgot(BaseModel):
@@ -159,15 +170,15 @@ class Forgot(BaseModel):
 
 
 @router.post("/reset/request", status_code=204)
-def forgot(data: Forgot, conn: Db, request: Request) -> None:
+def forgot(data: Forgot, conn: Db, request: Request, tasks: BackgroundTasks) -> None:
     """Always the same answer, so this cannot be used to find out who has an account."""
     email = data.email.strip().lower()
-    limit("email:" + email, "reset-mail", 3, 3600)
     limit("ip:" + client(request), "reset-mail", 10, 3600)
+    limit("email:" + email, "reset-mail", 3, 3600)
     user = conn.execute(select(users).where(users.c.email == email, users.c.status == "active")).mappings().first()
     if user:
         link = f"{mail.SITE}/reset?token={issue(conn, user['id'], 'reset', timedelta(hours=1))}"
-        mail.send(email, "Reset your Last Drop Lab password",
+        tasks.add_task(mail.send, email, "Reset your Last Drop Lab password",
                   f"Someone asked to reset the password for this address.\n\nChoose a new one here:\n{link}\n\n"
                   "The link works once and lasts one hour. If it was not you, ignore this message.")
 
@@ -179,12 +190,13 @@ class NewPassword(Token):
 @router.post("/reset", status_code=204)
 def reset(data: NewPassword, conn: Db) -> None:
     user = redeem(conn, data.token, "reset")
-    # They read the inbox, so the address is confirmed too. Every existing session ends.
-    conn.execute(users.update().where(users.c.id == user["id"]).values(pw=hash_password(data.password), verified=True))
+    # They read the inbox, so the address is confirmed too. Every existing session ends, which is also how the
+    # real owner of an address takes back an account someone else registered with it.
+    confirm(conn, user, pw=hash_password(data.password))
     conn.execute(sessions.delete().where(sessions.c.user == user["id"]))
 
 
-if os.getenv("LDL_TESTING"):
+if TESTING:
     @router.get("/test-outbox")
     def test_outbox() -> list[dict[str, str]]:
         """Exists only under LDL_TESTING, so browser tests can follow emailed links. Never registered otherwise."""

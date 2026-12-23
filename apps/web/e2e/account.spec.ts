@@ -17,6 +17,13 @@ test("a new maker confirms their email from the link they were sent", async ({ b
   await expect(maker.page.getByText("Sent. Check your inbox.")).toBeVisible();
 
   const link = await emailedLink(maker.context.request, maker.email, "verify");
+  // Opened in a browser that is not signed in, the link asks for a sign-in rather than confirming anything.
+  const stranger = await browser.newContext();
+  const elsewhere = await stranger.newPage();
+  await elsewhere.goto(link.pathname + link.search);
+  await expect(elsewhere).toHaveURL(/\/login\?next=/);
+  await expect(elsewhere.getByText("Sign in to finish what you started.")).toBeVisible();
+  await stranger.close();
   await maker.page.goto(link.pathname + link.search);
   await expect(maker.page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
   await maker.page.getByRole("link", { name: "My lab" }).last().click();
