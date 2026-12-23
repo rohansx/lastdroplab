@@ -8,7 +8,8 @@ type Props = { params: Promise<{ id: string; station?: string[] }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const item = await fetchChallenge(id);   // public data only: no cookie is forwarded
-  if (!item) return { title: "Challenge" };
+  // Private or missing: the page still loads for a signed-in author, so it is kept out of search instead of 404ing.
+  if (!item) return { title: "Challenge", robots: { index: false, follow: false } };
   const won = item.best_percent && item.best_percent > 0 ? `Best result so far: ${Math.round(item.best_percent)}% better. ` : "";
   const description = `${won}${item.brief} Measured by: ${item.metric}. Can you repeat it?`;
   const images = [{ url: `/c/${id}/opengraph-image`, width: 1200, height: 630, alt: item.title }];
