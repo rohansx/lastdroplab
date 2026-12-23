@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Board from "../components/Board";
+import Board, { Card } from "../components/Board";
 import TapFigure from "../components/TapFigure";
-import { api, gain, when } from "../lib/api";
+import { api, gain, when, type Challenge } from "../lib/api";
 
 type Win = {
   id: string; challenge: string; challenge_title: string; performer: string; improvement: number;
@@ -15,9 +15,12 @@ export default function Home() {
   const [angle, setAngle] = useState(18);
   const [stats, setStats] = useState<Stats | null>(null);
   const [wins, setWins] = useState<Win[]>([]);
+  const [waiting, setWaiting] = useState<Challenge[]>([]);
   useEffect(() => {
     api<Stats>("/stats").then(setStats).catch(() => setStats(null));   // decorative: the page works without it
     api<Win[]>("/activity").then(setWins).catch(() => setWins([]));
+    api<{ items: Challenge[] }>("/challenges?status=testing&sort=replication&size=3")
+      .then((page) => setWaiting(page.items)).catch(() => setWaiting([]));
   }, []);
   return (
     <>
@@ -49,6 +52,15 @@ export default function Home() {
           <div><b>{stats.runs}</b><small>Results on record</small></div>
           <div><b>{stats.challenges}</b><small>Open challenges</small></div>
         </div>
+      )}
+      {waiting.length > 0 && (
+        <section aria-label="Needs a repeat" style={{ marginBottom: 34 }}>
+          <h3 style={{ margin: "0 0 4px" }}>One repeat from confirmed</h3>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Someone measured a fix. Nobody has checked it yet. Rebuild it, run the same test and settle it.
+          </p>
+          <div className="grid">{waiting.map((c) => <Card key={c.id} item={c} />)}</div>
+        </section>
       )}
       {wins.length > 0 && (
         <section aria-label="Latest results" style={{ marginBottom: 34 }}>

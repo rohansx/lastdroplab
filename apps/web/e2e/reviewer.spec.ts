@@ -80,7 +80,7 @@ test("an accepted result reaches the home page and the weekly numbers", async ({
   await guest.goto("/c/32");                                  // a guest opening a brief is counted once
   await guest.goto("/c/32/test");
   await guest.reload();
-  await postRun(maker.page, "32");
+  const run = await postRun(maker.page, "32");
   await expect(maker.page.locator('.callout[role="status"]')).toContainText("Posted: 4 g less · 36.4%");
   await expect(maker.page.getByRole("button", { name: /Challenge a friend/ })).toBeVisible();   // the share moment
   await guest.goto("/");
@@ -97,6 +97,24 @@ test("an accepted result reaches the home page and the weekly numbers", async ({
   await guest.goto("/");
   await strip.locator('a[href^="/c/32/results"]').click();
   await expect(guest.locator(".post.target, .post").first()).toContainText(`@${maker.handle}`);
+
+  // The home page puts challenges that are one repeat from confirmed in front of visitors.
+  await guest.goto("/");
+  const rail = guest.getByRole("region", { name: "Needs a repeat" });
+  await expect(rail.locator(".card").first()).toBeVisible();
+  await expect(rail.locator(".card .status").first()).toContainText("Needs a repeat");
+
+  // The maker's own accepted result invites them to share it, and their profile has a share card too.
+  await maker.page.goto(`/c/32/results?run=${run}`);
+  const live = maker.page.locator('.callout[role="status"]');
+  await expect(live).toContainText("Your result is live: 4 g less");
+  await expect(live.getByRole("button", { name: /Ask someone to repeat it/ })).toBeVisible();
+  await guest.goto(`/c/32/results?run=${run}`);
+  await expect(guest.locator('.callout[role="status"]')).toHaveCount(0);       // only for the maker
+  const card = await guest.request.get(`/u/${maker.handle}/opengraph-image`);
+  expect(card.status()).toBe(200);
+  expect(card.headers()["content-type"]).toContain("image/png");
+  expect(await (await guest.request.get(`/u/${maker.handle}`)).text()).toContain(`<title>@${maker.handle}`);
 
   await editor.page.goto("/review");
   await editor.page.getByRole("tab", { name: "Numbers" }).click();

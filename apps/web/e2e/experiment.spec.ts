@@ -38,7 +38,7 @@ test.describe("result, review, repeat, replicated", () => {
 
   test("a pending run is invisible to guests, even by direct link", async ({ page }) => {
     await page.goto(`/c/${challenge}/results?run=${original}`);
-    await expect(page.getByText("No results yet. Be the first to measure it.")).toBeVisible();
+    await expect(page.getByText(/^No results yet\./)).toBeVisible();
     expect((await page.request.get(`/api/v1/runs/${original}`)).status()).toBe(404);
   });
 

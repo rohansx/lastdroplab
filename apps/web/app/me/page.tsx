@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, useRef } from "react";
 import { Line, statusLabel } from "../../components/Board";
 import RunLine from "../../components/RunLine";
 import { api, message, when, type Challenge, type Note, type Run } from "../../lib/api";
@@ -16,10 +16,12 @@ export default function MyLab() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (ready && !user) router.replace("/login?next=/me");
-    if (!user) return;
+    if (!user || loadedFor.current === user.id) return;
+    loadedFor.current = user.id;   // load once per account: a second load would show everything as already read
     Promise.all([api<Lab>("/me/lab"), api<{ items: Note[] }>("/me/inbox")])
       .then(([l, inbox]) => {
         setLab(l);

@@ -123,6 +123,16 @@ export default function Results({ item, go, focus, reload }: PanelProps) {
             text={`I just tested “${item.title}” on Last Drop Lab. Think you can beat my fix?`} />
         </div>
       )}
+      {!posted && focus && byId.get(focus)?.mine && byId.get(focus)!.state === "accepted" && (
+        <div className="callout" role="status">
+          <b>Your result is live: {gain(byId.get(focus)!).text}.</b>{" "}
+          {byId.get(focus)!.repeat_of ? "Thanks for checking someone else’s work." : "It counts for more once another maker repeats it."}
+          <p style={{ margin: "10px 0 0" }}>
+            <Share path={`/c/${item.id}/results?run=${focus}`} label={byId.get(focus)!.repeat_of ? "Share your repeat" : "Ask someone to repeat it"}
+              text={`I measured ${gain(byId.get(focus)!).text} on “${item.title}” at Last Drop Lab. Can you repeat it?`} />
+          </p>
+        </div>
+      )}
       <h3>Results</h3>
       <p className="muted">
         Rankings only compare reviewed, evidence-backed runs under the same method. Votes never affect them.
@@ -139,7 +149,7 @@ export default function Results({ item, go, focus, reload }: PanelProps) {
           {rest.map((r) => card(r))}
         </section>
       )}
-      {!data.items.length && <p>No results yet. Be the first to measure it.</p>}
+      {!data.items.length && <p>No results yet. The first accepted result goes straight to #1 with your name on it.</p>}
       {data.rankings.filter((b) => !b.current).map((b) => (
         <details key={`${b.protocol_version}-${b.kind}`}>
           <summary className="label">Historical · method v{b.protocol_version} · {kindLabel[b.kind]}</summary>
