@@ -48,9 +48,11 @@ test("my lab: a bio shows on the public profile and updates are marked read once
   await writer.page.getByRole("button", { name: "Post comment" }).click();
   await expect(writer.page.locator(".post").first()).toContainText("silicone lip");
 
+  const marked = fan.page.waitForResponse((r) => r.url().endsWith("/me/inbox/read"));   // sent once the list is shown
   await fan.page.goto("/me");
   const note = fan.page.getByRole("link", { name: /commented on/ });
   await expect(note.locator("em")).toBeVisible();              // unread marker
+  await marked;
   await fan.page.reload();
   await expect(note).toBeVisible();
   await expect(note.locator("em")).toHaveCount(0);             // seen once, so read
