@@ -1,0 +1,184 @@
+"""The review desk: publishing briefs, accepting runs, resolving reports and assigning roles."""
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import Connection, func, select
+
+from .challenges import AUTHOR, active_protocol
+from .db import (assets, audit, challenges, comments, inbox, insert_ignore, protocol_defaults, protocols, reports,
+                 runs, users)
+from .deps import Admin, Db, Reviewer, Row, get_challenge, log, notify, text
+from .experiments import shape_runs
+
+router = APIRouter(prefix="/api/v1/review", tags=["review"])
+
+
+def tell(conn: Connection, user_id: str | None, event: str, message: str, link: str) -> None:
+    if user_id:
+        insert_ignore(conn, inbox, user=user_id, event=event, text=message, link=link)
+
+
+@router.get("/queue")
+def queue(conn: Db, user: Reviewer) -> Row:
+    briefs = conn.execute(select(challenges, AUTHOR).where(challenges.c.status == "submitted")
+                          .order_by(challenges.c.created)).mappings().all()
+    open_reports = conn.execute(select(reports, users.c.handle.label("reporter_handle"))
+                                .join(users, users.c.id == reports.c.reporter).where(reports.c.state == "open")
+                                .order_by(reports.c.created)).mappings().all()
+    flagged = []
+    for r in open_reports:
+        table = {"comment": comments, "run": runs, "challenge": challenges}[r["kind"]]
+        target = conn.execute(select(table).where(table.c.id == r["target"])).mappings().first() or {}
+        excerpt = target.get("body") or target.get("notes") or target.get("title") or ""
+        flagged.append(dict(r, excerpt=excerpt[:240], challenge=target.get("challenge") or r["target"]))
+    pending = shape_runs(conn, user, [runs.c.state == "pending"])
+    titles = dict(conn.execute(select(challenges.c.id, challenges.c.title)
+                               .where(challenges.c.id.in_([r["challenge"] for r in pending]))).all())
+    return dict(briefs=[dict(b) for b in briefs], reports=flagged,
+                runs=[dict(r, challenge_title=titles.get(r["challenge"], "")) for r in pending])
+
+
+class BriefDecision(BaseModel):
+    action: Literal["publish", "request_changes", "archive", "reopen"]
+    note: text(600, 0) = ""
+    metric: text(100, 0) = ""    # a reviewer can settle the measurement while publishing
+    method: text(1200, 0) = ""
+
+
+@router.post("/challenges/{cid}")
+def decide_brief(cid: str, data: BriefDecision, conn: Db, user: Reviewer) -> Row:
+    row = get_challenge(conn, cid, user)
+    values: Row = {}
+    if data.action == "publish":
+        if row["status"] != "submitted":
+            raise HTTPException(409, "Only submitted briefs can be published.")
+        metric, method = data.metric or row["metric"], data.method or row["method"] or row["brief"]
+        if not metric:
+            raise HTTPException(422, "Define what will be measured before publishing.")
+        values = dict(status="open", published=func.now(), metric=metric, method=method, help_wanted=False,
+                      review_note="")
+        if not active_protocol(conn, cid):
+            conn.execute(protocols.insert().values(challenge=cid, version=1, **protocol_defaults(metric, method)))
+        message = f"Your brief “{row['title']}” is live."
+    elif data.action == "request_changes":
+        if row["status"] != "submitted" or not data.note:
+            raise HTTPException(422, "Give the author a reason, and only on submitted briefs.")
+        values, message = dict(status="draft", review_note=data.note), f"Changes requested on “{row['title']}”."
+    elif data.action == "archive":
+        values, message = dict(status="archived", review_note=data.note), f"“{row['title']}” was archived."
+    else:   # reopen after a material dispute
+        if row["status"] not in ("replicated", "archived"):
+            raise HTTPException(409, "Only replicated or archived challenges can be reopened.")
+        values, message = dict(status="testing", review_note=data.note), f"“{row['title']}” was reopened for testing."
+    conn.execute(challenges.update().where(challenges.c.id == cid).values(**values))
+    log(conn, user, f"challenge.{data.action}", cid, data.note)
+    tell(conn, row["author"], f"brief:{cid}:{data.action}:{values['status']}", message,
+         f"/c/{cid}" if values["status"] != "draft" else f"/submit?draft={cid}")
+    return dict(id=cid, status=values["status"])
+
+
+class Decision(BaseModel):
+    action: Literal["accept", "reject"]
+    note: text(600, 0) = ""
+
+
+@router.post("/runs/{rid}")
+def decide_run(rid: str, data: Decision, conn: Db, user: Reviewer) -> Row:
+    run = conn.execute(select(runs).where(runs.c.id == rid)).mappings().first()
+    if not run or run["state"] != "pending":
+        raise HTTPException(404, "No pending run with that ID.")
+    if run["performer"] == user["id"]:
+        raise HTTPException(403, "You cannot verify your own run.")
+    challenge = get_challenge(conn, run["challenge"], user)
+    state, status = "rejected", challenge["status"]
+    if data.action == "accept":
+        # A repeat that disagrees stays visible as a conflict instead of being buried.
+        state = "conflict" if run["repeat_of"] and run["agrees"] is False else "accepted"
+        conn.execute(assets.update().where(assets.c.run == rid).values(state="approved"))
+        if state == "accepted" and run["repeat_of"]:
+            status = "replicated"
+        elif status == "open":
+            status = "testing"
+    else:
+        if not data.note:
+            raise HTTPException(422, "Tell the maker why the run was not accepted.")
+        conn.execute(assets.update().where(assets.c.run == rid).values(state="rejected"))
+    conn.execute(runs.update().where(runs.c.id == rid).values(state=state, review_note=data.note))
+    if status != challenge["status"]:
+        conn.execute(challenges.update().where(challenges.c.id == challenge["id"]).values(status=status))
+    log(conn, user, f"run.{state}", rid, data.note)
+    link = f"/c/{challenge['id']}/results?run={rid}"
+    tell(conn, run["performer"], f"run:{rid}:{state}", f"Your run on “{challenge['title']}” was {state}.", link)
+    if status == "replicated":
+        notify(conn, challenge["id"], f"replicated:{rid}", f"“{challenge['title']}” has been independently repeated.",
+               link, also=(challenge["author"],) if challenge["author"] else ())
+    return dict(id=rid, state=state, challenge_status=status)
+
+
+class ReportDecision(BaseModel):
+    action: Literal["uphold", "dismiss"]
+    note: text(600, 3)
+
+
+@router.post("/reports/{report_id}")
+def decide_report(report_id: str, data: ReportDecision, conn: Db, user: Reviewer) -> Row:
+    report = conn.execute(select(reports).where(reports.c.id == report_id)).mappings().first()
+    if not report or report["state"] != "open":
+        raise HTTPException(404, "No open report with that ID.")
+    if data.action == "uphold":
+        kind, target = report["kind"], report["target"]
+        if kind == "comment":
+            conn.execute(comments.update().where(comments.c.id == target).values(state="hidden", pinned=False))
+        elif kind == "run":
+            conn.execute(runs.update().where(runs.c.id == target).values(state="rejected", review_note=data.note))
+            conn.execute(assets.update().where(assets.c.run == target).values(state="rejected"))
+        else:
+            conn.execute(challenges.update().where(challenges.c.id == target).values(status="archived",
+                                                                                     review_note=data.note))
+    state = "upheld" if data.action == "uphold" else "dismissed"
+    conn.execute(reports.update().where(reports.c.id == report_id)
+                 .values(state=state, resolver=user["id"], resolution=data.note))
+    log(conn, user, f"report.{state}", f"{report['kind']}:{report['target']}", data.note)
+    tell(conn, report["reporter"], f"report:{report_id}", f"Your report was reviewed: {state}.", "/me")
+    return dict(id=report_id, state=state)
+
+
+@router.post("/comments/{comment_id}/restore")
+def restore(comment_id: str, conn: Db, user: Reviewer) -> Row:
+    """The appeal path: a hidden comment can be put back with its replies intact."""
+    conn.execute(comments.update().where(comments.c.id == comment_id, comments.c.state == "hidden")
+                 .values(state="visible"))
+    log(conn, user, "comment.restore", comment_id)
+    return dict(id=comment_id, state="visible")
+
+
+@router.get("/audit")
+def history(conn: Db, user: Reviewer) -> list[Row]:
+    rows = conn.execute(select(audit, users.c.handle).join(users, users.c.id == audit.c.actor)
+                        .order_by(audit.c.id.desc()).limit(100))
+    return [dict(r) for r in rows.mappings()]
+
+
+@router.get("/users")
+def people(conn: Db, user: Admin, q: str = "") -> list[Row]:
+    query = select(users.c.id, users.c.handle, users.c.email, users.c.role, users.c.status, users.c.created)
+    if q:
+        query = query.where(func.lower(users.c.handle).like(f"%{q.lower()}%"))
+    return [dict(r) for r in conn.execute(query.order_by(users.c.created.desc()).limit(100)).mappings()]
+
+
+class Access(BaseModel):
+    role: Literal["member", "reviewer", "admin"] | None = None
+    status: Literal["active", "suspended"] | None = None
+
+
+@router.patch("/users/{user_id}")
+def set_access(user_id: str, data: Access, conn: Db, user: Admin) -> Row:
+    if user_id == user["id"]:
+        raise HTTPException(403, "Ask another admin to change your own access.")
+    values = data.model_dump(exclude_none=True)
+    if not values or not conn.execute(users.update().where(users.c.id == user_id).values(**values)).rowcount:
+        raise HTTPException(404, "Nothing to change.")
+    log(conn, user, "user.access", user_id, str(values))
+    return dict(id=user_id, **values)

@@ -9,3 +9,7 @@ node_modules/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+apps/api/var/
+test-results/
+playwright-report/
+.pytest_cache/

@@ -1,0 +1,152 @@
+from conftest import API, client
+
+C = API + "/challenges"
+
+
+def test_catalogue_seeds_79_with_stable_ids_and_pagination(guest):
+    page = guest.get(C).json()
+    assert page["total"] >= 79 and len(page["items"]) == 20 and page["next_cursor"] == 20
+    assert [i["id"] for i in page["items"][:3]] == ["1", "2", "3"]
+    assert guest.get(C, params=dict(size=51)).status_code == 422
+    assert guest.get(C + "/1").json()["protocol"]["unit"] == "g"
+    assert guest.get(C + "/6").json()["protocol"]["scale"] == "interval"   # decibels
+    assert guest.get(C, params=dict(q="spoon splash")).json()["items"][0]["id"] == "1"
+    assert all(i["category"] == "Bathroom" for i in guest.get(C, params=dict(category="Bathroom")).json()["items"])
+
+
+def test_votes_are_idempotent_and_need_an_account(maker, other, guest):
+    url = C + "/7/vote"
+    assert guest.put(url).status_code == 401
+    before = guest.get(C + "/7").json()["votes"]
+    for c in (maker, maker, other):          # a retried PUT never toggles
+        assert c.put(url).json()["voted"] is True
+    assert other.get(C + "/7").json()["votes"] == before + 2
+    assert maker.get(C + "/7").json()["voted"] is True
+    assert maker.delete(url).json() == {"voted": False, "count": before + 1}
+    assert maker.delete(url).json()["count"] == before + 1
+    assert maker.put(C + "/nope/vote").status_code == 404
+    assert guest.get(C, params=dict(sort="votes")).json()["items"][0]["votes"] >= 1
+
+
+def test_vote_follow_and_save_are_separate(maker):
+    assert maker.put(C + "/9/follow").json()["following"] is True
+    assert maker.put(C + "/9/save").json()["saved"] is True
+    item = maker.get(C + "/9").json()
+    assert (item["voted"], item["following"], item["saved"]) == (False, True, True)
+    lab = maker.get(API + "/me/lab").json()
+    assert [c["id"] for c in lab["saved"]] == ["9"] and lab["voted"] == []
+
+
+def test_brief_lifecycle_and_privacy(maker, other, guest, reviewer):
+    made = maker.post(C, json=dict(title="The spoon splash returns", category="Kitchen",
+                                   brief="Water bounces off the ladle.", metric="Water escaped (g)"))
+    assert made.status_code == 201
+    cid = made.json()["id"]
+    assert made.json()["duplicates"][0]["id"] == "1"        # similar challenges offered before posting
+    for stranger in (guest, other):                         # drafts are private
+        assert stranger.get(f"{C}/{cid}").status_code == 404
+    assert other.patch(f"{C}/{cid}", json=dict(title="Mine now", category="Home", brief="x")).status_code == 404
+    assert maker.post(f"{C}/{cid}/submit").json()["status"] == "submitted"
+    assert maker.post(f"{C}/{cid}/submit").status_code == 409
+    assert maker.post(f"{API}/review/challenges/{cid}", json=dict(action="publish")).status_code == 403
+
+    back = reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="request_changes", note="Add a method."))
+    assert back.json()["status"] == "draft"
+    assert maker.get(f"{C}/{cid}").json()["review_note"] == "Add a method."
+    maker.post(f"{C}/{cid}/submit")
+    assert cid in [b["id"] for b in reviewer.get(API + "/review/queue").json()["briefs"]]
+    assert reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="publish")).json()["status"] == "open"
+
+    live = guest.get(f"{C}/{cid}").json()
+    assert live["status"] == "open" and live["protocol"]["version"] == 1 and live["author_handle"] == maker.handle
+    assert maker.put(f"{C}/{cid}/vote").status_code == 403   # no self-votes on member briefs
+    assert other.put(f"{C}/{cid}/vote").json()["count"] == 1
+    assert any("is live" in i["text"] for i in maker.get(API + "/me/inbox").json()["items"])
+
+
+def test_brief_without_a_metric_asks_for_help(maker, reviewer):
+    cid = maker.post(C, json=dict(title="Lunchbox leaks in my bag", category="Other", brief="Curry everywhere.")
+                     ).json()["id"]
+    maker.post(f"{C}/{cid}/submit")
+    url = f"{API}/review/challenges/{cid}"
+    assert reviewer.post(url, json=dict(action="publish")).status_code == 422
+    assert reviewer.post(url, json=dict(action="publish", metric="Leak (g)", method="Shake for 10 s.")).status_code == 200
+
+
+def test_threads_edits_tombstones_and_helpful(maker, other, guest):
+    url = C + "/3/comments"
+    assert guest.post(url, json=dict(body="hi")).status_code == 401
+    assert maker.post(url, json=dict(body="   ")).status_code == 422
+    assert maker.post(url, json=dict(body="x" * 2001)).status_code == 422
+    top = maker.post(url, json=dict(body="Try a steeper visor.")).json()["id"]
+    reply = other.post(url, json=dict(body="How steep?", parent_id=top)).json()["id"]
+    assert maker.post(url, json=dict(body="deeper", parent_id=reply)).status_code == 422   # one reply level
+    assert maker.post(url, json=dict(body="wrong run", run_id="nope")).status_code == 422
+
+    assert other.patch(f"{API}/comments/{top}", json=dict(body="hijack")).status_code == 403
+    assert maker.patch(f"{API}/comments/{top}", json=dict(body="Try a 40° visor.")).json()["edited"] is True
+    assert maker.put(f"{API}/comments/{top}/helpful").status_code == 403
+    for _ in range(2):
+        assert other.put(f"{API}/comments/{top}/helpful").json()["helpful"] == 1
+    assert guest.get(C + "/3").json()["votes"] == 0          # helpful reactions are not challenge votes
+    assert any("commented" in i["text"] for i in maker.get(API + "/me/inbox").json()["items"])   # reply notifies
+
+    assert maker.delete(f"{API}/comments/{top}").status_code == 204
+    thread = {c["id"]: c for c in guest.get(url).json()}
+    assert {k: c["state"] for k, c in thread.items()} == {top: "deleted", reply: "visible"}
+    assert thread[top]["body"] == "" and guest.get(C + "/3").json()["comments"] == 1
+
+
+def test_reports_hide_comments_without_deleting_replies(maker, other, guest, reviewer):
+    url = C + "/4/comments"
+    bad = maker.post(url, json=dict(body="Buy my course")).json()["id"]
+    reply = other.post(url, json=dict(body="This is spam", parent_id=bad)).json()["id"]
+    lone = maker.post(url, json=dict(body="More spam")).json()["id"]
+    for target in (bad, lone):
+        assert other.post(API + "/reports", json=dict(kind="comment", target=target, reason="Advertising")
+                          ).status_code == 201
+    queue = reviewer.get(API + "/review/queue").json()["reports"]
+    mine = [r for r in queue if r["target"] in (bad, lone)]
+    assert len(mine) == 2 and maker.get(API + "/review/queue").status_code == 403
+    for r in mine:
+        assert reviewer.post(f"{API}/review/reports/{r['id']}", json=dict(action="uphold", note="Spam")
+                             ).json()["state"] == "upheld"
+    thread = {c["id"]: c for c in guest.get(url).json()}
+    assert lone not in thread and thread[bad]["body"] == "" and thread[reply]["body"] == "This is spam"
+    assert guest.get(C + "/4").json()["comments"] == 1
+    reviewer.post(f"{API}/review/comments/{lone}/restore")
+    assert lone in {c["id"] for c in guest.get(url).json()}
+    assert any(a["action"] == "report.upheld" for a in reviewer.get(API + "/review/audit").json())
+
+
+def test_one_pinned_clarification_per_challenge(maker, reviewer, guest):
+    url = C + "/5/comments"
+    first, second = (maker.post(url, json=dict(body=b)).json()["id"] for b in ("Use cold water.", "Fix the pressure."))
+    assert maker.put(f"{API}/comments/{first}/pin").status_code == 403
+    reviewer.put(f"{API}/comments/{first}/pin")
+    reviewer.put(f"{API}/comments/{second}/pin")
+    assert [c["id"] for c in guest.get(url).json() if c["pinned"]] == [second]
+
+
+def test_accounts_sessions_and_csrf(guest):
+    c = client("ada")
+    assert c.get(API + "/auth/me").json()["handle"] == c.handle
+    dupe = guest.post(API + "/auth/signup", json=dict(email="x@lab.test", handle=c.handle, password="correct horse"))
+    assert dupe.status_code == 409
+    assert guest.post(API + "/auth/signup", json=dict(email="y@lab.test", handle="ok_name", password="short")
+                      ).status_code == 422
+    assert guest.post(API + "/auth/login", json=dict(email=f"{c.handle}@lab.test", password="wrong horse")
+                      ).status_code == 401
+    assert guest.post(API + "/auth/login", json=dict(email=f"{c.handle}@lab.test", password="correct horse")
+                      ).json()["handle"] == c.handle
+    assert c.put(C + "/8/vote", headers={"Origin": "https://evil.example"}).status_code == 403
+    assert c.put(C + "/8/vote", headers={"Origin": "http://localhost:3000"}).status_code == 200
+    c.post(API + "/auth/logout")
+    assert c.get(API + "/auth/me").json() is None and c.put(C + "/8/vote").status_code == 401
+
+
+def test_admin_assigns_roles_and_suspends(admin, maker):
+    assert maker.get(API + "/review/users").status_code == 403
+    assert admin.patch(f"{API}/review/users/{maker.uid}", json=dict(status="suspended")).status_code == 200
+    assert maker.get(API + "/auth/me").json() is None        # suspension ends the session
+    assert maker.put(C + "/8/vote").status_code == 401

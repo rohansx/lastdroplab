@@ -1,0 +1,135 @@
+"""Threads, helpful reactions and reports. Comment reactions are separate from challenge votes."""
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+from sqlalchemy import Connection, func, select
+
+from .db import challenges, comments, insert_ignore, reactions, reports, runs, users
+from .deps import Db, Member, Reviewer, Row, Viewer, get_challenge, limit, log, notify, text
+
+router = APIRouter(prefix="/api/v1", tags=["discussion"])
+
+
+class NewComment(BaseModel):
+    body: text(2000)
+    parent_id: str | None = None
+    run_id: str | None = None
+
+
+class Body(BaseModel):
+    body: text(2000)
+
+
+@router.get("/challenges/{cid}/comments")
+def thread(cid: str, conn: Db, user: Viewer) -> list[Row]:
+    get_challenge(conn, cid, user)
+    helpful = (select(func.count()).select_from(reactions).where(reactions.c.comment == comments.c.id)
+               .scalar_subquery().label("helpful"))
+    # ponytail: whole thread in one response, capped at 500; paginate when a thread outgrows that.
+    rows = conn.execute(select(comments, users.c.handle, users.c.role, helpful)
+                        .join(users, users.c.id == comments.c.author).where(comments.c.challenge == cid)
+                        .order_by(comments.c.pinned.desc(), comments.c.created.desc()).limit(500)).mappings().all()
+    reacted = set(conn.scalars(select(reactions.c.comment).where(reactions.c.user == user["id"]))) if user else set()
+    parents = {r["parent"] for r in rows if r["parent"] and r["state"] == "visible"}
+    out = []
+    for r in rows:
+        gone = r["state"] != "visible"
+        if gone and (r["id"] not in parents or (r["state"] == "hidden" and r["parent"])):
+            continue   # hidden and deleted comments vanish unless they hold replies together
+        out.append(dict(id=r["id"], parent=r["parent"], run=r["run"], created=r["created"], pinned=r["pinned"],
+                        edited=r["edited"], state=r["state"], helpful=r["helpful"], reacted=r["id"] in reacted,
+                        body="" if gone else r["body"], author="" if gone else r["handle"],
+                        author_role=r["role"], mine=bool(user) and user["id"] == r["author"] and not gone))
+    return out
+
+
+@router.post("/challenges/{cid}/comments", status_code=201)
+def post(cid: str, data: NewComment, conn: Db, user: Member) -> Row:
+    limit(user, "comment", 5, 60)
+    challenge = get_challenge(conn, cid, user, public_only=True)
+    also: tuple[str, ...] = ()
+    if data.parent_id:
+        parent = conn.execute(select(comments).where(comments.c.id == data.parent_id)).mappings().first()
+        if not parent or parent["challenge"] != cid or parent["state"] != "visible":
+            raise HTTPException(422, "That comment is no longer available.")
+        if parent["parent"]:
+            raise HTTPException(422, "Replies go one level deep.")
+        also = (parent["author"],)
+    if data.run_id and conn.scalar(select(runs.c.challenge).where(runs.c.id == data.run_id)) != cid:
+        raise HTTPException(422, "That run belongs to a different challenge.")
+    new = conn.execute(comments.insert().values(challenge=cid, author=user["id"], parent=data.parent_id,
+                                                run=data.run_id, body=data.body)).inserted_primary_key[0]
+    notify(conn, cid, f"comment:{new}", f"@{user['handle']} commented on {challenge['title']}",
+           f"/c/{cid}/discuss?comment={new}", skip=user["id"], also=also)
+    return dict(id=new)
+
+
+def find(conn: Connection, comment_id: str) -> Row:
+    row = conn.execute(select(comments).where(comments.c.id == comment_id)).mappings().first()
+    if not row or row["state"] == "deleted":
+        raise HTTPException(404, "Comment not found.")
+    return dict(row)
+
+
+@router.patch("/comments/{comment_id}")
+def edit(comment_id: str, data: Body, conn: Db, user: Member) -> Row:
+    row = find(conn, comment_id)
+    if row["author"] != user["id"]:
+        raise HTTPException(403, "You can only edit your own comments.")
+    conn.execute(comments.update().where(comments.c.id == comment_id).values(body=data.body, edited=True))
+    return dict(id=comment_id, edited=True)
+
+
+@router.delete("/comments/{comment_id}", status_code=204)
+def remove(comment_id: str, conn: Db, user: Member) -> None:
+    row = find(conn, comment_id)
+    if row["author"] != user["id"]:
+        raise HTTPException(403, "You can only delete your own comments.")
+    # Keep the row as a tombstone so replies stay attached; drop the text.
+    conn.execute(comments.update().where(comments.c.id == comment_id).values(state="deleted", body="", pinned=False))
+
+
+@router.put("/comments/{comment_id}/helpful")
+@router.delete("/comments/{comment_id}/helpful")
+def helpful(comment_id: str, request: Request, conn: Db, user: Member) -> Row:
+    row = find(conn, comment_id)
+    if row["author"] == user["id"]:
+        raise HTTPException(403, "You cannot mark your own comment as helpful.")
+    limit(user, "vote", 30, 60)
+    on = request.method == "PUT"
+    if on:
+        insert_ignore(conn, reactions, comment=comment_id, user=user["id"])
+    else:
+        conn.execute(reactions.delete().where(reactions.c.comment == comment_id, reactions.c.user == user["id"]))
+    count = conn.scalar(select(func.count()).select_from(reactions).where(reactions.c.comment == comment_id))
+    return dict(reacted=on, helpful=count)
+
+
+@router.put("/comments/{comment_id}/pin")
+@router.delete("/comments/{comment_id}/pin")
+def pin(comment_id: str, request: Request, conn: Db, user: Reviewer) -> Row:
+    """One pinned method clarification per challenge. Pinning never edits the protocol itself."""
+    row = find(conn, comment_id)
+    on = request.method == "PUT"
+    conn.execute(comments.update().where(comments.c.challenge == row["challenge"]).values(pinned=False))
+    conn.execute(comments.update().where(comments.c.id == comment_id).values(pinned=on))
+    log(conn, user, "comment.pin" if on else "comment.unpin", comment_id)
+    return dict(pinned=on)
+
+
+class Report(BaseModel):
+    kind: Literal["comment", "run", "challenge"]
+    target: text(40)
+    reason: text(500, 3)
+
+
+@router.post("/reports", status_code=201)
+def report(data: Report, conn: Db, user: Member) -> Row:
+    limit(user, "report", 10, 3600)
+    table = {"comment": comments, "run": runs, "challenge": challenges}[data.kind]
+    if not conn.scalar(select(func.count()).select_from(table).where(table.c.id == data.target)):
+        raise HTTPException(404, "Nothing to report there.")
+    rid = conn.execute(reports.insert().values(reporter=user["id"], **data.model_dump())).inserted_primary_key[0]
+    return dict(receipt=rid)
+
