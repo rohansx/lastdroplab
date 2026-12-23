@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, func, select
 
 from .db import challenges, comments, insert_ignore, reactions, reports, runs, users
-from .deps import Db, Member, Reviewer, Row, Viewer, get_challenge, limit, log, notify, text
+from .deps import Db, Contributor, Reviewer, Row, Viewer, get_challenge, limit, log, notify, text
 
 router = APIRouter(prefix="/api/v1", tags=["discussion"])
 
@@ -45,7 +45,7 @@ def thread(cid: str, conn: Db, user: Viewer) -> list[Row]:
 
 
 @router.post("/challenges/{cid}/comments", status_code=201)
-def post(cid: str, data: NewComment, conn: Db, user: Member) -> Row:
+def post(cid: str, data: NewComment, conn: Db, user: Contributor) -> Row:
     limit(user, "comment", 5, 60)
     challenge = get_challenge(conn, cid, user, public_only=True)
     also: tuple[str, ...] = ()
@@ -73,7 +73,7 @@ def find(conn: Connection, comment_id: str) -> Row:
 
 
 @router.patch("/comments/{comment_id}")
-def edit(comment_id: str, data: Body, conn: Db, user: Member) -> Row:
+def edit(comment_id: str, data: Body, conn: Db, user: Contributor) -> Row:
     row = find(conn, comment_id)
     if row["author"] != user["id"]:
         raise HTTPException(403, "You can only edit your own comments.")
@@ -84,7 +84,7 @@ def edit(comment_id: str, data: Body, conn: Db, user: Member) -> Row:
 
 
 @router.delete("/comments/{comment_id}", status_code=204)
-def remove(comment_id: str, conn: Db, user: Member) -> None:
+def remove(comment_id: str, conn: Db, user: Contributor) -> None:
     row = find(conn, comment_id)
     if row["author"] != user["id"]:
         raise HTTPException(403, "You can only delete your own comments.")
@@ -96,7 +96,7 @@ def remove(comment_id: str, conn: Db, user: Member) -> None:
 
 @router.put("/comments/{comment_id}/helpful")
 @router.delete("/comments/{comment_id}/helpful")
-def helpful(comment_id: str, request: Request, conn: Db, user: Member) -> Row:
+def helpful(comment_id: str, request: Request, conn: Db, user: Contributor) -> Row:
     row = find(conn, comment_id)
     if row["author"] == user["id"]:
         raise HTTPException(403, "You cannot mark your own comment as helpful.")
@@ -129,7 +129,7 @@ class Report(BaseModel):
 
 
 @router.post("/reports", status_code=201)
-def report(data: Report, conn: Db, user: Member) -> Row:
+def report(data: Report, conn: Db, user: Contributor) -> Row:
     limit(user, "report", 10, 3600)
     table = {"comment": comments, "run": runs, "challenge": challenges}[data.kind]
     if not conn.scalar(select(func.count()).select_from(table).where(table.c.id == data.target)):

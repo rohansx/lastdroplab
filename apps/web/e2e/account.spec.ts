@@ -1,0 +1,59 @@
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { person } from "./helpers";
+
+/** The newest emailed link of one kind for an address, read from the test-only outbox. */
+async function emailedLink(request: APIRequestContext, to: string, kind: "verify" | "reset") {
+  const outbox: { to: string; body: string }[] = await (await request.get("/api/v1/auth/test-outbox")).json();
+  const mail = outbox.reverse().find((m) => m.to === to && m.body.includes(`/${kind}?token=`));
+  expect(mail, `a ${kind} email for ${to}`).toBeTruthy();
+  return new URL(mail!.body.match(/https?:\/\/\S+/)![0]);
+}
+
+test("a new maker confirms their email from the link they were sent", async ({ browser }) => {
+  const maker = await person(browser, "newbie");
+  await maker.page.goto("/me");
+  await expect(maker.page.getByText("Confirm your email.")).toBeVisible();
+  await maker.page.getByRole("button", { name: "Send the link again" }).click();
+  await expect(maker.page.getByText("Sent. Check your inbox.")).toBeVisible();
+
+  const link = await emailedLink(maker.context.request, maker.email, "verify");
+  await maker.page.goto(link.pathname + link.search);
+  await expect(maker.page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
+  await maker.page.getByRole("link", { name: "My lab" }).last().click();
+  await expect(maker.page.getByRole("heading", { name: "My lab" })).toBeVisible();
+  await expect(maker.page.getByText("Confirm your email.")).toHaveCount(0);
+
+  await maker.page.goto(link.pathname + link.search);          // the link works once
+  await expect(maker.page.getByRole("heading", { name: "That link did not work" })).toBeVisible();
+  await maker.context.close();
+});
+
+test("a forgotten password is reset by email and the old one stops working", async ({ browser, page }) => {
+  const maker = await person(browser, "forgetful");
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page).toHaveURL(/\/reset$/);
+  await page.waitForLoadState("networkidle");                  // the dev server compiles this page on first visit
+  await page.getByLabel("Email").fill(maker.email);
+  await page.getByRole("button", { name: /Email me a link/ }).click();
+  await expect(page.locator("p[role=status]")).toContainText("If that address has an account");
+  expect(page.url()).not.toContain(maker.email);               // the address never lands in the URL
+
+  const link = await emailedLink(page.request, maker.email, "reset");
+  await page.goto(link.pathname + link.search);
+  await page.getByLabel("New password").fill("a brand new horse");
+  await page.getByRole("button", { name: /Save password/ }).click();
+  await expect(page.locator("p[role=status]")).toContainText("every other device has been signed out");
+
+  await maker.page.goto("/me");                                // the session from before the reset is gone
+  await expect(maker.page).toHaveURL(/\/login/);
+  await page.getByRole("link", { name: /Sign in/ }).last().click();
+  await page.getByLabel("Email").fill(maker.email);
+  await page.getByLabel("Password").fill(process.env.LDL_E2E_PASSWORD!);
+  await page.getByRole("button", { name: /Sign in/ }).click();
+  await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
+  await page.getByLabel("Password").fill("a brand new horse");
+  await page.getByRole("button", { name: /Sign in/ }).click();
+  await expect(page.getByRole("link", { name: "My lab" })).toBeVisible();
+  await maker.context.close();
+});

@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import (JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, MetaData, String, Table,
+from sqlalchemy import (JSON, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Table,
                         UniqueConstraint, create_engine, func, select)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -41,7 +41,17 @@ users = Table("users", metadata, _id(),
     Column("pw", String, nullable=False),
     Column("role", String, nullable=False, default="member"),      # member | reviewer | admin
     Column("status", String, nullable=False, default="active"),   # active | suspended
-    Column("bio", String, nullable=False, default=""), _at())
+    Column("bio", String, nullable=False, default=""),
+    Column("verified", Boolean, nullable=False, default=False), _at())   # the email address was confirmed
+tokens = Table("tokens", metadata,
+    Column("token", String, primary_key=True),                     # sha256 of the emailed value
+    _fk("user", "users.id", nullable=False, index=True),
+    Column("purpose", String, nullable=False),                     # verify | reset
+    Column("expires", DateTime(timezone=True), nullable=False))
+hits = Table("hits", metadata, Column("id", Integer, primary_key=True),   # rate-limit window, shared by all processes
+    Column("key", String, nullable=False), Column("action", String, nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Index("hits_key_action", "key", "action"))
 sessions = Table("sessions", metadata,
     Column("token", String, primary_key=True),                     # sha256 of the cookie value
     _fk("user", "users.id", nullable=False, index=True),
@@ -160,9 +170,24 @@ def protocol_defaults(metric, method=""):
     return dict(metric=metric, unit=unit, scale=scale, method=method)
 
 
+def migrate():
+    """Bring the schema to the latest migration. A database made before migrations existed is adopted as the baseline."""
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+
+    here = Path(__file__).resolve().parents[1]
+    config = Config(str(here / "alembic.ini"))
+    config.set_main_option("script_location", str(here / "migrations"))
+    names = set(inspect(engine).get_table_names())
+    if "users" in names and "alembic_version" not in names:
+        raise RuntimeError("This database predates migrations. Start from an empty database, or stamp it by hand "
+                           "with `alembic stamp` once its tables match a revision.")
+    command.upgrade(config, "head")
+
+
 def bootstrap():
-    # ponytail: create_all instead of Alembic; add migrations before the first shared deployment.
-    metadata.create_all(engine)
+    migrate()
     source = Path(__file__).resolve().parents[3] / "catalog" / "challenges.json"
     with engine.begin() as conn:
         existing = set(conn.scalars(select(challenges.c.id)))

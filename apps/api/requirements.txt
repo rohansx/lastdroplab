@@ -6,3 +6,4 @@ httpx==0.28.1
 python-multipart
 Pillow
 pytest
+alembic==1.20.1

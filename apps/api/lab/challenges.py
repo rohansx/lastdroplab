@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Table, and_, exists, func, or_, select
 
 from .db import (CATEGORIES, PUBLIC, assets, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
                  votes)
-from .deps import Db, Member, Row, Viewer, get_challenge, is_reviewer, limit, log, text
+from .deps import Db, Contributor, Row, Viewer, get_challenge, is_reviewer, limit, log, text
 
 router = APIRouter(prefix="/api/v1/challenges", tags=["challenges"])
 Category = Literal["Kitchen", "Bathroom", "Home", "Outdoors", "Other"]
@@ -98,7 +98,7 @@ class Brief(BaseModel):
 
 
 @router.post("", status_code=201)
-def create(data: Brief, conn: Db, user: Member) -> Row:
+def create(data: Brief, conn: Db, user: Contributor) -> Row:
     limit(user, "brief", 5, 86400)
     values = data.model_dump()
     if not values["metric"]:
@@ -117,14 +117,14 @@ def own_draft(conn: Connection, cid: str, user: Row) -> Row:
 
 
 @router.patch("/{cid}")
-def edit(cid: str, data: Brief, conn: Db, user: Member) -> Row:
+def edit(cid: str, data: Brief, conn: Db, user: Contributor) -> Row:
     own_draft(conn, cid, user)
     conn.execute(challenges.update().where(challenges.c.id == cid).values(**data.model_dump()))
     return dict(id=cid, duplicates=similar(conn, data.title, cid))
 
 
 @router.post("/{cid}/submit")
-def submit(cid: str, conn: Db, user: Member) -> Row:
+def submit(cid: str, conn: Db, user: Contributor) -> Row:
     own_draft(conn, cid, user)
     conn.execute(challenges.update().where(challenges.c.id == cid).values(status="submitted", review_note=""))
     log(conn, user, "challenge.submit", cid)
@@ -132,7 +132,7 @@ def submit(cid: str, conn: Db, user: Member) -> Row:
 
 
 @router.delete("/{cid}", status_code=204)
-def discard(cid: str, conn: Db, user: Member) -> None:
+def discard(cid: str, conn: Db, user: Contributor) -> None:
     own_draft(conn, cid, user)
     conn.execute(challenges.delete().where(challenges.c.id == cid))
 
@@ -156,7 +156,7 @@ def detail(cid: str, conn: Db, user: Viewer) -> Row:
 
 def _flag(table: Table, path: str, action: str):
     """PUT ensures the row exists, DELETE removes it. Retrying either never toggles."""
-    def handler(cid: str, request: Request, conn: Db, user: Member) -> Row:
+    def handler(cid: str, request: Request, conn: Db, user: Contributor) -> Row:
         row = get_challenge(conn, cid, user, public_only=True)
         if table is votes:
             limit(user, "vote", 30, 60)
@@ -183,7 +183,7 @@ class Mute(BaseModel):
 
 
 @router.patch("/{cid}/follow")
-def mute(cid: str, data: Mute, conn: Db, user: Member) -> Row:
+def mute(cid: str, data: Mute, conn: Db, user: Contributor) -> Row:
     conn.execute(follows.update().where(follows.c.challenge == cid, follows.c.user == user["id"])
                  .values(muted=data.muted))
     return dict(muted=data.muted)

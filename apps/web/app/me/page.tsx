@@ -16,6 +16,7 @@ export default function MyLab() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [mailed, setMailed] = useState("");
   const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
@@ -30,6 +31,12 @@ export default function MyLab() {
       })
       .catch((e) => setError(message(e)));
   }, [ready, user, router]);
+
+  function resend() {
+    api("/auth/verify/resend", "POST")
+      .then(() => setMailed("Sent. Check your inbox."))
+      .catch((e) => setMailed(message(e)));
+  }
 
   async function saveBio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,6 +70,17 @@ export default function MyLab() {
         </div>
         <h2 style={{ margin: "12px 0 6px" }}>My lab</h2>
         <p>@{user.handle}{user.role !== "member" && <> · <span className="tag">{user.role}</span></>}</p>
+        {!user.verified && (
+          <div className="callout warm">
+            <b>Confirm your email.</b>{" "}
+            {user.must_verify ? "You need to confirm it before you can post results, briefs or comments." : "It lets you reset your password if you ever lose it."}
+            {" "}We sent you a link when you signed up.
+            <div className="row" style={{ marginTop: 8 }}>
+              <button type="button" className="mini" onClick={resend}>Send the link again</button>
+              <span role="status" className="muted">{mailed}</span>
+            </div>
+          </div>
+        )}
         <p role="alert">{error}</p>
 
         <section>

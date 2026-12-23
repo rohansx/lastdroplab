@@ -10,20 +10,19 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, func, select
 
-from . import scoring
+from . import scoring, storage
 from .challenges import active_protocol
 from .db import assets, designs, new_id, protocols, revisions, runs, users
-from .deps import Db, Member, Reviewer, Row, Viewer, get_challenge, is_reviewer, limit, log, notify, text
+from .deps import Db, Contributor, Reviewer, Row, Viewer, get_challenge, is_reviewer, limit, log, notify, text
 
 Image.MAX_IMAGE_PIXELS = 40_000_000   # a 40 megapixel photo; anything larger is refused before decoding
 
 router = APIRouter(prefix="/api/v1", tags=["experiments"])
-STORE = Path(os.getenv("LDL_ASSET_DIR", Path(__file__).resolve().parents[1] / "var" / "assets"))
 LIMITS = {"image/jpeg": 8, "image/png": 8, "model/gltf-binary": 5, "video/mp4": 50}   # MB, pilot limits
 PUBLIC_RUNS = ("accepted", "conflict")
 MP4_BRANDS = (b"isom", b"iso2", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"qt  ")
@@ -96,7 +95,7 @@ def list_designs(cid: str, conn: Db, user: Viewer) -> list[Row]:
 
 
 @router.post("/challenges/{cid}/designs", status_code=201)
-def create_design(cid: str, data: Design, conn: Db, user: Member) -> Row:
+def create_design(cid: str, data: Design, conn: Db, user: Contributor) -> Row:
     get_challenge(conn, cid, user, public_only=True)
     limit(user, "design", 10, 3600)
     if data.parent_id and conn.scalar(select(designs.c.challenge).where(designs.c.id == data.parent_id)) != cid:
@@ -110,7 +109,7 @@ def create_design(cid: str, data: Design, conn: Db, user: Member) -> Row:
 
 
 @router.post("/designs/{did}/revisions", status_code=201)
-def add_revision(did: str, data: Revision, conn: Db, user: Member) -> Row:
+def add_revision(did: str, data: Revision, conn: Db, user: Contributor) -> Row:
     """Revisions are immutable: a change is a new numbered revision, so old runs keep pointing at what was tested."""
     design = conn.execute(select(designs).where(designs.c.id == did)).mappings().first()
     if not design:
@@ -181,7 +180,7 @@ def self_contained(data: bytes) -> bool:
 
 
 @router.post("/assets", status_code=201)
-def upload(file: UploadFile, conn: Db, user: Member) -> Row:
+def upload(file: UploadFile, conn: Db, user: Contributor) -> Row:
     limit(user, "upload", 20, 3600)
     data = file.file.read(51 * 2**20)
     mime = sniff(data[:16])
@@ -195,25 +194,24 @@ def upload(file: UploadFile, conn: Db, user: Member) -> Row:
         data = clean_image(data, mime)
     elif mime == "video/mp4":
         data = clean_video(data)
-    # ponytail: local disk, files quarantined until a reviewer approves; swap for private object storage in production.
-    aid = new_id()
-    STORE.mkdir(parents=True, exist_ok=True)
-    (STORE / aid).write_bytes(data)
+    aid = new_id()   # files stay private until a reviewer accepts the run they belong to
+    storage.put(aid, data, mime)
     conn.execute(assets.insert().values(id=aid, owner=user["id"], mime=mime, size=len(data),
                                         digest=sha256(data).hexdigest(), name=(file.filename or "")[:120]))
     return dict(id=aid, mime=mime, size=len(data))
 
 
 @router.get("/assets/{aid}")
-def download(aid: str, conn: Db, user: Viewer) -> FileResponse:
+def download(aid: str, conn: Db, user: Viewer) -> Response:
     row = conn.execute(select(assets, runs.c.state.label("run_state"))
                        .outerjoin(runs, runs.c.id == assets.c.run).where(assets.c.id == aid)).mappings().first()
     public = row and row["state"] == "approved" and row["run_state"] in PUBLIC_RUNS
     private = row and user and (user["id"] == row["owner"] or is_reviewer(user))
-    if not (public or private) or not (STORE / aid).is_file():
+    found = (public or private) and storage.serve(
+        aid, row["mime"], {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+    if not found:
         raise HTTPException(404, "File not found.")
-    return FileResponse(STORE / aid, media_type=row["mime"],
-                        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+    return found
 
 
 # ---- runs ------------------------------------------------------------------------------------------------------
@@ -254,7 +252,7 @@ def check_repeat(conn: Connection, data: NewRun, protocol: Row, user: Row) -> Ro
 
 
 @router.post("/runs", status_code=201)
-def post_run(data: NewRun, conn: Db, user: Member) -> Row:
+def post_run(data: NewRun, conn: Db, user: Contributor) -> Row:
     limit(user, "run", 10, 3600)
     challenge = get_challenge(conn, data.challenge_id, user, public_only=True)
     protocol = active_protocol(conn, data.challenge_id)

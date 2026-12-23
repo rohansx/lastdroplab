@@ -40,6 +40,7 @@ export default defineConfig({
         LDL_ADMIN_EMAIL: "host@e2e.test",
         LDL_TESTING: "1",   // lifts rate limits so the suite can post quickly
         LDL_ORIGINS: WEB,
+        LDL_SITE_URL: WEB,   // emailed links point back at the site under test
       },
     },
     {

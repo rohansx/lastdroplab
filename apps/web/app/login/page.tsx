@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, message, type User } from "../../lib/api";
@@ -51,7 +52,8 @@ export default function Login() {
         <small>{joining ? "Join the lab" : "Welcome back"}</small>
         <h2 style={{ margin: "12px 0 18px" }}>{joining ? "Create your account" : "Sign in"}</h2>
         {next !== "/" && <p>Sign in to finish what you started. We will take you straight back.</p>}
-        <form onSubmit={submit}>
+        {/* method="post": if the form is submitted before scripts load, the fields must never end up in the URL */}
+        <form method="post" onSubmit={submit}>
           {joining && (
             <label>
               Handle
@@ -68,7 +70,9 @@ export default function Login() {
             <input name="password" type="password" required minLength={8}
               autoComplete={joining ? "new-password" : "current-password"} />
           </label>
-          {joining && <p className="muted">At least 8 characters. Your handle is public; your email never is.</p>}
+          {joining
+            ? <p className="muted">At least 8 characters. Your handle is public; your email never is.</p>
+            : <p className="muted"><Link href="/reset">Forgot your password?</Link></p>}
           <p role="alert">{error}</p>
           <div className="row">
             <button className="orange" disabled={busy}>{joining ? "Create account →" : "Sign in →"}</button>

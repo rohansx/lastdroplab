@@ -74,7 +74,7 @@ export default function Review() {
         <h2 style={{ margin: "12px 0 18px" }}>Queue</h2>
         <div className="row tabs" role="tablist" aria-label="Review queues">
           {tabs.filter((t) => t !== "People" || admin).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>
+            <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => { opened.current = true; setTab(t); }}>
               {t} {counts[t] ?? ""}
             </button>
           ))}

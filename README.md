@@ -44,6 +44,10 @@ The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. 
 | `LDL_TESTING` | `1` turns off rate limits. Tests only. |
 | `LDL_SECURE_COOKIES` | `1` marks the session cookie Secure. Set it whenever the site is served over HTTPS. |
 | `LDL_ASSET_DIR` | Where evidence files are stored. Defaults to `apps/api/var/assets`. |
+| `LDL_S3_BUCKET`, `LDL_S3_ENDPOINT` | Store evidence in a private S3-compatible bucket instead of on disk. Needs `pip install boto3` and the usual AWS credentials in the environment. |
+| `LDL_SMTP_URL`, `LDL_MAIL_FROM` | Outgoing mail, for example `smtp://user:password@host:587`. Without it, emails are written to the API log instead of sent. |
+| `LDL_SITE_URL` | Public address of the website, used in emailed links. Defaults to `http://127.0.0.1:3000`. |
+| `LDL_REQUIRE_VERIFIED` | `1` means only makers with a confirmed email can post, vote or comment, and the admin role is granted when `LDL_ADMIN_EMAIL` is confirmed rather than at sign-up. |
 | `API_URL` | Where the web app proxies API calls. |
 
 ## Checks
@@ -65,16 +69,24 @@ The browser tests start their own API (port 8011) and web server (port 3100). If
 - Votes, follows and saves are separate. Votes never affect rankings. Credit on the Makers page comes from accepted results (1) and independent repeats (3).
 - Uploaded evidence is checked by content, re-encoded to strip metadata, and hidden until the run is accepted.
 
-## Known limits
+## Database changes
 
-Built for local use and a small pilot. Before a public launch:
+The schema is managed by Alembic and applied when the API starts. After changing a table in `lab/db.py`:
 
-- Tables are created at startup with `create_all`; add Alembic migrations before keeping long-lived data.
-- Rate limits are in memory, so they apply per API process.
-- Evidence files live on local disk in `apps/api/var/assets`.
-- There is no email verification or password reset. Until there is, sign-up still reveals whether an email is registered.
+```sh
+cd apps/api && alembic revision --autogenerate -m "what changed"    # then read the file it wrote
+```
+
+A database created before migrations existed is refused at startup; start from an empty one.
+
+## Before a public launch
+
+- Set `LDL_SMTP_URL`, `LDL_SITE_URL`, `LDL_REQUIRE_VERIFIED=1` and `LDL_SECURE_COOKIES=1`. Without SMTP, confirmation and reset links are only written to the API log, which is fine on a laptop and unsafe on a shared server.
+- With `LDL_REQUIRE_VERIFIED` unset, the admin role goes to whoever first signs up with `LDL_ADMIN_EMAIL`, so register it yourself first.
+- Sign-up still reveals whether an email is already registered.
+- The bucket storage path is covered by a test double only; it has not been run against a real bucket.
 - Video evidence needs `ffmpeg` on the API host; it is used to remove location metadata. Without it only photos and models are accepted.
-- Sign-in throttling trusts `X-Forwarded-For` only from a proxy on the same host. Revisit `client()` in `lab/deps.py` for any other topology.
+- Rate limits are stored in the database and shared between API processes. They trust `X-Forwarded-For` only from a proxy on the same host; revisit `client()` in `lab/deps.py` for any other topology.
 - Only the spoon challenge has a 3D model, and it shows geometry only. Nothing here simulates fluid.
 
 See `docs/architecture.md` for the longer-term plan.

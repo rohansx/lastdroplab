@@ -1,4 +1,7 @@
-export type User = { id: string; handle: string; role: "member" | "reviewer" | "admin"; bio: string };
+export type User = {
+  id: string; handle: string; role: "member" | "reviewer" | "admin"; bio: string;
+  verified: boolean; must_verify: boolean;   // must_verify: this site requires a confirmed email to contribute
+};
 export type Status = "draft" | "submitted" | "open" | "testing" | "replicated" | "archived";
 export type Protocol = {
   id: string; version: number; metric: string; unit: string; direction: "lower" | "higher";

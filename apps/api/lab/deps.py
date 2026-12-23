@@ -1,16 +1,14 @@
 """Shared request plumbing: connection, identity, roles, rate limits, audit and notifications."""
 import os
-import time
-from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from typing import Annotated, Any, Iterator
 
 from fastapi import Depends, HTTPException, Request
 from pydantic import StringConstraints
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection, func, select
 
-from .db import PUBLIC, audit, challenges, engine, follows, inbox, insert_ignore, sessions, users
+from .db import PUBLIC, audit, challenges, engine, follows, hits, inbox, insert_ignore, sessions, users
 
 COOKIE = "ldl_session"
 TESTING = bool(os.getenv("LDL_TESTING"))
@@ -60,6 +58,17 @@ def member(user: Viewer) -> Row:
 
 
 Member = Annotated[Row, Depends(member)]
+REQUIRE_VERIFIED = os.getenv("LDL_REQUIRE_VERIFIED", "") == "1"
+
+
+def contributor(user: Member) -> Row:
+    """Anything that adds to the public record. With LDL_REQUIRE_VERIFIED=1 the email address must be confirmed first."""
+    if REQUIRE_VERIFIED and not user["verified"]:
+        raise HTTPException(403, "Confirm your email address first. The link is in your inbox, or resend it from My lab.")
+    return user
+
+
+Contributor = Annotated[Row, Depends(contributor)]
 
 
 def is_reviewer(user: Row | None) -> bool:
@@ -83,8 +92,6 @@ def admin(user: Member) -> Row:
 
 Admin = Annotated[Row, Depends(admin)]
 
-# ponytail: in-process sliding window; move to Redis or the database when there is more than one API process.
-_hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
 
 def client(request: Request) -> str:
@@ -98,13 +105,19 @@ def limit(who: Row | str, action: str, count: int, seconds: int) -> None:
     """`who` is a signed-in user, or any string key such as an email or address for anonymous callers."""
     if TESTING:
         return
-    hits, t = _hits[(who if isinstance(who, str) else who["id"], action)], time.monotonic()
-    while hits and hits[0] <= t - seconds:
-        hits.popleft()
-    if len(hits) >= count:
-        retry = int(hits[0] + seconds - t) + 1
-        raise HTTPException(429, "Slow down a little and try again.", headers={"Retry-After": str(retry)})
-    hits.append(t)
+    key, t = who if isinstance(who, str) else who["id"], now()
+    same = (hits.c.key == key, hits.c.action == action)
+    # Its own short transaction: the count is shared by every API process and survives a request that fails.
+    with engine.begin() as conn:
+        conn.execute(hits.delete().where(*same, hits.c.at <= t - timedelta(seconds=seconds)))
+        oldest, used = conn.execute(select(func.min(hits.c.at), func.count()).where(*same)).one()
+        if used < count:
+            conn.execute(hits.insert().values(key=key, action=action, at=t))
+            return
+    if oldest.tzinfo is None:   # SQLite hands back naive UTC
+        oldest = oldest.replace(tzinfo=timezone.utc)
+    retry = max(1, int((oldest + timedelta(seconds=seconds) - t).total_seconds()) + 1)
+    raise HTTPException(429, "Slow down a little and try again.", headers={"Retry-After": str(retry)})
 
 
 def log(conn: Connection, actor: Row, action: str, target: str, detail: str = "") -> None:
