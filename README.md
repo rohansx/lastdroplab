@@ -61,7 +61,8 @@ The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. 
 | `LDL_SITE_URL` | Public address of the website, used in emailed links. Defaults to `http://127.0.0.1:3000`. |
 | `LDL_REQUIRE_VERIFIED` | `1` means only makers with a confirmed email can post, vote or comment, and the admin role is granted when `LDL_ADMIN_EMAIL` is confirmed rather than at sign-up. |
 | `LDL_COMPUTE_DAILY_USD`, `LDL_COMPUTE_TOTAL_USD` | Most the whole site may spend on server runs, per UTC day and in total. Both default to 0, which keeps server runs off. |
-| `LDL_COMPUTE_PROVIDER` | `module:Class` that `python -m lab.worker` uses to run jobs. Defaults to running the formula on the worker's own machine. |
+| `LDL_COMPUTE_PROVIDER` | `module:Class` that `python -m lab.worker` uses to run jobs. Defaults to the worker's own machine. |
+| `LDL_ENGINE` | Command that runs the physics engine for that default, for example `python /path/to/engine/run.py`. See [engine/README.md](engine/README.md). |
 | `LDL_PLANNER`, `LDL_PLANNER_MONTHLY_USD` | Optional AI planner as `module:Class`, and the most it may spend each calendar month. Without both, the free built-in planner is used. |
 | `API_URL` | Where the web app proxies API calls. |
 
@@ -123,7 +124,7 @@ It turns on confirmed emails, secure cookies and per-visitor rate limits (Caddy 
 - Rate limits are stored in the database and shared between API processes. Put a reverse proxy in front that overwrites `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $remote_addr`) and set `LDL_TRUST_FORWARDED=1`. Without both, the header is ignored and all visitors share one address for the per-address limits (5 sign-ups an hour, 40 sign-in attempts per 15 minutes for the whole site).
 - `LDL_TESTING` must be unset in production. Only the exact value `1` turns it on; it disables rate limits and exposes sent emails to the test suites.
 - A confirmation link only works while signed in to the account it was sent for. If someone else registered your address, use "Forgot your password?": it signs them out and hands the account to whoever reads the inbox.
-- Only the spoon challenge has a 3D model, and it shows geometry only. The one computed model is the cup's slip-or-tip formula. Nothing here simulates fluid or flight.
+- Only the spoon challenge has a 3D model, and it shows geometry only. The computed models are the cup's slip-or-tip formula and two rigid-body simulations, the square wheel and the speed bump. Nothing here simulates fluid or flight.
 
 ## Licence
 

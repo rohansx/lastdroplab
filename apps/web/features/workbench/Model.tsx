@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api, fmt, message, type ChallengeDetail, type Run } from "../../lib/api";
 import { useGate } from "../../lib/auth";
+import ServerRun from "./ServerRun";
 import { download, scad, shapeFor, stl } from "./cad";
 
 type Inputs = Record<string, number>;
@@ -13,7 +14,7 @@ const PREVIEW: Record<string, (p: Inputs) => number[]> = {
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /** Sliders for a challenge's reviewed model. Saving posts the inputs; the server computes and stores the result. */
-export default function Model({ item, onSaved }: { item: ChallengeDetail; onSaved: (run: Run) => void }) {
+export default function Model({ item, onSaved }: { item: ChallengeDetail; onSaved: (run: string) => void }) {
   const model = item.model!;
   const unit = item.protocol?.unit ?? "";
   const gate = useGate();
@@ -27,7 +28,7 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
   async function save() {
     setStatus({ error: "", busy: true });
     try {
-      onSaved(await api<Run>(`/challenges/${item.id}/model-runs`, "POST", { params }));
+      onSaved((await api<Run>(`/challenges/${item.id}/model-runs`, "POST", { params })).id);
     } catch (e) {
       setStatus({ error: message(e), busy: false });
     }
@@ -36,7 +37,7 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
     <section className="callout model" aria-label="Model">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <b>{model.title}</b>
-        <span className="tag">Model · not measured</span>
+        <span className="tag">{model.engines ? "Simulation" : "Model"} · not measured</span>
       </div>
       {Object.entries(model.inputs).map(([key, spec]) => (
         <label key={key}>
@@ -53,10 +54,14 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
         </p>
       )}
       <p className="muted">{model.note}</p>
-      <p role="alert">{status.error}</p>
-      <button type="button" className="orange" disabled={status.busy} onClick={() => gate(save)}>
-        {status.busy ? "Running…" : "Run and save →"}
-      </button>
+      {model.modes.length > 0 ? <ServerRun item={item} params={params} onSaved={onSaved} /> : (
+        <>
+          <p role="alert">{status.error}</p>
+          <button type="button" className="orange" disabled={status.busy} onClick={() => gate(save)}>
+            {status.busy ? "Running…" : "Run and save →"}
+          </button>
+        </>
+      )}
       {shape && (
         <div style={{ marginTop: 14 }}>
           <b>Test it for real</b>

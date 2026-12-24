@@ -1,9 +1,10 @@
 """Reviewed model templates. The registry owns the formula, the input bounds and the baseline; a browser only sends numbers.
 
 A challenge offers "Run model" only when its current protocol names a template here. A template too heavy to run
-inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. None does yet.
+inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. One with `engines`
+is simulated by both of them (see engine/), and its `formula` is the known answer they are tested against.
 """
-from math import atan, degrees, isfinite
+from math import atan, cos, degrees, isfinite, pi, sin, sqrt
 
 
 class Invalid(ValueError):
@@ -18,6 +19,34 @@ def _cup(p):
     return [degrees(atan(min(mu, p["radius_mm"] / 75))) for mu in (0.35, 0.50, 0.65)]
 
 
+def _square_wheel(p):
+    """Axle travel, in mm, of 40, 50 and 60 mm square wheels: a flat's height against a rounded corner's."""
+    return [(side / 2 - p["corner_mm"]) * (sqrt(2) - 1) for side in (40, 50, 60)]
+
+
+def _speed_bump(p):
+    """Peak rise, in mm, of a light 15 mm wheel meeting a smooth 10 mm bump at 1, 1.5 and 2 m/s.
+
+    The axle follows a curve one wheel radius above the bump and slows by energy conservation. Where the curve falls away
+    faster than gravity can follow, it flies on freely."""
+    tyre, high, wide, g = 0.015, 0.010, p["width_mm"] / 1000, 9.81
+    k, peaks = 2 * pi / wide, []
+    for speed in (1, 1.5, 2):
+        peak = high
+        for i in range(5001):   # up to the crest; past it the wheel is already going down
+            x = wide / 2 * i / 5000
+            slope, bend = high / 2 * k * sin(k * x), high / 2 * k * k * cos(k * x)
+            c = 1 / sqrt(1 + slope * slope)                  # cosine of the slope
+            rise = high / 2 * (1 - cos(k * x)) + tyre * (c - 1)
+            v2 = speed * speed - 2 * g * rise
+            radius = -1 / (bend * c ** 3) + tyre if bend < 0 else 0      # of the axle's path, where it curves down
+            if radius and v2 / radius > g * c:
+                peak = max(peak, rise + v2 * (slope * c) ** 2 / (2 * g))
+                break
+        peaks.append(peak * 1000)
+    return peaks
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -25,6 +54,18 @@ TEMPLATES = {
         baseline=dict(radius_mm=30),
         note="Empty cup, 75 mm centre height, friction 0.35, 0.50 and 0.65. Analytical model only: "
              "it says nothing about a tapped or filled cup."),
+    "square-wheel/1": dict(
+        title="Rolling square", formula=_square_wheel, modes=("quick",), engines="Rapier and MuJoCo",
+        inputs=dict(corner_mm=dict(label="Corner rounding", unit="mm", min=0, max=14, step=1)),
+        baseline=dict(corner_mm=0),
+        note="Rigid 40, 50 and 60 mm wheels turned slowly on a flat, grippy track. It leaves out speed, bouncing, "
+             "soft tyres and slipping."),
+    "speed-bump/1": dict(
+        title="Car over a bump", formula=_speed_bump, modes=("quick",), engines="Rapier and MuJoCo",
+        inputs=dict(width_mm=dict(label="Bump length along the road", unit="mm", min=120, max=300, step=10)),
+        baseline=dict(width_mm=120),
+        note="One light, rigid 15 mm radius wheel under a toy car, crossing a smooth 10 mm high bump at 1, 1.5 and 2 m/s. "
+             "It leaves out suspension, a second axle and friction, and says nothing about real roads."),
 }
 
 
@@ -64,7 +105,8 @@ def check_scene(scene):
 
 def describe(name):
     t = TEMPLATES.get(name)
-    return t and dict(template=name, **{k: t[k] for k in ("title", "inputs", "baseline", "note")})
+    return t and dict(template=name, engines=t.get("engines", ""), modes=t.get("modes", ()),
+                      **{k: t[k] for k in ("title", "inputs", "baseline", "note")})
 
 
 def check(name, params):

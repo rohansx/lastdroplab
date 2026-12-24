@@ -40,6 +40,7 @@ export default defineConfig({
         LDL_ADMIN_EMAIL: "host@e2e.test",
         LDL_TESTING: "1",   // lifts rate limits so the suite can post quickly
         LDL_ORIGINS: WEB,
+        LDL_COMPUTE_DAILY_USD: "1", LDL_COMPUTE_TOTAL_USD: "1",   // simulation.spec.ts starts its own worker with a stand-in engine
         LDL_SITE_URL: WEB,   // emailed links point back at the site under test
       },
     },

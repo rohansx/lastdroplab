@@ -9,8 +9,8 @@ Each phase ends with something a person can use, and with tests. The reasoning i
 | 2. Studio, manual path | Built, not yet tried by a newcomer |
 | 3. Cup model, the first adapter | Built |
 | 4. Research shelf | Built |
-| 5. Compute rules, offline | Built, switched off |
-| 6. Paid compute pilot | Working for real; not offered to members yet |
+| 5. Compute rules, offline | Built |
+| 6. Paid compute pilot | Working, with two simulations |
 | 7. Planner | Working, with a free version and an AI version |
 | 8. First cohort | Not started |
 
@@ -38,7 +38,7 @@ Built: `/research` with a summary of each study, how it was tested, what could b
 
 ## Phase 5: Compute rules, offline
 
-Built, and switched off. No template needs a server yet, so the site shows no button for it.
+Built. Off unless both budgets are set.
 
 - Quotes state the most a run can cost. They belong to one member, method, set of inputs, mode and rate version, last five minutes, and start one job however often they are sent.
 - One locked transaction checks the daily count, allowance, active runs and project budget, then reserves the full cap.
@@ -51,7 +51,11 @@ Tests cover: a dead worker leaves no result, a late or repeated callback changes
 
 Working. The provider in the private repository has run real jobs in both modes, and one went the whole way from a quote to a published result. Sandboxes had no internet access and held no keys, and none was left running.
 
-**Still to do:** compare a day of recorded costs with the provider's own bill, and find a model heavy enough to need it. The one model we have runs free in the API, so members are not offered server runs yet.
+Two simulations use it: the square wheel (74) and the gentle speed bump (14). Each runs in Rapier, through our own Rust program in `engine/`, and again in MuJoCo. A result is published only if they agree within 0.2 mm or 2%. Every input the site allows was checked in both engines against an independent known answer. A real job took under 30 seconds and well under a cent.
+
+The cup was simulated too, as a check on its formula. Rapier matches it within 0.25°. MuJoCo does not at one extreme (50 mm radius, friction 0.65), so the cup keeps its free formula and is not offered as a simulation.
+
+**Still to do:** compare a day of recorded costs with the provider's own bill, compare a simulation with a real measured test, and add a replay of a run. Liquids and flight are not simulated.
 
 ## Phase 7: Planner
 

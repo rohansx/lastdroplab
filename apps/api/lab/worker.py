@@ -1,11 +1,14 @@
 """Runs queued compute jobs, in its own process: `python -m lab.worker`.
 
-LDL_COMPUTE_PROVIDER names the provider as `module:Class`. The default runs the template's own formula on this
-machine and costs nothing real; the hosted site plugs its paid provider in here. Every provider call is keyed by the
+LDL_COMPUTE_PROVIDER names the provider as `module:Class`. The default runs on this machine and costs nothing real;
+the hosted site plugs its paid provider in here. Every provider call is keyed by the
 job id, so a sandbox can still be found and stopped after the worker that started it has died.
 """
+import json
 import logging
 import os
+import shlex
+import subprocess
 import time
 from dataclasses import dataclass
 from datetime import timedelta
@@ -29,6 +32,7 @@ class Result:
     seconds: float                  # billed time, including setup
     pairs: list | None = None
     error: str = ""
+    detail: str = ""                # which engines ran and how closely they agreed, kept with the result
 
 
 class Provider(Protocol):
@@ -40,14 +44,22 @@ class Provider(Protocol):
 
 
 class Local:
-    """Runs the formula here. For development and self-hosting."""
+    """Runs here, for development and self-hosting. A simulated model needs LDL_ENGINE, e.g. "python engine/run.py"."""
 
     def __init__(self):
         self.results: dict[str, Result] = {}
 
     def start(self, job_id, template, params, mode):
-        began = time.monotonic()
-        self.results[job_id] = Result(pairs=templates.run(template, params), seconds=time.monotonic() - began)
+        began, command = time.monotonic(), shlex.split(os.getenv("LDL_ENGINE", ""))
+        if "engines" not in templates.TEMPLATES[template]:
+            out = dict(pairs=templates.run(template, params))
+        elif command:
+            done = subprocess.run(command, input=json.dumps(dict(template=template, params=params)), text=True,
+                                  capture_output=True, timeout=45)      # inside STALE: this call sends no heartbeat
+            out = json.loads(done.stdout)
+        else:   # never pass a formula off as a simulation
+            out = dict(error="The physics engine is not installed here. See engine/README.md.")
+        self.results[job_id] = Result(seconds=time.monotonic() - began, **out)
 
     def poll(self, job_id):
         return self.results.pop(job_id, None)
@@ -67,7 +79,8 @@ def claim() -> Row | None:
             select(protocols.c.template).where(protocols.c.id == row["protocol"])))
 
 
-def settle(job: Row, state: str, seconds: float, *, pairs: list | None = None, error: str = "", counts: bool = True) -> bool:
+def settle(job: Row, state: str, seconds: float, *, pairs: list | None = None, error: str = "", detail: str = "",
+           counts: bool = True) -> bool:
     """Close a job once, with its cost and result in one commit. A late or repeated call changes nothing."""
     with engine.begin() as conn:
         won = conn.execute(jobs.update().where(
@@ -81,7 +94,7 @@ def settle(job: Row, state: str, seconds: float, *, pairs: list | None = None, e
             score = scoring.compare(pairs, p["direction"], p["scale"], p["statistic"])   # scored here, not by the sandbox
             rid = conn.execute(runs.insert().values(
                 challenge=job["challenge"], protocol=job["protocol"], performer=job["user"], kind="simulation",
-                state="accepted", notes=f"{p['template']} server run, {job['mode']}", pairs=pairs, pairs_n=len(pairs),
+                state="accepted", notes=f"{p['template']} server run, {job['mode']}. {detail[:600]}".strip(), pairs=pairs, pairs_n=len(pairs),
                 params=job["params"], **{k: score[k] for k in ("baseline", "variant", "improvement", "percent")}
             )).inserted_primary_key[0]
             conn.execute(jobs.update().where(jobs.c.id == job["id"]).values(run=rid))
@@ -126,7 +139,7 @@ def execute(provider: Provider, job: Row, pause: float = 2) -> None:
             settle(job, "failed", result.seconds, error=result.error or "No result came back.")
             return
         try:
-            settle(job, "done", result.seconds, pairs=result.pairs)
+            settle(job, "done", result.seconds, pairs=result.pairs, detail=result.detail)
         except scoring.Invalid as problem:
             settle(job, "failed", result.seconds, error=str(problem))
     except Exception:

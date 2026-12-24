@@ -49,7 +49,13 @@ Fixtures the tests hold to:
 
 `apps/api/lab/templates.py` is the registry: formula, input bounds, baseline and a note on what the model does not cover. A challenge offers a run only when its current protocol names a registered template. The browser sends inputs, never a score. Model runs rank as simulations, earn no maker credit, and cannot be "independently repeated" because they always give the same answer.
 
-The one model today is `cup-tilt/1`: first motion at `atan(min(friction, radius / 75 mm))`, averaged over friction 0.35, 0.50 and 0.65.
+| Template | Runs | What it computes |
+|---|---|---|
+| `cup-tilt/1` | At once, by formula | First motion at `atan(min(friction, radius / 75 mm))`, over friction 0.35, 0.50 and 0.65 |
+| `square-wheel/1` | On a server, simulated | Axle travel of slowly rolled 40, 50 and 60 mm wheels with 0 to 14 mm corner rounding |
+| `speed-bump/1` | On a server, simulated | Peak rise of a light 15 mm wheel over a 10 mm bump 120 to 300 mm long, at 1, 1.5 and 2 m/s |
+
+A simulated model runs in two engines that share only the inputs. The reading comes from Rapier. If MuJoCo differs by more than 0.2 mm or 2%, whichever is larger, there is no result. The engines, versions, time steps, both sets of numbers and the largest gap are saved with the run. Without an engine installed, the job fails; it never falls back to a formula. See [../engine/README.md](../engine/README.md).
 
 ## Planner
 
@@ -62,7 +68,7 @@ The one model today is `cup-tilt/1`: first motion at `atan(min(friction, radius 
 
 ## Server runs
 
-For models too heavy for the API. Off unless both budget settings are above zero, and offered only for templates that name the modes they are qualified for. None does yet.
+For models too heavy for the API. Off unless both budget settings are above zero, and offered only for templates that name the modes they are qualified for. Both simulations use Quick; nothing needs Standard yet.
 
 | Mode | Size | Longest run | Most it can cost |
 |---|---|---|---|

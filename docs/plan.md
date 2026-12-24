@@ -9,7 +9,7 @@ Two products share one experiment record. **Last Drop Lab** is the community: pe
 1. **Field Notes look.** An engineer's sketchbook in paper, ink and pen blue. Built.
 2. **Sketch Engine.** Every drawing comes from a small validated record, so the card, brief and result match. First version built.
 3. **Experiment Studio.** Describe a problem once and get a plan you can challenge. The manual path, a free planner and an AI planner with a monthly budget all work.
-4. **Engine.** Quotes, quota, reservations and a worker that runs reviewed templates in isolated sandboxes. One in-process model and the offline rules and worker are built. No paid provider is connected.
+4. **Engine.** Quotes, quota, reservations and a worker that runs reviewed templates in isolated sandboxes. One formula runs in the API. Two simulations, the square wheel and the speed bump, run on a server in two independent engines, Rapier (Rust) and MuJoCo, and give a result only when both agree.
 5. **Research shelf.** Studies linked to challenges, with what could fail and what may be reused. Built, with three entries.
 
 ## Rules carried into every phase
@@ -25,6 +25,7 @@ Two products share one experiment record. **Last Drop Lab** is the community: pe
 ## Challenges that changed
 
 - **70**, once "Human vs AI paper planes" (distance short of a five-metre line), is now "One sheet, longest flight": median distance over five pairs. The accuracy contest stays readable as protocol v1.
+- **74** and **14**, the square wheel and the speed bump, now fix the sizes and speeds so that a real test and a simulation answer the same question. Their first versions stay as protocol v1.
 - **68**, once a tap test counting topples, now measures the angle of first motion and has a model. The tap test is protocol v1.
 
 ## Not building
@@ -32,5 +33,5 @@ Two products share one experiment record. **Last Drop Lab** is the community: pe
 - A flight range predictor, until measured throws and calibrated coefficients exist.
 - GPU compute, prepaid balances or bring-your-own compute.
 - Heavier solvers (SU2, OpenFOAM, SPlisHSPlasH, Chrono, CalculiX, FEniCSx). Each waits for an experiment that needs it.
-- Rust or WASM, until profiling shows a need.
+- Physics in the browser (WASM), until a preview needs it.
 - Redistributing the Poseidon's Kiss solver or media. No reuse licence was found; the study is linked and credited only.

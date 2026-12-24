@@ -16,5 +16,23 @@
     "method": "Use a simple dart as baseline. Alternate five baseline and five variant throws indoors. Keep the same release height, speed target and angle. Measure forward distance to first ground contact. Use zero for a non-forward attempt. Record failed launches in your notes.",
     "protocol": {"direction": "higher", "statistic": "median", "min_pairs": 5,
                  "constraints": "One uncut A4 sheet, 80 gsm. No glue, tape or weights. The earlier five-metre accuracy contest is protocol v1."}
+  },
+  {
+    "id": 74, "version": 2,
+    "title": "The square wheel",
+    "metric": "Axle bounce (mm)",
+    "brief": "How much rounding does a square wheel need before the ride is tolerable? Change the corners and measure how far the axle rises and falls.",
+    "method": "Roll the wheel slowly, without slipping, along a flat track for at least one full turn. Film the axle against a grid and record its highest point minus its lowest. Compare sharp corners against your variant at each wheel size.",
+    "protocol": {"direction": "lower", "template": "square-wheel/1", "min_pairs": 3,
+                 "constraints": "Rigid square wheels, 40, 50 and 60 mm across the flats. Flat, grippy track."}
+  },
+  {
+    "id": 14, "version": 2,
+    "title": "The gentle speed bump",
+    "metric": "Peak bounce (mm)",
+    "brief": "Keep the bump 10 mm high but change how long it is. Which shape stops a toy car taking off?",
+    "method": "Roll a toy car over a smooth bump at three speeds and film it from the side against a grid. Record how far the front axle rises above its height on the flat. Compare a 120 mm long bump against your variant at the same speed.",
+    "protocol": {"direction": "lower", "template": "speed-bump/1", "min_pairs": 3,
+                 "constraints": "Smooth bump 10 mm high, wheel radius 15 mm, crossed at 1, 1.5 and 2 m/s."}
   }
 ]

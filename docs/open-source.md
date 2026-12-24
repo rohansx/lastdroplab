@@ -12,7 +12,7 @@ A lab that asks people to trust its rankings has to show how they are computed. 
 - **Scoring** (`apps/api/lab/scoring.py`) and the **template registry** (`apps/api/lab/templates.py`): the formulas, input bounds and baselines behind every model result.
 - The **Sketch Engine** (`apps/web/features/sketch/`).
 - The catalogue, protocol revisions and scenes (`catalog/`).
-- Experiment templates and fixtures (`experiments/`, when added), so anyone can re-run a model on their own machine.
+- The **physics engine** (`engine/`): the Rust program, the MuJoCo cross-check and the known answers, so anyone can re-run a simulation on their own machine.
 - The compute **interface and policy rules**: what a quote is, the rates it uses, the daily fair-use limits. People should be able to see why a run was refused.
 - A local runner that executes a template on the visitor's own computer, free.
 - Self-hosting files: the compose stack, Dockerfiles and migrations.
