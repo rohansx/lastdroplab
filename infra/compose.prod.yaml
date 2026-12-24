@@ -52,7 +52,10 @@ services:
     command: ["sh", "-c", "while true; do python -m lab.digest; sleep 86400; done"]
 
   web:
-    build: { context: .., dockerfile: infra/Dockerfile.web }
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+      args: { SITE_URL: "https://${LDL_DOMAIN}" }
     restart: unless-stopped
     depends_on: [api]
 
