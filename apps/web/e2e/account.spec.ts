@@ -116,6 +116,11 @@ test("a maker's shared link tells them when a friend joins through it", async ({
   await friend.goto("/login");                                 // later, from a different page
   const joined = await signUpInUi(friend, "invited");
   await expect(friend.getByRole("link", { name: /My lab/ })).toBeVisible();
+  // The thank-you waits until the newcomer confirms their address.
+  const confirm = await emailedLink(friend.request, `${joined}@e2e.test`, "verify");
+  await friend.goto(confirm.pathname + confirm.search);
+  await expect(friend.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
+  expect(await friend.evaluate(() => localStorage.getItem("ldl.from"))).toBeNull();   // one sign-up per link
 
   await sharer.page.goto("/me");
   await expect(sharer.page.getByText(`@${joined} joined from your link.`)).toBeVisible();

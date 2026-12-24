@@ -39,8 +39,10 @@ export default function Login() {
     setError("");
     try {
       const data: Record<string, FormDataEntryValue> = Object.fromEntries(new FormData(e.currentTarget));
-      if (joining) data.invited_by = localStorage.getItem("ldl.from") ?? "";
+      const storage = (use: (s: Storage) => string | null | void) => { try { return use(localStorage) ?? ""; } catch { return ""; } };
+      if (joining) data.invited_by = storage((s) => s.getItem("ldl.from"));
       setUser(await api<User>(joining ? "/auth/signup" : "/auth/login", "POST", data));
+      if (joining) storage((s) => s.removeItem("ldl.from"));   // one sign-up per link; later accounts are not credited
     } catch (e) {
       setError(message(e));
     } finally {

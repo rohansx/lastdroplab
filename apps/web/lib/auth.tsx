@@ -11,8 +11,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Remember whose shared link brought this visitor, for the thank-you if they sign up.
-    const from = new URLSearchParams(window.location.search).get("from");
-    if (from && /^[\w-]{3,24}$/.test(from)) localStorage.setItem("ldl.from", from);
+    try {
+      const from = new URLSearchParams(window.location.search).get("from");
+      if (from && /^[\w-]{3,24}$/.test(from)) localStorage.setItem("ldl.from", from);
+    } catch {
+      // Storage can be blocked. The visit still works; only the thank-you is lost.
+    }
     api<User | null>("/auth/me")
       .then(setUser)
       .catch(() => setUser(null))

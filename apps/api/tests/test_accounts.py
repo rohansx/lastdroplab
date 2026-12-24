@@ -218,7 +218,8 @@ def test_digest_mails_unseen_updates_once_to_confirmed_makers_who_can_unsubscrib
     token = re.search(r"/unsubscribe\?token=([\w-]+)", letter["body"]).group(1)
     assert guest.post(API + "/auth/unsubscribe", json=dict(token=token)).status_code == 204   # no sign-in needed
     assert keen.get(API + "/auth/me").json()["email_updates"] is False
-    assert guest.post(API + "/auth/unsubscribe", json=dict(token=token)).status_code == 410
+    assert guest.post(API + "/auth/unsubscribe", json=dict(token=token)).status_code == 204   # a second click still says done
+    assert guest.post(API + "/auth/unsubscribe", json=dict(token="x" * 43)).status_code == 410
     assert guest.post(API + "/auth/reset", json=dict(token=token, password="a brand new horse")).status_code == 410
     with db.engine.begin() as conn:
         conn.execute(db.inbox.insert().values(user=keen.uid, event="digest-later", text="Later", link="/c/1"))
@@ -236,11 +237,31 @@ def test_joining_from_a_shared_link_thanks_the_sharer_and_is_counted(reviewer, g
         return c
 
     before = reviewer.get(API + "/review/metrics").json()["invited_signups"]
-    join("brought1", sharer.handle.upper())                              # handles are case-insensitive
+    newcomer = join("brought1", sharer.handle.upper())                   # handles are case-insensitive
     join("brought2", "nobody-by-this-name")                              # an unknown handle is simply ignored
+    join("brought3", sharer.handle)                                      # never confirms an address
+    assert sharer.get(API + "/me/lab").json()["invited"] == 0            # made-up sign-ups earn no thanks
+    assert sharer.get(API + "/me/inbox").json()["items"] == []
+    assert newcomer.post(API + "/auth/verify", json=dict(token=link_token("brought1@lab.test", "verify"))).status_code == 200
     assert sharer.get(API + "/me/lab").json()["invited"] == 1
     notes = [n["text"] for n in sharer.get(API + "/me/inbox").json()["items"]]
     assert notes == ["@brought1 joined from your link."]
     assert reviewer.get(API + "/review/metrics").json()["invited_signups"] == before + 1
     board = {m["handle"]: m["score"] for m in guest.get(API + "/leaderboard").json()}
     assert sharer.handle not in board                                    # inviting earns thanks, never credit
+
+
+def test_digest_keeps_updates_queued_when_the_mail_server_fails(monkeypatch):
+    from lab import digest
+    maker = client("patient")
+    with db.engine.begin() as conn:
+        conn.execute(db.users.update().where(db.users.c.id == maker.uid).values(verified=True))
+        conn.execute(db.inbox.update().values(mailed=True))
+        conn.execute(db.inbox.insert().values(user=maker.uid, event="outage", text="Kept for later", link="/c/1"))
+    monkeypatch.setattr(mail, "send", lambda *a: False)                  # the server is down
+    assert digest.run() == 0
+    monkeypatch.undo()
+    assert digest.run() == 1 and "Kept for later" in mail.outbox[-1]["body"]
+    monkeypatch.setattr(digest, "TESTING", False)                        # production with no SMTP configured
+    monkeypatch.setattr(mail, "SMTP_URL", "")
+    assert digest.run() == 0

@@ -15,14 +15,15 @@ SITE = os.getenv("LDL_SITE_URL", "http://127.0.0.1:3000").rstrip("/")
 outbox: list[dict[str, str]] = []                        # filled only under LDL_TESTING, for the test suites
 
 
-def send(to: str, subject: str, body: str) -> None:
+def send(to: str, subject: str, body: str) -> bool:
+    """True when the message was handed to a mail server (or to the test outbox)."""
     if TESTING:
         outbox.append(dict(to=to, subject=subject, body=body))
         del outbox[:-50]
-        return
+        return True
     if not SMTP_URL:
         logger.warning("No LDL_SMTP_URL set, so this email was not sent.\nTo: %s\nSubject: %s\n\n%s", to, subject, body)
-        return
+        return False
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = SENDER, to, subject
     message.set_content(body)
@@ -41,5 +42,7 @@ def send(to: str, subject: str, body: str) -> None:
             if url.username:
                 server.login(unquote(url.username), unquote(url.password or ""))
             server.send_message(message)
+        return True
     except (OSError, smtplib.SMTPException):
         logger.exception("Could not send email to %s", to)   # the visitor can ask for the link again
+        return False

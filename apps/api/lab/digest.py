@@ -10,7 +10,7 @@ from secrets import token_urlsafe
 from sqlalchemy import select
 
 from . import mail
-from .db import bootstrap, engine, inbox, tokens, users
+from .db import TESTING, bootstrap, engine, inbox, tokens, users
 from .deps import digest, now
 
 logger = logging.getLogger("lab.digest")
@@ -18,6 +18,9 @@ logger = logging.getLogger("lab.digest")
 
 def run() -> int:
     """Returns how many emails went out."""
+    if not (mail.SMTP_URL or TESTING):
+        logger.warning("No LDL_SMTP_URL set, so no digest was sent. Updates stay queued.")
+        return 0
     sent = 0
     with engine.begin() as conn:   # this is the one scheduled job, so it also sweeps out expired emailed links
         conn.execute(tokens.delete().where(tokens.c.expires <= now()))
@@ -26,23 +29,34 @@ def run() -> int:
         people = conn.execute(select(users.c.id, users.c.email, users.c.handle).where(
             users.c.id.in_(waiting), users.c.verified, users.c.email_updates, users.c.status == "active")).all()
     for uid, email, handle in people:
-        with engine.begin() as conn:   # one maker per transaction, so one failure does not hold back the rest
-            rows = conn.execute(select(inbox).where(inbox.c.user == uid, ~inbox.c.read, ~inbox.c.mailed)
-                                .order_by(inbox.c.id.desc())).mappings().all()
-            if not rows:
-                continue
-            # Its own token per email (not `issue`, which keeps one per purpose), so older emails still unsubscribe.
-            token = token_urlsafe(32)
-            conn.execute(tokens.insert().values(token=digest(token), user=uid, purpose="unsub",
-                                                expires=now() + timedelta(days=90)))
-            lines = "\n\n".join(f"- {r['text']}\n  {mail.SITE}{r['link']}" for r in rows[:10])
-            more = f"\n\nAnd {len(rows) - 10} more in My lab: {mail.SITE}/me" if len(rows) > 10 else ""
-            mail.send(email, f"{len(rows)} new {'update' if len(rows) == 1 else 'updates'} from Last Drop Lab",
-                      f"Hi @{handle},\n\n{lines}{more}\n\n"
-                      f"Stop these emails: {mail.SITE}/unsubscribe?token={token}")
-            conn.execute(inbox.update().where(inbox.c.id.in_([r["id"] for r in rows])).values(mailed=True))
-            sent += 1
+        try:   # one maker at a time, so one failure does not hold back the rest
+            sent += deliver(uid, email, handle)
+        except Exception:
+            logger.exception("Digest failed for %s", handle)
     return sent
+
+
+def deliver(uid: str, email: str, handle: str) -> bool:
+    # Claim the updates and commit before talking to the mail server: two overlapping runs cannot both take
+    # them, and no database lock is held while the network is slow.
+    with engine.begin() as conn:
+        rows = sorted(conn.execute(inbox.update().where(inbox.c.user == uid, ~inbox.c.read, ~inbox.c.mailed)
+                                   .values(mailed=True).returning(inbox.c.id, inbox.c.text, inbox.c.link)).all(),
+                      reverse=True)
+        if not rows:
+            return False
+        # Its own token per email (not `issue`, which keeps one per purpose), so older emails still unsubscribe.
+        token = token_urlsafe(32)
+        conn.execute(tokens.insert().values(token=digest(token), user=uid, purpose="unsub",
+                                            expires=now() + timedelta(days=90)))
+    lines = "\n\n".join(f"- {text}\n  {mail.SITE}{link}" for _, text, link in rows[:10])
+    more = f"\n\nAnd {len(rows) - 10} more in My lab: {mail.SITE}/me" if len(rows) > 10 else ""
+    ok = mail.send(email, f"{len(rows)} new {'update' if len(rows) == 1 else 'updates'} from Last Drop Lab",
+                   f"Hi @{handle},\n\n{lines}{more}\n\nStop these emails: {mail.SITE}/unsubscribe?token={token}")
+    if not ok:   # hand them back for the next run
+        with engine.begin() as conn:
+            conn.execute(inbox.update().where(inbox.c.id.in_([r[0] for r in rows])).values(mailed=False))
+    return ok
 
 
 if __name__ == "__main__":

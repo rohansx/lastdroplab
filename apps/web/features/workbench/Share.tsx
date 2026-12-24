@@ -24,7 +24,7 @@ export function Share({ path, text, label = "Share" }: { path: string; text: str
   const open = (base: string) => window.open(base + encodeURIComponent(`${text} ${url()}`), "_blank", "noopener");
   return (
     <span className="row" style={{ gap: 6 }}>
-      <button type="button" onClick={share}>↗ {done || label}</button>
+      <button type="button" onClick={share} title={user ? "Your link includes your handle, so you hear when someone joins through it." : undefined}>↗ {done || label}</button>
       <button type="button" className="mini" aria-label="Share on X" onClick={() => open("https://x.com/intent/post?text=")}>X</button>
       <button type="button" className="mini" aria-label="Share on WhatsApp" onClick={() => open("https://wa.me/?text=")}>WhatsApp</button>
     </span>

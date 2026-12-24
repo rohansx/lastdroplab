@@ -9,7 +9,11 @@ type Maker = { handle: string; role: string; results: number; repeats: number; s
 /** What the signed-in maker needs to do to move up one place. Credit is the only thing that moves it. */
 function nudge(makers: Maker[], handle: string): string {
   const at = makers.findIndex((m) => m.handle === handle);
-  if (at < 0) return "You have no credit yet. One accepted result puts you on this list.";
+  if (at < 0) {
+    return makers.length >= 25   // the list is the top 25, so absence does not mean no credit
+      ? "You are not in the top 25 yet. Independent repeats are the fastest way up."
+      : "You have no credit yet. One accepted result puts you on this list.";
+  }
   if (at === 0) {
     return makers[1] ? `You lead the lab, ${makers[0].score - makers[1].score} ahead of @${makers[1].handle}.` : "You lead the lab.";
   }

@@ -78,6 +78,10 @@ def confirm(conn: Db, user: Row, **values: object) -> Row:
         values["role"] = "admin"
     conn.execute(users.update().where(users.c.id == user["id"]).values(**values))
     conn.execute(tokens.delete().where(tokens.c.user == user["id"], tokens.c.purpose == "verify"))
+    if user["invited_by"] and not user["verified"]:
+        # Thanked only once the newcomer has a real inbox, so made-up sign-ups cannot fill someone's updates.
+        insert_ignore(conn, inbox, user=user["invited_by"], event=f"invite:{user['id']}",
+                      text=f"@{user['handle']} joined from your link.", link=f"/u/{user['handle']}")
     return {**user, **values}
 
 
@@ -117,9 +121,6 @@ def signup(data: Signup, conn: Db, response: Response, request: Request, tasks: 
                                                  pw=hash_password(data.password))).inserted_primary_key[0]
     except IntegrityError:
         raise HTTPException(409, "That email or handle is already in use.")
-    if inviter:   # credit is still earned only by measured work; this just says thank you
-        insert_ignore(conn, inbox, user=inviter, event=f"invite:{uid}", text=f"@{handle} joined from your link.",
-                      link=f"/u/{handle}")
     start_session(conn, response, uid)
     send_verification(conn, tasks, uid, email)
     return public(dict(id=uid, handle=handle, role=role, bio="", verified=False, email_updates=True))
@@ -232,5 +233,10 @@ def update(data: Profile, user: Member, conn: Db) -> Row:
 @router.post("/unsubscribe", status_code=204)
 def unsubscribe(data: Token, conn: Db) -> None:
     """One click from a digest email, no sign-in: the link itself is the proof."""
-    user = redeem(conn, data.token, "unsub")
-    conn.execute(users.update().where(users.c.id == user["id"]).values(email_updates=False))
+    # Not `redeem`: the link keeps working until it expires, so a second click (or a mail scanner that
+    # opened it first) still gets a plain "done". Turning the emails off twice harms nobody.
+    uid = conn.scalar(select(tokens.c.user).where(
+        tokens.c.token == digest(data.token), tokens.c.purpose == "unsub", tokens.c.expires > now()))
+    if not uid:
+        raise HTTPException(410, "That link has expired. You can turn the emails off in My lab.")
+    conn.execute(users.update().where(users.c.id == uid).values(email_updates=False))
