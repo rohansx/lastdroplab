@@ -19,6 +19,8 @@ logger = logging.getLogger("lab.digest")
 def run() -> int:
     """Returns how many emails went out."""
     sent = 0
+    with engine.begin() as conn:   # this is the one scheduled job, so it also sweeps out expired emailed links
+        conn.execute(tokens.delete().where(tokens.c.expires <= now()))
     with engine.connect() as conn:
         waiting = select(inbox.c.user).where(~inbox.c.read, ~inbox.c.mailed).distinct()
         people = conn.execute(select(users.c.id, users.c.email, users.c.handle).where(

@@ -203,8 +203,13 @@ def test_digest_mails_unseen_updates_once_to_confirmed_makers_who_can_unsubscrib
     assert quiet.patch(API + "/auth/me", json=dict(email_updates=False)).json()["email_updates"] is False
     assert quiet.get(API + "/auth/me").json()["bio"] == ""               # a partial update leaves the rest alone
 
+    with db.engine.begin() as conn:
+        conn.execute(db.tokens.insert().values(token="stale", user=keen.uid, purpose="reset",
+                                               expires=deps.now() - deps.timedelta(days=1)))
     sent = len(mail.outbox)
     assert digest.run() == 1 and len(mail.outbox) == sent + 1            # not the opted-out, not the unconfirmed
+    with db.engine.connect() as conn:
+        assert conn.scalar(db.select(db.func.count()).select_from(db.tokens).where(db.tokens.c.token == "stale")) == 0
     letter = mail.outbox[-1]
     assert letter["to"] == f"{keen.handle}@lab.test" and letter["subject"].startswith("2 new updates")
     assert "Update 0" in letter["body"] and f"{mail.SITE}/c/1" in letter["body"]
