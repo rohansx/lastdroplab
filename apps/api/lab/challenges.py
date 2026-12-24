@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, field_validator
-from sqlalchemy import Connection, Table, and_, exists, func, or_, select
+from sqlalchemy import Connection, Table, and_, case, exists, func, literal, or_, select
 
 from .db import (CATEGORIES, PUBLIC, assets, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
                  votes)
@@ -79,9 +79,12 @@ def similar(conn: Connection, title: str, exclude: str = "") -> list[Row]:
     words = [w for w in re.findall(r"[a-z]{4,}", title.lower()) if w not in ("with", "that", "this", "from")][:5]
     if not words:
         return []
-    match = or_(*(func.lower(challenges.c.title).like(f"%{w}%") for w in words))
+    hits = [func.lower(challenges.c.title).like(f"%{w}%") for w in words]
+    closest = sum((case((hit, 1), else_=0) for hit in hits), literal(0))   # most shared words first
     rows = conn.execute(select(challenges.c.id, challenges.c.title, challenges.c.category)
-                        .where(match, challenges.c.status.in_(PUBLIC), challenges.c.id != exclude).limit(5))
+                        .where(or_(*hits), challenges.c.status.in_(PUBLIC), challenges.c.id != exclude)
+                        .order_by(closest.desc(), challenges.c.legacy.is_(None), challenges.c.legacy, challenges.c.id)
+                        .limit(5))
     return [dict(r) for r in rows.mappings()]
 
 

@@ -71,4 +71,29 @@ test.describe("studio: model, flight protocol, fork", () => {
     await guest.goto(`/c/${id}`);
     await expect(guest.getByRole("heading", { name: "This challenge is not available" })).toBeVisible();
   });
+
+  test("a drawing on a draft is adjustable, saved and redrawn the same, and figures never share patterns", async () => {
+    const page = asha.page;
+    await page.goto("/submit");
+    await page.getByLabel("Title").fill("Swing a key on a string");
+    await page.getByLabel("What goes wrong?").fill("Does a longer string swing slower?");
+    await page.getByLabel("Drawing (optional)").selectOption({ label: "Pendulum" });
+    await page.getByLabel(/Release angle/).fill("40");
+    const drawing = page.locator('svg[data-template="pendulum"]');
+    await expect(drawing).toHaveAttribute("aria-label", /held 40 degrees/);
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page).toHaveURL(/draft=/);
+    const shape = () => drawing.evaluate((svg) => [svg.querySelector("feTurbulence")!.getAttribute("seed"),
+      ...[...svg.querySelectorAll("g path, g circle")].map((n) => n.getAttribute("d") ?? n.getAttribute("cx"))].join("|"));
+    const before = await shape();
+    await page.reload();
+    await expect(drawing).toHaveAttribute("aria-label", /held 40 degrees/);
+    expect(await shape()).toBe(before);
+
+    await page.goto("/");
+    await expect(page.locator("#board svg.sketch-svg").first()).toBeVisible();
+    const ids = await page.locator("svg.sketch-svg [id]").evaluateAll((nodes) => nodes.map((n) => n.id));
+    expect(ids.length).toBeGreaterThan(8);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });

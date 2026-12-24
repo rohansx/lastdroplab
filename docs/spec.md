@@ -1,0 +1,97 @@
+# Technical specification
+
+What the software does today. It replaces the proposal dated 23 December 2026; the last section lists where the build differs from that proposal and why. Planned work is in [phases.md](phases.md), and the file layout is in [architecture.md](architecture.md).
+
+## Pages
+
+| Route | Behaviour |
+|---|---|
+| `/` | Hero experiment, confirmed findings, results waiting for a repeat, latest results, and the board. Search, category, sort and view live in the URL. |
+| `/c/{id}/{station}` | `brief`, `test`, `results` or `discuss`. Unknown stations open the brief. `?run=`, `?comment=` and `?repeat=` point at one item. |
+| `/submit` | Create or edit a draft, with duplicate suggestions and an optional drawing. |
+| `/me`, `/u/{handle}` | The private notebook, and a public profile showing published work only. |
+| `/makers`, `/how` | Makers ranked by credit, and an explanation of the rules. |
+| `/review` | Reviewers and admins: briefs, runs, reports, users, audit log, weekly numbers. |
+| `/login`, `/verify`, `/reset`, `/unsubscribe` | Account pages. |
+
+## Lifecycle and roles
+
+Draft → submitted → open → testing → replicated → archived. A reviewer can return a submission with a note. The first accepted run starts testing. Replicated needs an accepted repeat by a different maker that agrees. If the supporting runs are withdrawn, the status falls back. A model run never changes the status.
+
+- **Guests** read published work. **Members** post, vote, comment and manage their own drafts.
+- **Reviewers** publish briefs, set methods, and decide runs and reports. They cannot verify their own run.
+- **Admins** also assign roles and disclose sponsors.
+
+Access is checked on the server for each object. A private or missing item gives the same 404.
+
+## Protocols and scoring
+
+A protocol fixes the metric, unit, direction, scale, method, constraints, minimum pairs, tolerance, evidence rule and statistic (mean or median). Any change creates a new version. Old results keep their own ranking.
+
+- Improvement = baseline − design when lower is better, reversed when higher is better.
+- A percentage needs a ratio scale and a baseline above zero. Decibels and Celsius show the difference only.
+- Nothing is discarded or rounded before display. Wins, ties and losses are counted for every run.
+- Non-finite, missing and (on ratio scales) negative readings are rejected.
+- Rankings group by protocol version and evidence class. A physical run needs acceptance, enough pairs and approved evidence. Illustrations are never ranked.
+- A repeat needs a different maker, the same revision and protocol, new evidence and enough pairs. It agrees when its improvement is within the protocol's tolerance, or within 25% of the original when none is set.
+
+Fixtures the tests hold to:
+
+| Case | Result |
+|---|---|
+| Spoon: 12, 10, 11 against 7, 8, 6 (mean, lower) | 4 less, 36.4% |
+| Flight: 4.8, 5.0, 5.2, 4.9, 5.1 against 5.3, 5.4, 4.7, 5.6, 5.1 (median, higher) | 5.0 to 5.3, 6%, 3 wins, 1 tie, 1 loss |
+| Cup model: 30 mm against 42 mm base | 20.96° to 25.03° |
+
+## Models
+
+`apps/api/lab/templates.py` is the registry: formula, input bounds, baseline and a note on what the model does not cover. A challenge offers a run only when its current protocol names a registered template. The browser sends inputs, never a score. Model runs rank as simulations, earn no maker credit, and cannot be "independently repeated" because they always give the same answer.
+
+The one model today is `cup-tilt/1`: first motion at `atan(min(friction, radius / 75 mm))`, averaged over friction 0.35, 0.50 and 0.65.
+
+## Drawings
+
+A drawing is a small saved record: template and version, style version, seed, parameters, mode. It cannot hold markup, scripts or links. The browser and the API both check it against a registry (`features/sketch/scene.ts` and `SCENES` in `templates.py`), and the two lists must be changed together. The same record draws the card and the brief, and forks inherit it.
+
+Outlines and hatching pass through a seeded wobble filter. Angle marks and labels do not, so they show the exact number. Each figure has its own pattern IDs. The palette is paper `#F8F6EF`, ink `#222723` and pen blue `#214AC3`, with Georgia titles, Arial text, DM Mono for units and Caveat for diagram notes.
+
+The spoon challenge also has a 3D view, loaded on request, with a flat fallback. It shows geometry only.
+
+## API
+
+Everything is under `/api/v1`; the running API lists every route at `/docs`. Lists of challenges return `items`, `total` and `next_cursor`, 20 per page and at most 50.
+
+Status codes: 401 sign in, 403 not allowed, 404 missing or private, 409 out of date, 410 expired link, 422 invalid input, 429 too fast (with `Retry-After`).
+
+`PUT` and `DELETE` on votes, follows and saves set a state, so a retry never toggles. Posting the same run twice returns the first one.
+
+| Action | Limit per account |
+|---|---|
+| Vote changes | 30 a minute |
+| Comments | 5 a minute |
+| New briefs and forks | 5 a day |
+| Runs, designs, reports | 10 an hour |
+| Design revisions, uploads | 20 an hour |
+| Model runs | 30 an hour |
+
+## Evidence files
+
+JPEG and PNG up to 8 MB, self-contained GLB up to 5 MB, MP4 up to 50 MB. The type is read from the bytes. Images are re-encoded and videos re-wrapped, which removes location data. Models that reference outside files are refused. Files stay private until a reviewer accepts the run.
+
+## Accounts
+
+Passwords are hashed with scrypt; sessions are stored as hashes and sent in an HTTP-only cookie. State-changing requests must come from an allowed origin. Email confirmation, password reset and unsubscribe use single-purpose expiring links.
+
+## Where the build differs from the original proposal
+
+| Proposed | Built | Reason |
+|---|---|---|
+| Cloudflare Worker, D1 and R2 | FastAPI, Postgres, local disk or any S3-compatible bucket | Follows the later architecture document; runs on one ordinary host |
+| Cream and orange design, rounded cards | Field Notes: paper, ink and pen blue | Replaced by the Studio blueprint |
+| Existing prototype data migrated | Started clean from the 79 briefs | No access to the old site's data |
+| `/challenges` page | The board is a section of `/` | One place to browse |
+| Upload reserved, then finished | One upload request | Files are small enough to check in one step |
+| `Idempotency-Key` header | Duplicate runs recognised by their evidence and readings | Covers the lost-response case without a new contract |
+| Background job queue | A daily digest command, and checks done in the request | Nothing slow enough to need a queue yet |
+
+Proposed and not built: merging duplicate challenges, a separate appeals queue (a reviewer can restore a hidden comment), licence and rights fields on designs, synchronised 3D comparison of two designs, CAD export, and video case studies.

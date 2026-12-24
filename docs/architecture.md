@@ -1,46 +1,63 @@
-# Last Drop Lab · repository map
+# Architecture
 
-What is planned next is in [plan.md](plan.md) and [phases.md](phases.md).
+How the code is laid out and who owns what. Behaviour is in [spec.md](spec.md); planned work is in [phases.md](phases.md).
 
-## Included today
+## Shape
 
 ```text
-lastdroplab/
-├── apps/
-│   ├── web/                       Next.js + TypeScript
-│   │   ├── app/                   Pages: home, c/[id]/[station], makers, me, review, submit, u, how, login, verify, reset, unsubscribe
-│   │   ├── components/            Shell, Board
-│   │   ├── features/workbench/    Brief, Test (paired trials), Results, Discuss, reviewer tools
-│   │   ├── lib/                   Typed API client, auth, server-side fetches
-│   │   └── e2e/                   Playwright tests
-│   └── api/                       FastAPI + SQLAlchemy Core
-│       ├── lab/                   auth, challenges, experiments, scoring, review, discussion, profiles, digest, mail, storage, seed
-│       ├── migrations/            Alembic revisions
-│       └── tests/
-├── catalog/challenges.json        79 stable numeric seed IDs
-├── infra/                         Dev database, production compose, Dockerfiles, Caddyfile
-├── reference/                     Design prototypes, the Studio blueprint and the studio kit
-└── docs/
+Browser ── Next.js (apps/web) ── /api/v1/* ── FastAPI (apps/api) ── Postgres
+                                                   ├── evidence files: disk or S3-compatible bucket
+                                                   └── SMTP: confirmation, reset, digest
 ```
 
-## Ownership and data flow
+In production Caddy is the only public entrance and sends `/api/*` straight to the API.
 
-FastAPI is the sole writer. Next.js renders pages and forwards `/api/v1/*` to it. Credentials and score calculation stay on the API. The catalogue seeds missing IDs once; an existing method or unit changes only through a new protocol version.
+FastAPI is the only writer. Credentials, permissions and scores stay there. Next.js renders pages and link previews. The browser may preview a score, but the server computes the one that is kept.
 
-Votes show interest and never affect measured scores. Rankings are split by protocol version and evidence class. An independent repeat must come from a different maker, and a reviewer cannot verify their own run.
+## Repository
+
+```text
+apps/web/
+  app/                  pages, link-preview images, style.css
+  components/           Shell, Board, Signals (vote, follow, save), RunLine, TapFigure
+  features/workbench/   the four stations, desk, model panel, 3D viewer, reviewer tools
+  features/sketch/      scene.ts (types, registry, validation), templates.tsx (drawings), SketchFigure.tsx
+  lib/                  typed API client, auth, server-side fetches
+  e2e/                  Playwright, desktop and a 360 px phone
+apps/api/
+  lab/                  one module per area, below
+  migrations/           Alembic, applied at startup
+  tests/
+catalog/                challenges.json, revisions.json (protocol v2 changes), scenes.json (drawings)
+infra/                  dev database, production compose, Dockerfiles, Caddyfile
+reference/              design prototypes, Sketch Engine guide, logo files
+docs/
+```
+
+| API module | Owns |
+|---|---|
+| `auth`, `deps`, `mail` | Accounts, sessions, roles, rate limits, outgoing mail |
+| `challenges` | Catalogue, drafts, forks, votes, follows, saves |
+| `experiments` | Protocols, designs, revisions, evidence, runs, rankings |
+| `scoring` | Pure score calculation, no database |
+| `templates` | Reviewed models and allowed drawing scenes |
+| `review`, `discussion` | Publishing, decisions, reports, audit, comments |
+| `profiles`, `digest` | Notebook, profiles, credit, findings, numbers, update emails |
+| `storage`, `seed`, `db` | Files, demo data, tables and catalogue seeding |
+
+## Choices worth knowing
+
+- **Seeding is safe to repeat.** Startup adds missing challenges and drawings. A revision from `revisions.json` applies only if the challenge is still on the version before it, so a reviewer's own change is never overwritten.
+- **Rate limits live in the database** with their own connection pool, so several API processes share them.
+- **The digest runs in its own process** and claims each update before mailing it, so nothing is sent twice.
+- **Two lists must match:** drawing templates in `scene.ts` and in `templates.py`. The API's list decides.
 
 ## Planned paths
 
-Add each when it has working code and tests. The phase numbers refer to [phases.md](phases.md).
-
 | Path | Phase | Responsibility |
-| --- | --- | --- |
-| apps/web/features/studio/ | 2 | The creation form, drafts, forks and diagrams |
-| apps/api/lab/studio.py | 2 | Drafts, revisions, fork lineage, proposal validation |
-| apps/api/lab/templates.py | 3 | Registry of reviewed templates, bounds and scorers |
-| experiments/ | 3 | Versioned templates and fixtures, starting with the cup model |
-| apps/web/app/research/ | 4 | The research shelf |
-| apps/api/lab/compute.py | 5 | Quotes, quota, reservations, ledger |
-| apps/worker/ | 5 | Separate process: queue, provider lifecycle, settlement |
-| packages/scoring/ | When the worker needs the scorer | Shared pure-Python metrics; until then scoring stays in `lab/scoring.py` |
-| crates/ | After profiling | Rust kernels, only if a measured need appears |
+|---|---|---|
+| `apps/web/features/studio/` | 2 | The plan form and template start |
+| `apps/web/app/research/` | 4 | The research shelf |
+| `apps/api/lab/compute.py` | 5 | Quotes, quota, reservations |
+| `apps/worker/` | 5 | Queue, provider interface, fake provider |
+| private repository | 6 | The paid provider, budgets and reconciliation |

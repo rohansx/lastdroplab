@@ -2,14 +2,20 @@
 
 Small problems. Big experiments. A community site where people post everyday annoyances, test a fix with paired trials, and see whether someone else can repeat the result.
 
-- `apps/web` is the Next.js client (React 19, plain CSS ported from the prototype).
+- `apps/web` is the Next.js client (React 19, plain CSS).
 - `apps/api` is the FastAPI service (SQLAlchemy Core, Postgres or SQLite).
 - `catalog/challenges.json` holds the 79 starter challenges.
-- `reference/Last_Drop_Lab.html` is the original standalone prototype, kept for visual comparison.
+- `reference/` holds the design prototypes, the Sketch Engine guide and the logo files.
 
-## What is next
+## Documentation
 
-The next stage is the Experiment Studio and the compute engine, in a new "Field Notes" look. See [docs/plan.md](docs/plan.md) for the plan and [docs/phases.md](docs/phases.md) for the phases. None of it is built yet.
+| Document | What it covers |
+|---|---|
+| [docs/product.md](docs/product.md) | Who it is for, the workbench, the community loop |
+| [docs/spec.md](docs/spec.md) | Rules, scoring, API, limits, and differences from the original proposal |
+| [docs/architecture.md](docs/architecture.md) | Code layout and ownership |
+| [docs/plan.md](docs/plan.md), [docs/phases.md](docs/phases.md) | What comes next, and what is built so far |
+| [docs/open-source.md](docs/open-source.md) | What is open, what is private, and why |
 
 ## Run it locally
 
@@ -80,7 +86,7 @@ An admin can attach a sponsor name and https link to a brief from "Reviewer tool
 
 ## Update emails
 
-`python -m lab.digest` (from `apps/api`, with the same environment as the API) emails each maker the updates they have not seen yet. Run it from cron, for example once a day. It only mails confirmed addresses, mails each update once, and every email has a one-click "Stop these emails" link. Makers can also switch it off in My lab.
+`python -m lab.digest` (from `apps/api`, with the same environment as the API) emails each maker the updates they have not seen yet. Run it from cron, for example once a day. It only mails confirmed addresses, mails each update once, and every email has a one-click "Stop these emails" link. Makers can also switch it off in My notebook.
 
 ## Database changes
 
@@ -113,6 +119,8 @@ It turns on confirmed emails, secure cookies and per-visitor rate limits (Caddy 
 - Rate limits are stored in the database and shared between API processes. Put a reverse proxy in front that overwrites `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $remote_addr`) and set `LDL_TRUST_FORWARDED=1`. Without both, the header is ignored and all visitors share one address for the per-address limits (5 sign-ups an hour, 40 sign-in attempts per 15 minutes for the whole site).
 - `LDL_TESTING` must be unset in production. Only the exact value `1` turns it on; it disables rate limits and exposes sent emails to the test suites.
 - A confirmation link only works while signed in to the account it was sent for. If someone else registered your address, use "Forgot your password?": it signs them out and hands the account to whoever reads the inbox.
-- Only the spoon challenge has a 3D model, and it shows geometry only. Nothing here simulates fluid.
+- Only the spoon challenge has a 3D model, and it shows geometry only. The one computed model is the cup's slip-or-tip formula. Nothing here simulates fluid or flight.
 
-See `docs/architecture.md` for the longer-term plan.
+## Licence
+
+Code: [AGPL-3.0](LICENSE). Challenges and written methods in `catalog/`: [CC BY 4.0](catalog/LICENSE.md). Bundled fonts: [Open Font License](apps/web/public/fonts/OFL.txt).
