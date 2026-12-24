@@ -55,7 +55,7 @@ Two simulations use it: the square wheel (74) and the gentle speed bump (14). Ea
 
 The cup was simulated too, as a check on its formula. Rapier matches it within 0.25°. MuJoCo does not at one extreme (50 mm radius, friction 0.65), so the cup keeps its free formula and is not offered as a simulation.
 
-**Still to do:** compare a day of recorded costs with the provider's own bill, and compare a simulation with a real measured test. A replay of each run is built: it plays the engine's own motion, to scale. Liquids and flight are not simulated.
+**Still to do:** compare a day of recorded costs with the provider's own bill, and compare a simulation with a real measured test. A replay of each run is built: it plays the engine's own motion, to scale. Liquids and flight are not simulated. **Find the best settings** searches the free formula models in the browser (the cup and the wobbly chair). It is not offered on server simulations.
 
 ## Phase 7: Planner
 

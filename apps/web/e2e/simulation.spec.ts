@@ -50,3 +50,18 @@ print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], det
     worker.kill();
   }
 });
+
+test("the optimiser finds a turn that steadies the chair on every floor, and the server agrees", async ({ browser }) => {
+  const maker = await person(browser, "sitter");
+  await maker.page.goto("/c/71/test");
+  const panel = maker.page.getByRole("region", { name: "Model" });
+  await expect(panel.getByRole("img", { name: /rocks/ })).not.toHaveCount(0);
+  await panel.getByRole("button", { name: "Find the best settings" }).click();
+  await expect(panel).toContainText("Tried 273 settings");
+  await expect(panel.getByRole("img", { name: /steady/ })).toHaveCount(3);
+  const promised = (await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1];
+  await panel.getByRole("button", { name: /Run and save/ }).click();
+  await expect(maker.page).toHaveURL(/\/c\/71\/results\?run=/);
+  await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised} mm`);
+  await maker.context.close();
+});

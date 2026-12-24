@@ -203,6 +203,9 @@ label.check input { display: inline; width: auto; margin: 0 8px 0 0; }
 
 /* Model runs: a slider with a live preview. The saved score comes from the server. */
 .model input[type=range] { display: block; width: 100%; min-height: 44px; }
+.floors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+.floors figure { margin: 0; text-align: center; font-size: 13px; }
+.floors svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--card); }
 .replay { border: 1px solid var(--line); background: var(--card); padding: 12px 14px; margin: 12px 0; }
 .replay figure { margin: 0 0 8px; }
 .replay svg { display: block; width: 100%; height: auto; }

@@ -34,5 +34,14 @@
     "method": "Roll a toy car over a smooth bump at three speeds and film it from the side against a grid. Record how far the front axle rises above its height on the flat. Compare a 120 mm long bump against your variant at the same speed.",
     "protocol": {"direction": "lower", "template": "speed-bump/1", "min_pairs": 3,
                  "constraints": "Smooth bump 10 mm high, wheel radius 15 mm, crossed at 1, 1.5 and 2 m/s."}
+  },
+  {
+    "id": 71, "version": 2,
+    "title": "The wobbly chair",
+    "metric": "Rocking height (mm)",
+    "brief": "Before you fold a napkin under the leg, turn the chair. How far round does it have to go to stop wobbling?",
+    "method": "Stand a square, four-legged chair or model on an uneven but smooth surface, such as a warped board. Rock it and measure how far the free foot lifts. Turn it on the spot, by up to a quarter turn, and measure again. Compare no turn against your turn on three spots.",
+    "protocol": {"direction": "lower", "template": "wobbly-chair/1", "min_pairs": 3,
+                 "constraints": "Four equal legs, feet in a square. Smooth surface, no steps. The earlier stepped-board test is protocol v1."}
   }
 ]

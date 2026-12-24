@@ -151,3 +151,11 @@ def test_failed_attempts_and_conditions_stay_with_the_run(maker):
     run = maker.get(f"{API}/runs/{rid}").json()
     assert (run["failed"], run["conditions"]) == (2, "Hand launch, 1.5 m high")
     assert run["wins"] == 3                                   # reported beside the score, never mixed into it
+
+
+def test_every_smooth_floor_has_a_turn_that_stops_the_wobble():
+    f = templates._wobbly_chair
+    at = lambda deg: f(dict(turn_a_deg=deg, turn_b_deg=deg, turn_c_deg=deg))
+    assert all(v > 2 for v in at(0)) and at(90) == pytest.approx(at(0))     # a quarter turn only swaps the diagonals
+    for floor in range(3):
+        assert min(at(deg)[floor] for deg in range(91)) < 0.1

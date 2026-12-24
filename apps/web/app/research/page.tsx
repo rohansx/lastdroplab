@@ -11,8 +11,17 @@ type Study = {
   source: { href: string; label: string }; tryIt: { href: string; label: string };
 };
 
-// ponytail: three curated entries in code; move them to a table when editors need to add studies without a release.
+// ponytail: a few curated entries in code; move them to a table when editors need to add studies without a release.
 const studies: Study[] = [
+  {
+    title: "Turn the table", evidence: "Mathematical proof",
+    summary: "A square table with four equal legs can be made steady on uneven ground by turning it on the spot, by less than a quarter turn. The ground has to be continuous, with slopes of no more than 15 degrees.",
+    method: "A proof, not an experiment. Turning by a quarter swaps the two diagonals, so somewhere in between they have to match.",
+    doubt: "It needs smooth ground. A raised tile edge or a step breaks it, and so does one short leg. The lab’s three floors are made up, and nobody here has tried it with a real chair yet.",
+    reuse: "Linked and summarised here. The lab wrote its own model.",
+    source: { href: "https://arxiv.org/abs/math-ph/0510065", label: "André Martin, On the stability of four legged tables" },
+    tryIt: { href: "/c/71/test", label: "Turn the chair" },
+  },
   {
     title: "Slip or tip?", evidence: "Formula",
     summary: "On a surface that slowly tilts, a cup slides when the slope beats friction and tips when its weight passes the edge of its base. A wider base stops helping once the cup slides first.",

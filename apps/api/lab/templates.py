@@ -4,7 +4,7 @@ A challenge offers "Run model" only when its current protocol names a template h
 inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. One with `engines`
 is simulated by both of them (see engine/), and its `formula` is the known answer they are tested against.
 """
-from math import atan, cos, degrees, isfinite, pi, sin, sqrt
+from math import atan, cos, degrees, isfinite, pi, radians, sin, sqrt
 
 
 class Invalid(ValueError):
@@ -47,6 +47,20 @@ def _speed_bump(p):
     return peaks
 
 
+# Three made-up smooth floors: waves around the circle the feet stand on, as (waves per turn, height in mm, phase in degrees).
+FLOORS = (((1, 3, 20), (2, 1.2, 33)), ((1, 2, 200), (2, 0.9, 315), (3, 0.8, 0)), ((1, 1, 90), (2, 0.7, 160), (6, 0.5, 200)))
+
+
+def _wobbly_chair(p):
+    """How far, in mm, the free foot of a square chair lifts on each floor. Level enough floors only (slopes near 1%).
+
+    Four equal legs fit a plane when the two diagonals average the same height, so the gap is the difference of their sums."""
+    def height(floor, deg):
+        return sum(mm * cos(radians(k * deg - phase)) for k, mm, phase in floor)
+    return [abs(sum((-1) ** foot * height(floor, p[key] + 90 * foot) for foot in range(4)))
+            for floor, key in zip(FLOORS, ("turn_a_deg", "turn_b_deg", "turn_c_deg"))]
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -54,6 +68,12 @@ TEMPLATES = {
         baseline=dict(radius_mm=30),
         note="Empty cup, 75 mm centre height, friction 0.35, 0.50 and 0.65. Analytical model only: "
              "it says nothing about a tapped or filled cup."),
+    "wobbly-chair/1": dict(
+        title="Turn the chair", formula=_wobbly_chair,
+        inputs={f"turn_{f}_deg": dict(label=f"Turn on floor {f.upper()}", unit="°", min=0, max=90, step=1) for f in "abc"},
+        baseline=dict(turn_a_deg=0, turn_b_deg=0, turn_c_deg=0),
+        note="A rigid square chair with four equal legs, on three made-up floors that are uneven but smooth. "
+             "It says nothing about steps, tile edges, soft ground or a chair with one short leg."),
     "square-wheel/1": dict(
         title="Rolling square", formula=_square_wheel, modes=("quick",), engines="Rapier and MuJoCo",
         inputs=dict(corner_mm=dict(label="Corner rounding", unit="mm", min=0, max=14, step=1)),

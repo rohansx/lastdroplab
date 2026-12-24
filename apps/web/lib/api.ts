@@ -142,4 +142,4 @@ export function gain(r: Pick<Run, "improvement" | "unit" | "direction" | "percen
 
 /** A model's inputs in words: { corner_mm: 12 } is "corner 12 mm". */
 export const inputs = (params: Record<string, number>): string =>
-  Object.entries(params).map(([k, v]) => (k.endsWith("_mm") ? `${k.slice(0, -3)} ${v} mm` : `${k} ${v}`).replace(/_/g, " ")).join(", ");
+  Object.entries(params).map(([k, v]) => (k.endsWith("_mm") ? `${k.slice(0, -3)} ${v} mm` : k.endsWith("_deg") ? `${k.slice(0, -4)} ${v}°` : `${k} ${v}`).replace(/_/g, " ")).join(", ");
