@@ -1,0 +1,11 @@
+# The one public entrance. Caddy fetches the TLS certificate for LDL_DOMAIN and replaces any
+# X-Forwarded-For a visitor sends with their real address, which the API's rate limits rely on.
+{$LDL_DOMAIN} {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:8010
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

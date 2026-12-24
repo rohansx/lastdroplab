@@ -88,6 +88,17 @@ cd apps/api && alembic revision --autogenerate -m "what changed"    # then read 
 
 A database created before migrations existed is refused at startup; start from an empty one.
 
+## Running it on a server
+
+`infra/compose.prod.yaml` runs the whole site on one host: Postgres, the API, the website, a daily update-email job, and a Caddy proxy that gets the TLS certificate and is the only public entrance.
+
+```sh
+cp infra/prod.env.example infra/prod.env      # fill in the domain, database password, admin email and SMTP
+docker compose -f infra/compose.prod.yaml --env-file infra/prod.env up -d --build
+```
+
+It turns on confirmed emails, secure cookies and per-visitor rate limits (Caddy overwrites `X-Forwarded-For`, so `LDL_TRUST_FORWARDED` is safe there). Point the domain's DNS at the host first. The compose file and Caddyfile are validated; the images themselves have not been built or run yet.
+
 ## Before a public launch
 
 - Set `LDL_SMTP_URL`, `LDL_SITE_URL`, `LDL_REQUIRE_VERIFIED=1` and `LDL_SECURE_COOKIES=1`. Without SMTP, confirmation and reset links are only written to the API log, which is fine on a laptop and unsafe on a shared server.

@@ -1,0 +1,65 @@
+# The whole site on one host:  docker compose -f infra/compose.prod.yaml --env-file infra/prod.env up -d --build
+# Copy infra/prod.env.example to infra/prod.env and fill it in first.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lab
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - labdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api: &api
+    build: { context: .., dockerfile: infra/Dockerfile.api }
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql+psycopg://lab:${POSTGRES_PASSWORD}@postgres:5432/lab
+      LDL_ORIGINS: https://${LDL_DOMAIN:?set LDL_DOMAIN}
+      LDL_SITE_URL: https://${LDL_DOMAIN}
+      LDL_ADMIN_EMAIL: ${LDL_ADMIN_EMAIL:?set LDL_ADMIN_EMAIL}
+      LDL_SMTP_URL: ${LDL_SMTP_URL:?set LDL_SMTP_URL}
+      LDL_MAIL_FROM: ${LDL_MAIL_FROM:?set LDL_MAIL_FROM}
+      LDL_REQUIRE_VERIFIED: "1"
+      LDL_SECURE_COOKIES: "1"
+      LDL_TRUST_FORWARDED: "1"      # safe here: the only way in is Caddy, which overwrites the header
+      LDL_S3_BUCKET: ${LDL_S3_BUCKET:-}
+      LDL_S3_ENDPOINT: ${LDL_S3_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+    volumes:
+      - labassets:/data/assets        # unused when LDL_S3_BUCKET is set
+
+  digest:                             # the daily update email, in place of a cron entry
+    <<: *api
+    command: ["sh", "-c", "while true; do python -m lab.digest; sleep 86400; done"]
+
+  web:
+    build: { context: .., dockerfile: infra/Dockerfile.web }
+    restart: unless-stopped
+    depends_on: [api]
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [web, api]
+    environment:
+      LDL_DOMAIN: ${LDL_DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+volumes:
+  labdata:
+  labassets:
+  caddydata:

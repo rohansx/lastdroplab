@@ -1,0 +1,15 @@
+# Build from the repository root: docker build -f infra/Dockerfile.api .
+FROM python:3.13-slim
+# ffmpeg strips location metadata from video evidence; without it only photos and models are accepted.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+WORKDIR /srv/apps/api
+COPY apps/api/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt boto3
+COPY catalog /srv/catalog
+COPY apps/api .
+RUN useradd --system lab && mkdir -p /data/assets && chown lab /data/assets
+USER lab
+ENV LDL_ASSET_DIR=/data/assets
+EXPOSE 8010
+# Migrations run at startup. One worker per container; scale by adding containers (rate limits live in the database).
+CMD ["python", "-m", "uvicorn", "lab.main:app", "--host", "0.0.0.0", "--port", "8010"]

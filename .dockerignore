@@ -1,0 +1,12 @@
+.git
+.venv
+**/node_modules
+**/.next*
+**/__pycache__
+**/*.db
+**/test-results
+apps/api/var
+apps/api/tests
+apps/web/e2e
+infra/*.env
+reference
