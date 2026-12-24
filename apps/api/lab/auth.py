@@ -6,7 +6,7 @@ import re
 from datetime import timedelta
 from secrets import token_bytes, token_urlsafe
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +21,7 @@ SECURE = os.getenv("LDL_SECURE_COOKIES", "") == "1"   # set to 1 behind HTTPS
 ADMIN_EMAIL = os.getenv("LDL_ADMIN_EMAIL", "").lower()
 HANDLE = re.compile(r"^[a-z0-9][a-z0-9_-]{2,23}$")
 RESERVED = {"me", "admin", "review", "api", "you", "guest"}
+UNNAMED = "new-"      # someone who came through an identity provider and has not picked a handle yet
 
 
 def hash_password(password: str, salt: bytes | None = None) -> str:
@@ -32,6 +33,13 @@ def hash_password(password: str, salt: bytes | None = None) -> str:
 def check_password(password: str, stored: str) -> bool:
     salt, _, key = stored.partition("$")
     return hmac.compare_digest(hash_password(password, bytes.fromhex(salt)), stored) if key else False
+
+
+def passwords() -> None:
+    """With an identity provider, passwords live there. A second way in here would skip its checks."""
+    from . import oidc     # it builds on this module
+    if oidc.ISSUER:
+        raise HTTPException(409, "Sign in with the buttons on the sign-in page.")
 
 
 DUMMY = hash_password("no such account")
@@ -100,11 +108,11 @@ def start_session(conn: Db, response: Response, user_id: str) -> None:
                         max_age=int(LIFETIME.total_seconds()))
 
 
-@router.post("/signup", status_code=201)
+@router.post("/signup", status_code=201, dependencies=[Depends(passwords)])
 def signup(data: Signup, conn: Db, response: Response, request: Request, tasks: BackgroundTasks) -> Row:
     limit("ip:" + client(request), "signup", 5, 3600)
     handle, email = data.handle.lower(), data.email.lower()
-    if not HANDLE.match(handle) or handle in RESERVED:
+    if not HANDLE.match(handle) or handle in RESERVED or handle.startswith(UNNAMED):
         raise HTTPException(422, "Handles use 3–24 letters, numbers, dashes or underscores.")
     taken = conn.scalar(select(func.count()).select_from(users)
                         .where(or_(users.c.email == email, users.c.handle == handle)))
@@ -126,7 +134,7 @@ def signup(data: Signup, conn: Db, response: Response, request: Request, tasks: 
     return public(dict(id=uid, handle=handle, role=role, bio="", verified=False, email_updates=True))
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(passwords)])
 def login(data: Credentials, conn: Db, response: Response, request: Request) -> Row:
     limit("ip:" + client(request), "login", 40, 900)   # first, so a blocked address cannot burn other people's quota
     limit("email:" + data.email.lower(), "login", 10, 900)
@@ -139,12 +147,14 @@ def login(data: Credentials, conn: Db, response: Response, request: Request) -> 
     return public(user)
 
 
-@router.post("/logout", status_code=204)
-def logout(request: Request, response: Response, conn: Db) -> None:
+@router.post("/logout")
+def logout(request: Request, response: Response, conn: Db) -> Row:
+    from . import oidc
     token = request.cookies.get(COOKIE)
     if token:
         conn.execute(sessions.delete().where(sessions.c.token == digest(token)))
     response.delete_cookie(COOKIE)
+    return dict(next=oidc.logout_url())
 
 
 @router.get("/me")
@@ -177,7 +187,7 @@ class Forgot(BaseModel):
     email: str = Field(max_length=200)
 
 
-@router.post("/reset/request", status_code=204)
+@router.post("/reset/request", status_code=204, dependencies=[Depends(passwords)])
 def forgot(data: Forgot, conn: Db, request: Request, tasks: BackgroundTasks) -> None:
     """Always the same answer, so this cannot be used to find out who has an account."""
     email = data.email.strip().lower()
@@ -195,7 +205,7 @@ class NewPassword(Token):
     password: str = Field(min_length=8, max_length=200)
 
 
-@router.post("/reset", status_code=204)
+@router.post("/reset", status_code=204, dependencies=[Depends(passwords)])
 def reset(data: NewPassword, conn: Db) -> None:
     user = redeem(conn, data.token, "reset")
     # They read the inbox, so the address is confirmed too. Every existing session ends, which is also how the
@@ -219,14 +229,24 @@ if TESTING:
 
 class Profile(BaseModel):
     bio: text(280, 0) | None = None
+    handle: text(24, 3) | None = None    # once, by someone who came through an identity provider
     email_updates: bool | None = None
 
 
 @router.patch("/me")
 def update(data: Profile, user: Member, conn: Db) -> Row:
     values = data.model_dump(exclude_none=True)
+    if data.handle:
+        values["handle"] = handle = data.handle.lower()
+        if not user["handle"].startswith(UNNAMED):
+            raise HTTPException(409, "You already have a handle.")
+        if not HANDLE.match(handle) or handle in RESERVED or handle.startswith(UNNAMED):
+            raise HTTPException(422, "Handles use 3–24 letters, numbers, dashes or underscores.")
     if values:
-        conn.execute(users.update().where(users.c.id == user["id"]).values(**values))
+        try:
+            conn.execute(users.update().where(users.c.id == user["id"]).values(**values))
+        except IntegrityError:
+            raise HTTPException(409, "That handle is already in use.")
     return public({**user, **values})
 
 

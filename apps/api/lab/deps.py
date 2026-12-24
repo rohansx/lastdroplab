@@ -66,6 +66,8 @@ def contributor(user: Member) -> Row:
     """Anything that adds to the public record. With LDL_REQUIRE_VERIFIED=1 the email address must be confirmed first."""
     if REQUIRE_VERIFIED and not user["verified"]:
         raise HTTPException(403, "Confirm your email address first. The link is in your inbox, or resend it from My lab.")
+    if user["oidc_sub"] and user["handle"].startswith("new-"):     # auth.UNNAMED
+        raise HTTPException(403, "Pick your handle first, at /welcome. It is the name your work appears under.")
     return user
 
 

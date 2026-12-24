@@ -56,6 +56,7 @@ The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. 
 | `LDL_ASSET_DIR` | Where evidence files are stored. Defaults to `apps/api/var/assets`. |
 | `LDL_S3_BUCKET`, `LDL_S3_ENDPOINT` | Store evidence in a private S3-compatible bucket instead of on disk. Needs `pip install boto3` and the usual AWS credentials in the environment. |
 | `LDL_SMTP_URL`, `LDL_MAIL_FROM` | Outgoing mail, for example `smtp://user:password@host:587`. Without it, emails are written to the API log instead of sent. |
+| `LDL_OIDC_ISSUER`, `LDL_OIDC_CLIENT_ID`, `LDL_OIDC_CLIENT_SECRET` | Sign in through an OpenID Connect provider such as Keycloak instead of passwords kept here. Its callback is `<site>/api/v1/auth/oidc/callback`. The provider must confirm email addresses. `LDL_OIDC_PROVIDERS=google,github` adds buttons for providers set up there. |
 | `LDL_TRUST_FORWARDED` | `1` only behind a proxy that overwrites `X-Forwarded-For`. Lets rate limits see each visitor's address. |
 | `LDL_SITE_URL` | Public address of the website, used in emailed links. Defaults to `http://127.0.0.1:3000`. |
 | `LDL_REQUIRE_VERIFIED` | `1` means only makers with a confirmed email can post, vote or comment, and the admin role is granted when `LDL_ADMIN_EMAIL` is confirmed rather than at sign-up. |

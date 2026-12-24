@@ -42,7 +42,8 @@ def _fk(name, target, **kw):
 users = Table("users", metadata, _id(),
     Column("email", String, unique=True, nullable=False),
     Column("handle", String, unique=True, nullable=False),
-    Column("pw", String, nullable=False),
+    Column("pw", String, nullable=False),                          # empty when an identity provider signs them in
+    Column("oidc_sub", String, unique=True),                       # issuer|subject at that provider
     Column("role", String, nullable=False, default="member"),      # member | reviewer | admin
     Column("status", String, nullable=False, default="active"),   # active | suspended
     Column("bio", String, nullable=False, default=""),

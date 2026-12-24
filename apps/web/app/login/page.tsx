@@ -4,17 +4,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, message, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { safePath } from "../../lib/path";
 
-/** Resolve it the way the browser would, then keep it only if it stays on this origin ("/\\evil.com" does not). */
-function safePath(wanted: string | null): string {
-  if (!wanted) return "/";
-  try {
-    const url = new URL(wanted, window.location.origin);
-    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
-  } catch {
-    return "/";
-  }
-}
+type Methods = { oidc: boolean; providers: string[] };
+const NAMES: Record<string, string> = { google: "Google", github: "GitHub" };
+const PROBLEMS: Record<string, string> = {
+  failed: "That sign-in did not finish. Please try again.",
+  unverified: "Confirm your email address with the sign-in service first, then try again.",
+  taken: "That email already belongs to a different sign-in here. Use the one you started with.",
+  closed: "This account is not active.",
+};
 
 export default function Login() {
   const router = useRouter();
@@ -33,6 +32,13 @@ export default function Login() {
     if (user && target !== null) router.replace(target);
   }, [user, target, router]);
 
+  const [methods, setMethods] = useState<Methods | null>(null);
+  const [from, setFrom] = useState("");
+  useEffect(() => {
+    api<Methods>("/auth/methods").then(setMethods).catch(() => setMethods({ oidc: false, providers: [] }));
+    try { setFrom(localStorage.getItem("ldl.from") ?? ""); } catch { /* storage blocked: only the thank-you is lost */ }
+  }, []);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -48,6 +54,30 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
+  }
+  const problem = PROBLEMS[query.get("problem") ?? ""] ?? "";
+  if (!methods) return <p className="page muted">One moment…</p>;
+  if (methods.oidc) {
+    const go = (extra: Record<string, string>) =>
+      "/api/v1/auth/oidc/start?" + new URLSearchParams({ next, ...(from ? { invited: from } : {}), ...extra });
+    return (
+      <div className="page">
+        <div className="panel narrow">
+          <small>Your lab account</small>
+          <h2 style={{ margin: "12px 0 18px" }}>Sign in or join</h2>
+          {next !== "/" && <p>Sign in to finish what you started. We will take you straight back.</p>}
+          <p role="alert">{problem}</p>
+          <div className="ways">
+            {methods.providers.map((p) => (
+              <a key={p} className="btn" href={go({ provider: p })}>Continue with {NAMES[p] ?? p}</a>
+            ))}
+            <a className="btn orange" href={go({})}>Sign in with email →</a>
+            <a className="btn plain" href={go({ join: "true" })}>New here? Create an account</a>
+          </div>
+          <p className="muted">You pick a public handle next. Your email is never shown.</p>
+        </div>
+      </div>
+    );
   }
   return (
     <div className="page">

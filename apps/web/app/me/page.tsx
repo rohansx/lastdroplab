@@ -49,8 +49,9 @@ export default function MyLab() {
     }
   }
   async function signOut() {
-    await api("/auth/logout", "POST").catch(() => {});   // the cookie is cleared either way
-    window.location.assign("/");   // a full load, so no signed-in state lingers in memory
+    // The cookie is cleared either way. With an identity provider, its own session has to end too.
+    const { next } = await api<{ next: string }>("/auth/logout", "POST").catch(() => ({ next: "" }));
+    window.location.assign(next || "/");   // a full load, so no signed-in state lingers in memory
   }
   if (!user) return <p className="page muted">Checking your account…</p>;
   const list = (title: string, items: Challenge[], empty: string) => (
