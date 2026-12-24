@@ -46,7 +46,8 @@ users = Table("users", metadata, _id(),
     Column("role", String, nullable=False, default="member"),      # member | reviewer | admin
     Column("status", String, nullable=False, default="active"),   # active | suspended
     Column("bio", String, nullable=False, default=""),
-    Column("verified", Boolean, nullable=False, default=False), _at())   # the email address was confirmed
+    Column("verified", Boolean, nullable=False, default=False),   # the email address was confirmed
+    Column("email_updates", Boolean, nullable=False, default=True, server_default="1"), _at())   # digest opt-out
 tokens = Table("tokens", metadata,
     Column("token", String, primary_key=True),                     # sha256 of the emailed value
     _fk("user", "users.id", nullable=False, index=True),
@@ -153,7 +154,8 @@ inbox = Table("inbox", metadata, Column("id", Integer, primary_key=True),
     _fk("user", "users.id", nullable=False, index=True),
     Column("event", String, nullable=False),                       # dedupe key
     Column("text", String, nullable=False), Column("link", String, nullable=False),
-    Column("read", Boolean, nullable=False, default=False), _at(),
+    Column("read", Boolean, nullable=False, default=False),
+    Column("mailed", Boolean, nullable=False, default=False, server_default="0"), _at(),   # already in a digest
     UniqueConstraint("user", "event"))
 events = Table("events", metadata, Column("id", Integer, primary_key=True),
     Column("name", String, nullable=False), Column("challenge", String, nullable=False, default=""),

@@ -64,3 +64,40 @@ test("a forgotten password is reset by email and the old one stops working", asy
   await expect(page.getByRole("link", { name: "My lab" })).toBeVisible();
   await maker.context.close();
 });
+
+test("unseen updates arrive as one email, and its link stops the emails in one click", async ({ browser, page: stranger }) => {
+  const maker = await person(browser, "digest");
+  const link = await emailedLink(maker.context.request, maker.email, "verify");
+  await maker.page.goto(link.pathname + link.search);          // only confirmed addresses get mail
+  await expect(maker.page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
+
+  // Something worth an update: someone replies to the maker's comment.
+  const said = await maker.context.request.post("/api/v1/challenges/37/comments", { data: { body: "Has anyone tried a wider rim?" } });
+  const friend = await person(browser, "friend");
+  const reply = await friend.context.request.post("/api/v1/challenges/37/comments",
+    { data: { body: "Yes, it helped a little.", parent_id: (await said.json()).id } });
+  expect(reply.status()).toBe(201);
+
+  await maker.context.request.post("/api/v1/auth/test-digest");
+  const outbox: { to: string; subject: string; body: string }[] = await (await maker.context.request.get("/api/v1/auth/test-outbox")).json();
+  const letter = outbox.reverse().find((m) => m.to === maker.email && m.body.includes("/unsubscribe?token="));
+  expect(letter, "a digest email").toBeTruthy();
+  expect(letter!.subject).toMatch(/new update/);
+  expect(letter!.body).toContain(`@${friend.handle}`);
+
+  await maker.page.goto("/me");
+  const toggle = maker.page.getByLabel(/Email me updates/);
+  await expect(toggle).toBeChecked();
+  const stop = new URL(letter!.body.match(/https?:\/\/\S+\/unsubscribe\S+/)![0]);
+  await stranger.goto(stop.pathname + stop.search);            // works without signing in
+  await expect(stranger.getByRole("heading", { name: "Emails stopped" })).toBeVisible();
+  await maker.page.reload();
+  await expect(toggle).not.toBeChecked();
+  await Promise.all([                                          // and can be turned back on
+    maker.page.waitForResponse((r) => r.url().endsWith("/auth/me") && r.request().method() === "PATCH"),
+    toggle.check(),
+  ]);
+  await maker.page.reload();
+  await expect(toggle).toBeChecked();
+  await Promise.all([maker, friend].map((p) => p.context.close()));
+});

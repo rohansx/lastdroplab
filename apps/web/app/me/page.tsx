@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, useRef } from "react";
 import { Line, statusLabel } from "../../components/Board";
 import RunLine from "../../components/RunLine";
-import { api, message, when, type Challenge, type Note, type Run } from "../../lib/api";
+import { api, message, when, type Challenge, type Note, type Run, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
 type Lab = { briefs: Challenge[]; saved: Challenge[]; following: Challenge[]; voted: Challenge[]; runs: Run[] };
@@ -120,6 +120,14 @@ export default function MyLab() {
           </label>
           <div className="row"><button>Save bio</button><span role="status" className="muted">{saved}</span></div>
         </form>
+        <label className="check" style={{ marginTop: 18 }}>
+          <input type="checkbox" checked={user.email_updates} onChange={(e) => {
+            setUser({ ...user, email_updates: e.target.checked });   // at once; put back if the save fails
+            api<User>("/auth/me", "PATCH", { email_updates: e.target.checked })
+              .catch((x) => { setUser(user); setError(message(x)); });
+          }} />
+          Email me updates I have not seen yet{!user.verified && " (once my email is confirmed)"}
+        </label>
       </div>
     </div>
   );

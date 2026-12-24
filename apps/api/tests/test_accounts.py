@@ -189,3 +189,32 @@ def test_limiter_ignores_spoofed_addresses_and_never_waits_on_request_connection
     assert codes[:40] == [401] * 40 and codes[40] == 429
     with db.engine.begin() as conn:
         conn.execute(db.hits.delete())
+
+
+def test_digest_mails_unseen_updates_once_to_confirmed_makers_who_can_unsubscribe_in_one_click(guest):
+    from lab import digest
+    keen, quiet, unconfirmed = client("keen"), client("quiet"), client("unconfirmed")
+    with db.engine.begin() as conn:
+        conn.execute(db.users.update().where(db.users.c.id.in_([keen.uid, quiet.uid])).values(verified=True))
+        conn.execute(db.inbox.update().values(mailed=True))             # other tests' leftovers are not ours
+        for who in (keen, quiet, unconfirmed):
+            for n in range(2):
+                conn.execute(db.inbox.insert().values(user=who.uid, event=f"digest-{n}", text=f"Update {n}", link="/c/1"))
+    assert quiet.patch(API + "/auth/me", json=dict(email_updates=False)).json()["email_updates"] is False
+    assert quiet.get(API + "/auth/me").json()["bio"] == ""               # a partial update leaves the rest alone
+
+    sent = len(mail.outbox)
+    assert digest.run() == 1 and len(mail.outbox) == sent + 1            # not the opted-out, not the unconfirmed
+    letter = mail.outbox[-1]
+    assert letter["to"] == f"{keen.handle}@lab.test" and letter["subject"].startswith("2 new updates")
+    assert "Update 0" in letter["body"] and f"{mail.SITE}/c/1" in letter["body"]
+    assert digest.run() == 0                                             # each update is mailed once
+
+    token = re.search(r"/unsubscribe\?token=([\w-]+)", letter["body"]).group(1)
+    assert guest.post(API + "/auth/unsubscribe", json=dict(token=token)).status_code == 204   # no sign-in needed
+    assert keen.get(API + "/auth/me").json()["email_updates"] is False
+    assert guest.post(API + "/auth/unsubscribe", json=dict(token=token)).status_code == 410
+    assert guest.post(API + "/auth/reset", json=dict(token=token, password="a brand new horse")).status_code == 410
+    with db.engine.begin() as conn:
+        conn.execute(db.inbox.insert().values(user=keen.uid, event="digest-later", text="Later", link="/c/1"))
+    assert digest.run() == 0

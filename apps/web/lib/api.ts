@@ -1,6 +1,6 @@
 export type User = {
   id: string; handle: string; role: "member" | "reviewer" | "admin"; bio: string;
-  verified: boolean; must_verify: boolean;   // must_verify: this site requires a confirmed email to contribute
+  verified: boolean; email_updates: boolean; must_verify: boolean;   // must_verify: this site requires a confirmed email to contribute
 };
 export type Status = "draft" | "submitted" | "open" | "testing" | "replicated" | "archived";
 export type Protocol = {

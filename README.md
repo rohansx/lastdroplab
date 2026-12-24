@@ -74,6 +74,10 @@ The browser tests start their own API (port 8011) and web server (port 3100). If
 
 An admin can attach a sponsor name and https link to a brief from "Reviewer tools" on its page. It is shown as a disclosed label with `rel="sponsored"`; it has no effect on review or rankings. Every saved design revision has a "Download build sheet" link: a JSON file with the settings a stranger needs to rebuild it. There is no CAD export and no simulation queue.
 
+## Update emails
+
+`python -m lab.digest` (from `apps/api`, with the same environment as the API) emails each maker the updates they have not seen yet. Run it from cron, for example once a day. It only mails confirmed addresses, mails each update once, and every email has a one-click "Stop these emails" link. Makers can also switch it off in My lab.
+
 ## Database changes
 
 The schema is managed by Alembic and applied when the API starts. After changing a table in `lab/db.py`:

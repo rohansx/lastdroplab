@@ -176,3 +176,5 @@ footer { margin-top: 42px; border-top: 1px solid var(--line); }
 .card.invite b { font-size: 21px; letter-spacing: -.5px; }
 .dare a { position: relative; z-index: 1; }   /* above the whole-card link */
 tr.me td { background: #fff1e8; }   /* your own row on the makers list */
+label.check { text-transform: none; font: 14px Arial; letter-spacing: 0; }
+label.check input { display: inline; width: auto; margin: 0 8px 0 0; }

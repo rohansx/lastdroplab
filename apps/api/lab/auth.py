@@ -47,7 +47,8 @@ class Signup(Credentials):
 
 
 def public(user: Row) -> Row:
-    return dict({k: user[k] for k in ("id", "handle", "role", "bio", "verified")}, must_verify=REQUIRE_VERIFIED)
+    return dict({k: user[k] for k in ("id", "handle", "role", "bio", "verified", "email_updates")},
+                must_verify=REQUIRE_VERIFIED)
 
 
 def issue(conn: Db, user_id: str, purpose: str, life: timedelta) -> str:
@@ -115,7 +116,7 @@ def signup(data: Signup, conn: Db, response: Response, request: Request, tasks: 
         raise HTTPException(409, "That email or handle is already in use.")
     start_session(conn, response, uid)
     send_verification(conn, tasks, uid, email)
-    return public(dict(id=uid, handle=handle, role=role, bio="", verified=False))
+    return public(dict(id=uid, handle=handle, role=role, bio="", verified=False, email_updates=True))
 
 
 @router.post("/login")
@@ -202,12 +203,28 @@ if TESTING:
         """Exists only under LDL_TESTING, so browser tests can follow emailed links. Never registered otherwise."""
         return mail.outbox
 
+    @router.post("/test-digest")
+    def test_digest() -> int:
+        """Stands in for the cron job in browser tests."""
+        from .digest import run
+        return run()
+
 
 class Profile(BaseModel):
-    bio: text(280, 0)
+    bio: text(280, 0) | None = None
+    email_updates: bool | None = None
 
 
 @router.patch("/me")
 def update(data: Profile, user: Member, conn: Db) -> Row:
-    conn.execute(users.update().where(users.c.id == user["id"]).values(bio=data.bio))
-    return public({**user, "bio": data.bio})
+    values = data.model_dump(exclude_none=True)
+    if values:
+        conn.execute(users.update().where(users.c.id == user["id"]).values(**values))
+    return public({**user, **values})
+
+
+@router.post("/unsubscribe", status_code=204)
+def unsubscribe(data: Token, conn: Db) -> None:
+    """One click from a digest email, no sign-in: the link itself is the proof."""
+    user = redeem(conn, data.token, "unsub")
+    conn.execute(users.update().where(users.c.id == user["id"]).values(email_updates=False))
