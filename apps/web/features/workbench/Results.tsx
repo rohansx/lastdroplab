@@ -102,6 +102,7 @@ function CaseStudy({ title, id, runs }: { title: string; id: string; runs: Run[]
   const checks = runs.filter((r) => r.repeat_of === lead.id);
   const others = runs.filter((r) => !r.repeat_of && r.id !== lead.id && name(r) !== name(lead));
   const agreed = checks.filter((r) => r.agrees);
+  const films = [lead, ...agreed].flatMap((r) => r.evidence.filter((e) => e.mime === "video/mp4").map((e) => ({ ...e, by: r.performer })));
   const summary = `${name(lead)}: ${size(lead)} on “${title}”, measured by @${lead.performer} and repeated by ${agreed.map((r) => `@${r.performer}`).join(", ")}.`;
   return (
     <section className="callout" aria-label="Case study">
@@ -118,6 +119,12 @@ function CaseStudy({ title, id, runs }: { title: string; id: string; runs: Run[]
           <b>Also tried:</b> {others.map((r) => `${name(r)}, ${size(r)}`).join("; ")}.
         </p>
       )}
+      {films.map((f, i) => (
+        <figure key={f.id} style={{ margin: "12px 0" }}>
+          <video controls playsInline preload="metadata" src={`/api/v1/assets/${f.id}`} style={{ width: "100%", maxHeight: 420, background: "#222723" }} />
+          <figcaption className="muted">{f.by === lead.performer ? "The original test" : "The repeat"}, filmed by @{f.by}{i === 0 && ". Checked by a reviewer"}</figcaption>
+        </figure>
+      ))}
       <Share path={`/c/${id}/results`} label="Share the finding" text={summary} />
     </section>
   );

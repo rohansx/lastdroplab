@@ -207,3 +207,13 @@ label.check input { display: inline; width: auto; margin: 0 8px 0 0; }
 h4 { margin: 22px 0 8px; }
 
 .post p.big { font-size: 28px; }   /* the headline number of a result keeps its size inside a card */
+
+/* Two 3D views with one shared camera. A phone shows one at a time, with an A/B switch. */
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.views figure { margin: 0; min-width: 0; }
+.ab { display: none; margin-bottom: 8px; }
+@media (max-width: 700px) {
+  .views { grid-template-columns: 1fr; }
+  .views.show-a .b, .views.show-b .a { display: none; }
+  .ab { display: flex; }
+}

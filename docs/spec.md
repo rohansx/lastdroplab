@@ -127,4 +127,8 @@ Passwords are hashed with scrypt; sessions are stored as hashes and sent in an H
 
 **Appeals.** When a report takes someone's work down, they are told why and can appeal once from their notebook. They are never told who reported it. An admin decides, and sees who made the first decision. A restored run goes back to the review queue so its evidence is checked again.
 
-Proposed and not built: synchronised 3D comparison of two designs, CAD export, and video case studies.
+**3D comparison.** The spoon viewer can show the baseline and the design side by side with one shared camera and scale. A phone shows one at a time with an A/B switch. The design is labelled as a drawing, not a result.
+
+**CAD export.** The cup model exports a solid test block, as STL to print or OpenSCAD to edit. It is a 150 mm cylinder because its centre of mass is then at the 75 mm the formula assumes, so a print can test the model. Other challenges have no export, because they have no reviewed shape.
+
+**Video case studies.** When the original test or an agreeing repeat was filmed, its approved video plays inside the case study.

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { evidence, person, reviewer, type Person } from "./helpers";
 
@@ -25,6 +26,34 @@ test.describe("studio: model, flight protocol, fork", () => {
     await expect(card).toContainText("Model run · radius mm 42 · computed here, not measured");
     await expect(card).toContainText("Mean 21 → 25 ° over 3 paired trials");
     await expect(page.getByRole("region", { name: "Simulations ranking" })).toBeVisible();
+  });
+
+  test("the cup model exports a closed solid of the chosen size, to print or to edit", async () => {
+    const page = asha.page;
+    await page.goto("/c/68/test");
+    const model = page.getByRole("region", { name: "Model" });
+    await model.getByRole("slider").fill("42");
+    const save = async (name: RegExp) => {
+      const [file] = await Promise.all([page.waitForEvent("download"), model.getByRole("button", { name }).click()]);
+      return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
+    };
+    const { name, data } = await save(/STL/);
+    expect(name).toBe("test-block-r42mm.stl");
+    const count = data.readUInt32LE(80);
+    expect(data.length).toBe(84 + 50 * count);
+    const corners = Array.from({ length: count }, (_, n) =>
+      [0, 1, 2].map((c) => [0, 1, 2].map((i) => data.readFloatLE(84 + 50 * n + 12 + 12 * c + 4 * i))));
+    // Closed: every edge is used once in each direction. Volume: positive only when all faces point outwards.
+    const edges = new Map<string, number>();
+    for (const t of corners) for (const i of [0, 1, 2]) {
+      const [a, b] = [t[i].join(), t[(i + 1) % 3].join()];
+      edges.set(`${a}|${b}`, (edges.get(`${a}|${b}`) ?? 0) + 1);
+    }
+    for (const [edge, uses] of edges) expect([uses, edges.get(edge.split("|").reverse().join("|"))]).toEqual([1, 1]);
+    const volume = corners.reduce((sum, [a, b, c]) => sum + (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+      + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6, 0);
+    expect(Math.abs(volume / (Math.PI * 42 ** 2 * 150) - 1)).toBeLessThan(0.001);
+    expect((await save(/OpenSCAD/)).data.toString()).toContain("cylinder(h = 150, r = 42, $fn = 128);");
   });
 
   test("a second maker gets the same score from a fresh run", async () => {

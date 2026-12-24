@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accept, person, postRun, reviewer, type Person, evidence } from "./helpers";
+import { accept, person, postRun, reviewer, type Person, evidence, clip } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -67,7 +67,7 @@ test.describe("result, review, repeat, replicated", () => {
     await expect(ravi.page).toHaveURL(new RegExp(`/test\\?repeat=${original}`));
     await expect(ravi.page.getByText(/Independent repeat of @asha/)).toBeVisible();
     await expect(ravi.page.getByLabel("Design under test")).toBeDisabled();
-    const repeat = await postRun(ravi.page, challenge, [[12, 8], [11, 7], [10, 6.5]], `?repeat=${original}`);
+    const repeat = await postRun(ravi.page, challenge, [[12, 8], [11, 7], [10, 6.5]], `?repeat=${original}`, clip());
     await expect(ravi.page.locator(`#run-${repeat}`)).toContainText("Repeat · agrees");
   });
 
@@ -83,6 +83,10 @@ test.describe("result, review, repeat, replicated", () => {
     await expect(study).toContainText("4 g less (36.4%)");
     await expect(study).toContainText(`Measured by @${asha.handle}, repeated by @${ravi.handle}`);
     await expect(study.getByRole("button", { name: /Share the finding/ })).toBeVisible();
+    // The repeat was filmed, so anyone can watch it, signed in or not.
+    await expect(study.getByText(`The repeat, filmed by @${ravi.handle}`)).toBeVisible();
+    const film = await page.request.get((await study.locator("video").getAttribute("src"))!);
+    expect([film.status(), film.headers()["content-type"]]).toEqual([200, "video/mp4"]);
     // Shared links to a confirmed challenge preview the finding itself.
     await page.goto(`/c/${challenge}`);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content",
@@ -170,6 +174,17 @@ test("3D inspect loads on request, keeps the readings and falls back to the flat
   await expect(page.getByText(/Nozzle height/)).toBeVisible();   // dimensions readable outside the canvas
   await page.getByRole("button", { name: "35°" }).click();
   await expect(page.getByText(/35° about the bowl centre/)).toBeVisible();
+  // Two designs side by side. A phone shows one at a time and keeps both.
+  await page.getByRole("button", { name: "Side by side" }).click();
+  await expect(page.locator(".viewer canvas")).toHaveCount(2);
+  await expect(page.getByText("B: your design, 35°. A drawing, not a measured result")).toBeVisible();
+  await expect(page.getByText("A: baseline, 0°")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByText("A: baseline, 0°")).toBeHidden();
+  await page.getByRole("button", { name: "A: baseline" }).click();
+  await expect(page.getByText("A: baseline, 0°")).toBeVisible();
+  await expect(page.getByText(/B: your design, 35/)).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: /Flat view|Close/ }).click();
   await expect(page.getByRole("img", { name: /spoon tilted 35 degrees/ })).toBeVisible();
   await expect(page.getByLabel("Trial 1 baseline")).toHaveValue("12");

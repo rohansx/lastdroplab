@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 // Generated per run by playwright.config.ts, never stored: these accounts only exist in the throwaway database.
@@ -56,17 +60,24 @@ export const evidence = {
   ),
 };
 
+/** A real one-second MP4, made with the same tool the server uses to clean videos. */
+export function clip(): typeof evidence {
+  const file = join(mkdtempSync(join(tmpdir(), "ldl-clip-")), "clip.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=64x48:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
+  return { name: "repeat.mp4", mimeType: "video/mp4", buffer: readFileSync(file) };
+}
+
 export const GOLDEN: [number, number][] = [[12, 7], [10, 8], [11, 6]];
 
 /** Enter paired readings on the Test station and post them. */
-export async function postRun(page: Page, challenge: string, pairs = GOLDEN, query = "") {
+export async function postRun(page: Page, challenge: string, pairs = GOLDEN, query = "", proof: typeof evidence = evidence) {
   await page.goto(`/c/${challenge}/test${query}`);
   await expect(page.getByLabel("Trial 1 baseline")).toBeVisible();
   for (const [i, [baseline, variant]] of pairs.entries()) {
     await page.getByLabel(`Trial ${i + 1} baseline`).fill(String(baseline));
     await page.getByLabel(`Trial ${i + 1} your design`).fill(String(variant));
   }
-  await page.locator('input[type="file"]').setInputFiles(evidence);
+  await page.locator('input[type="file"]').setInputFiles(proof);
   await page.getByLabel("Notes").fill("Weighed towels on a 0.1 g scale. Flow held at 4 l/min.");
   await page.getByRole("button", { name: /Post (result|repeat)/ }).click();
   await expect(page).toHaveURL(/\/results\?run=/);

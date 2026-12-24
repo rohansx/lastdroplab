@@ -85,7 +85,7 @@ The browser tests start their own API (port 8011) and web server (port 3100). If
 
 ## Sponsors and build sheets
 
-An admin can attach a sponsor name and https link to a brief from "Reviewer tools" on its page. It is shown as a disclosed label with `rel="sponsored"`; it has no effect on review or rankings. Every saved design revision has a "Download build sheet" link: a JSON file with the settings a stranger needs to rebuild it. There is no CAD export and no simulation queue.
+An admin can attach a sponsor name and https link to a brief from "Reviewer tools" on its page. It is shown as a disclosed label with `rel="sponsored"`; it has no effect on review or rankings. Every saved design revision has a "Download build sheet" link: a JSON file with the settings a stranger needs to rebuild it. The cup challenge also exports a printable test block (STL, or OpenSCAD to edit).
 
 ## Update emails
 

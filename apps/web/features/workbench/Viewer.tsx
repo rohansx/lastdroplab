@@ -96,6 +96,10 @@ export default function Viewer({ angle, onAngle, onClose }: {
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const [problem, setProblem] = useState("");
   const [compare, setCompare] = useState(true);
+  const [split, setSplit] = useState(false);
+  const [pose, setPose] = useState({ position: VIEWS.Iso, zoom: 1500 });   // where the second view starts: wherever the first one is
+  const [front, setFront] = useState<"a" | "b">("b");   // on a phone, one of the two shows at a time
+  const second = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -104,6 +108,22 @@ export default function Viewer({ angle, onAngle, onClose }: {
     else if (saver && attempt === 0) setProblem("Data saver is on, so the 3D model was not loaded.");
     else setProblem("");
   }, [attempt]);
+
+  // Both views always share one camera position and zoom, so any difference on screen is a real difference in shape.
+  function follow(from: typeof controls, to: typeof controls) {
+    const [a, b] = [from.current?.object as THREE.OrthographicCamera | undefined, to.current?.object as THREE.OrthographicCamera | undefined];
+    if (!a || !b || (a.position.distanceToSquared(b.position) < 1e-12 && a.zoom === b.zoom)) return;
+    b.position.copy(a.position);
+    b.zoom = a.zoom;
+    b.updateProjectionMatrix();
+    to.current?.update();
+  }
+
+  function toggleSplit() {
+    const camera = controls.current?.object as THREE.OrthographicCamera | undefined;
+    if (camera) setPose({ position: camera.position.toArray(), zoom: camera.zoom });
+    setSplit(!split);
+  }
 
   // Moves the camera around the fixed target, so the model keeps its scale and position.
   function orbit(view?: [number, number, number], turn = 0, zoom = 1) {
@@ -126,6 +146,18 @@ export default function Viewer({ angle, onAngle, onClose }: {
     </dl>
   );
 
+  const canvas = (tilt: number, ref: typeof controls, onChange: () => void, start = { position: VIEWS.Iso, zoom: 1500 }) => (
+    <div className="viewer">
+      <Canvas key={attempt} frameloop="demand" dpr={[1, 1.5]}
+        aria-label={`3D model of a tap and a spoon tilted ${tilt} degrees. Dimensions are listed below.`}
+        onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setProblem("The 3D view stopped working."))}>
+        <OrthographicCamera makeDefault position={start.position} zoom={start.zoom} near={-5} far={5} />
+        <OrbitControls ref={ref} target={[0.03, 0.035, 0]} enablePan={false} minZoom={700} maxZoom={6000} onChange={onChange} />
+        <Scene tilt={tilt} compare={compare && !split} />
+      </Canvas>
+    </div>
+  );
+
   if (problem) {
     return (
       <>
@@ -141,14 +173,23 @@ export default function Viewer({ angle, onAngle, onClose }: {
   }
   return (
     <>
-      <div className="viewer">
-        <Canvas key={attempt} frameloop="demand" dpr={[1, 1.5]}
-          aria-label={`3D model of a tap and a spoon tilted ${angle} degrees. Dimensions are listed below.`}
-          onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setProblem("The 3D view stopped working."))}>
-          <OrthographicCamera makeDefault position={VIEWS.Iso} zoom={1500} near={-5} far={5} />
-          <OrbitControls ref={controls} target={[0.03, 0.035, 0]} enablePan={false} minZoom={700} maxZoom={6000} />
-          <Scene tilt={angle} compare={compare} />
-        </Canvas>
+      {split && (
+        <div className="row ab" role="group" aria-label="Which design to show">
+          <button type="button" className="mini" aria-pressed={front === "a"} onClick={() => setFront("a")}>A: baseline</button>
+          <button type="button" className="mini" aria-pressed={front === "b"} onClick={() => setFront("b")}>B: your design</button>
+        </div>
+      )}
+      <div className={split ? `views show-${front}` : undefined}>
+        {split && (
+          <figure className="a">
+            {canvas(0, second, () => follow(second, controls), pose)}
+            <figcaption className="muted">A: baseline, 0°</figcaption>
+          </figure>
+        )}
+        <figure className="b" style={{ margin: 0 }}>
+          {canvas(angle, controls, () => follow(controls, second))}
+          {split && <figcaption className="muted">B: your design, {angle}°. A drawing, not a measured result</figcaption>}
+        </figure>
       </div>
       <div className="row" style={{ margin: "10px 0" }} role="group" aria-label="3D view controls">
         {Object.entries(VIEWS).map(([name, position]) => (
@@ -158,7 +199,8 @@ export default function Viewer({ angle, onAngle, onClose }: {
         <button type="button" className="mini" aria-label="Rotate right" onClick={() => orbit(undefined, 0.3)}>⟳</button>
         <button type="button" className="mini" aria-label="Zoom in" onClick={() => orbit(undefined, 0, 1.25)}>＋</button>
         <button type="button" className="mini" aria-label="Zoom out" onClick={() => orbit(undefined, 0, 0.8)}>－</button>
-        <button type="button" className="mini" aria-pressed={compare} onClick={() => setCompare(!compare)}>Baseline ghost</button>
+        <button type="button" className="mini" aria-pressed={split} onClick={toggleSplit}>Side by side</button>
+        {!split && <button type="button" className="mini" aria-pressed={compare} onClick={() => setCompare(!compare)}>Baseline ghost</button>}
         <button type="button" className="mini plain" onClick={onClose}>Flat view</button>
       </div>
       <p className="muted">
