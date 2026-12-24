@@ -28,17 +28,23 @@ test.describe("studio: model, flight protocol, fork", () => {
     await expect(page.getByRole("region", { name: "Simulations ranking" })).toBeVisible();
   });
 
-  test("the cup model exports a closed solid of the chosen size, to print or to edit", async () => {
+  // Volumes in mm3: a cylinder; a rounded square less its axle hole; half the length times the height, for a cosine bump.
+  for (const { challenge, slide, file, volume: known, code } of [
+    { challenge: 68, slide: "42", file: "test-block-r42mm", volume: Math.PI * 42 ** 2 * 150, code: "cylinder(h = 150, r = 42, $fn = 128);" },
+    { challenge: 74, slide: "12", file: "square-wheel-corner-12mm", volume: 15 * (50 ** 2 - (4 - Math.PI) * 12 ** 2 - Math.PI * 2.1 ** 2), code: "square(26, center = true)" },
+    { challenge: 74, slide: "0", file: "square-wheel-corner-0mm", volume: 15 * (50 ** 2 - Math.PI * 2.1 ** 2), code: "square(50, center = true)" },
+    { challenge: 14, slide: "240", file: "speed-bump-240mm", volume: (80 * 240 * 10) / 2, code: "width = 240;" },
+  ]) test(`${file} downloads as a closed solid of the right size, to print or to edit`, async () => {
     const page = asha.page;
-    await page.goto("/c/68/test");
+    await page.goto(`/c/${challenge}/test`);
     const model = page.getByRole("region", { name: "Model" });
-    await model.getByRole("slider").fill("42");
+    await model.getByRole("slider").fill(slide);
     const save = async (name: RegExp) => {
-      const [file] = await Promise.all([page.waitForEvent("download"), model.getByRole("button", { name }).click()]);
-      return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
+      const [saved] = await Promise.all([page.waitForEvent("download"), model.getByRole("button", { name }).click()]);
+      return { name: saved.suggestedFilename(), data: readFileSync(await saved.path()) };
     };
     const { name, data } = await save(/STL/);
-    expect(name).toBe("test-block-r42mm.stl");
+    expect(name).toBe(`${file}.stl`);
     const count = data.readUInt32LE(80);
     expect(data.length).toBe(84 + 50 * count);
     const corners = Array.from({ length: count }, (_, n) =>
@@ -52,8 +58,8 @@ test.describe("studio: model, flight protocol, fork", () => {
     for (const [edge, uses] of edges) expect([uses, edges.get(edge.split("|").reverse().join("|"))]).toEqual([1, 1]);
     const volume = corners.reduce((sum, [a, b, c]) => sum + (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
       + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6, 0);
-    expect(Math.abs(volume / (Math.PI * 42 ** 2 * 150) - 1)).toBeLessThan(0.001);
-    expect((await save(/OpenSCAD/)).data.toString()).toContain("cylinder(h = 150, r = 42, $fn = 128);");
+    expect(Math.abs(volume / known - 1)).toBeLessThan(0.001);
+    expect((await save(/OpenSCAD/)).data.toString()).toContain(code);
   });
 
   test("a second maker gets the same score from a fresh run", async () => {

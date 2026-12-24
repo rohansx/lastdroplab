@@ -50,12 +50,12 @@ const studies: Study[] = [
     tryIt: { href: "/c/11", label: "Test rim angles on a miniature bowl" },
   },
   {
-    title: "Paper gliders", evidence: "Background",
-    summary: "Lift depends on air density, speed, wing area and a lift coefficient that has to be measured for each shape. For a folded sheet of paper, nobody has handed us that number.",
-    method: "A reference on the lift equation, not a study of paper planes.",
-    doubt: "Without measured coefficients any predicted distance would be a guess, so the lab does not show one.",
-    reuse: "Linked as background reading.",
-    source: { href: "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/", label: "NASA, the lift equation" },
+    title: "How far does a paper dart glide?", evidence: "Hand-thrown tests",
+    summary: "Five A4 darts, thrown by hand, travelled about 5 metres for every metre they dropped, on average. The spread was about 1 metre either way.",
+    method: "Filmed throws of folded darts of about 5 grams, plus wind and water tunnel tests of the same shape.",
+    doubt: "The study worked out lift and drag from the distances themselves, so they cannot be used to check a prediction of those distances. We found no published set that can, so the lab predicts nothing here. Filmed throws with the speed, height and landing point written down would change that.",
+    reuse: "Copyright Nanyang Technological University, no open licence. Linked and summarised, nothing copied.",
+    source: { href: "https://lactea.ufpr.br/wp-content/uploads/2018/08/On_the_Aerodynamics_of_Paper_Airplanes.pdf", label: "Ng and others, On the Aerodynamics of Paper Airplanes" },
     tryIt: { href: "/c/70", label: "Measure real throws" },
   },
 ];

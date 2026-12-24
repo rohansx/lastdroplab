@@ -7,7 +7,7 @@ import ChairFloors from "./ChairFloors";
 import { wobble } from "./chair";
 import { cooling } from "./cooling";
 import ServerRun from "./ServerRun";
-import { download, scad, shapeFor, stl } from "./cad";
+import { download, partFor, stl } from "./cad";
 
 type Inputs = Record<string, number>;
 
@@ -57,8 +57,7 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
   const [status, setStatus] = useState({ error: "", busy: false });
   const preview = PREVIEW[model.template];
   const [tried, setTried] = useState(0);
-  const shape = shapeFor(model.template, params);
-  const file = `test-block-r${params.radius_mm}mm`;
+  const part = partFor(model.template, params);
 
   async function save() {
     setStatus({ error: "", busy: true });
@@ -109,16 +108,13 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
           </button>
         </>
       )}
-      {shape && (
+      {part && (
         <div style={{ marginTop: 14 }}>
           <b>Test it for real</b>
-          <p className="muted">
-            A solid cylinder, {shape.radius * 2} mm wide and {shape.height} mm tall, has its centre of mass at the height this model assumes.
-            Print it with 100% infill, tilt it slowly and record the angle where it first moves.
-          </p>
+          <p className="muted">{part.help}</p>
           <div className="row">
-            <button type="button" className="mini" onClick={() => download(`${file}.stl`, stl(shape), "model/stl")}>Download to print (STL)</button>
-            <button type="button" className="mini" onClick={() => download(`${file}.scad`, scad(shape), "text/plain")}>Download to edit (OpenSCAD)</button>
+            <button type="button" className="mini" onClick={() => download(`${part.file}.stl`, stl(part.solid()), "model/stl")}>Download to print (STL)</button>
+            <button type="button" className="mini" onClick={() => download(`${part.file}.scad`, `// Last Drop Lab, millimetres.\n${part.scad}`, "text/plain")}>Download to edit (OpenSCAD)</button>
           </div>
         </div>
       )}
