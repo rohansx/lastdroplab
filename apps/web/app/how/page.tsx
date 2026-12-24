@@ -27,7 +27,7 @@ export default function How() {
         </dl>
         <h3 style={{ marginTop: 26 }}>Three kinds of evidence</h3>
         <p>
-          An <b>illustration</b> shows a concept, like the animated splash on the home page. A <b>simulation</b> is computed.
+          An <b>illustration</b> shows a concept, like the paper plane on the home page. A <b>simulation</b> is computed.
           A <b>physical test</b> is built and measured. They are never mixed on one leaderboard, and only reviewed,
           evidence-backed runs are ranked.
         </p>

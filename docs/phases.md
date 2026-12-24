@@ -5,10 +5,10 @@ Each phase ends with something a person can use, and with tests. The reasoning i
 | Phase | Status on 24 December 2026 |
 |---|---|
 | 0. Community platform | Built |
-| 1. Field Notes look, logo, Sketch Engine | Built, except the Research link (phase 4) |
+| 1. Field Notes look, logo, Sketch Engine | Built |
 | 2. Studio, manual path | Partly built |
 | 3. Cup model, the first adapter | Built |
-| 4. Research shelf | Not started |
+| 4. Research shelf | Built |
 | 5. Compute rules, offline | Not started |
 | 6. Paid compute pilot | Not started |
 | 7. AI planner | Not started |
@@ -40,9 +40,7 @@ Built: a template registry, a live preview in the browser, and the stored score 
 
 ## Phase 4: Research shelf
 
-A `/research` page with a summary of each study, how it was tested, what could fail, its licence, and links to related challenges. Starts with slip or tip, Poseidon's Kiss (linked and credited only) and paper gliders.
-
-**Done when:** each entry opens its challenge, and outside links are marked.
+Built: `/research` with a summary of each study, how it was tested, what could be wrong with it, whether it may be reused, and a challenge to try. Three entries: slip or tip, Poseidon's Kiss (linked and credited only) and paper gliders.
 
 ## Phase 5: Compute rules, offline
 

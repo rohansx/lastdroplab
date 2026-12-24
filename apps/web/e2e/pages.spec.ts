@@ -76,3 +76,18 @@ test("my lab: a bio shows on the public profile and updates are marked read once
   await expect(guest.getByRole("heading", { name: "Maker not found" })).toBeVisible();
   await Promise.all([writer, fan].map((p) => p.context.close()));
 });
+
+test("the research shelf states its doubts, and every entry leads to a live challenge", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Research" }).click();
+  await expect(page.getByRole("heading", { name: "What can we reproduce?" })).toBeVisible();
+  const entries = page.getByRole("article");
+  await expect(entries).toHaveCount(3);
+  const leadsTo = ["The untippable cup", "The flush plume", "One sheet, longest flight"];
+  for (const [i, entry] of (await entries.all()).entries()) {
+    await expect(entry.getByText("Doubts")).toBeVisible();
+    await expect(entry.getByRole("link", { name: /opens another site/ })).toHaveAttribute("rel", "noopener");
+    const id = (await entry.locator('a[href^="/c/"]').getAttribute("href"))!.split("/")[2];
+    expect((await (await request.get(`/api/v1/challenges/${id}`)).json()).title).toBe(leadsTo[i]);
+  }
+});

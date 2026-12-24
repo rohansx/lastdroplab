@@ -32,6 +32,7 @@ function Header() {
       </Link>
       <nav aria-label="Main">
         {link("/#board", "Challenges")}
+        {link("/research", "Research")}
         {link("/makers", "Makers")}
         {link("/how", "How it works")}
         {user && user.role !== "member" && link("/review", "Review")}
