@@ -51,6 +51,21 @@ Fixtures the tests hold to:
 
 The one model today is `cup-tilt/1`: first motion at `atan(min(friction, radius / 75 mm))`, averaged over friction 0.35, 0.50 and 0.65.
 
+## Server runs
+
+For models too heavy for the API. Off unless both budget settings are above zero, and offered only for templates that name the modes they are qualified for. None does yet.
+
+| Mode | Size | Longest run | Most it can cost |
+|---|---|---|---|
+| Quick | 2 vCPU, 2 GiB | 2 minutes | $0.00444 |
+| Standard | 4 vCPU, 4 GiB | 10 minutes | $0.0444 |
+
+Each member gets five server runs and $0.25 of compute per UTC day, with at most two active at once. `POST /challenges/{id}/quotes` returns a price ceiling, or an existing result for the same inputs, which is free. `POST /quotes/{id}/start` reserves it. `GET /jobs/{id}` and `POST /jobs/{id}/cancel` follow it.
+
+- A refusal says why: 429 for a member's own limit, 503 when server runs are off, busy or out of budget.
+- A run cancelled before it starts, or lost to a platform fault, does not use up a daily run. One that starts and is then cancelled, times out or fails in the model does.
+- The server scores the returned readings. A failed, late or partial run is never published.
+
 ## Drawings
 
 A drawing is a small saved record: template and version, style version, seed, parameters, mode. It cannot hold markup, scripts or links. The browser and the API both check it against a registry (`features/sketch/scene.ts` and `SCENES` in `templates.py`), and the two lists must be changed together. The same record draws the card and the brief, and forks inherit it.
@@ -74,7 +89,7 @@ Status codes: 401 sign in, 403 not allowed, 404 missing or private, 409 out of d
 | New briefs and forks | 5 a day |
 | Runs, designs, reports | 10 an hour |
 | Design revisions, uploads | 20 an hour |
-| Model runs | 30 an hour |
+| Model runs, quotes | 30 an hour |
 
 ## Evidence files
 

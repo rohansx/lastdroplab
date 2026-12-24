@@ -59,6 +59,8 @@ The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. 
 | `LDL_TRUST_FORWARDED` | `1` only behind a proxy that overwrites `X-Forwarded-For`. Lets rate limits see each visitor's address. |
 | `LDL_SITE_URL` | Public address of the website, used in emailed links. Defaults to `http://127.0.0.1:3000`. |
 | `LDL_REQUIRE_VERIFIED` | `1` means only makers with a confirmed email can post, vote or comment, and the admin role is granted when `LDL_ADMIN_EMAIL` is confirmed rather than at sign-up. |
+| `LDL_COMPUTE_DAILY_USD`, `LDL_COMPUTE_TOTAL_USD` | Most the whole site may spend on server runs, per UTC day and in total. Both default to 0, which keeps server runs off. |
+| `LDL_COMPUTE_PROVIDER` | `module:Class` that `python -m lab.worker` uses to run jobs. Defaults to running the formula on the worker's own machine. |
 | `API_URL` | Where the web app proxies API calls. |
 
 ## Checks

@@ -1,6 +1,7 @@
 """Reviewed model templates. The registry owns the formula, the input bounds and the baseline; a browser only sends numbers.
 
-A challenge offers "Run model" only when its current protocol names a template here.
+A challenge offers "Run model" only when its current protocol names a template here. A template too heavy to run
+inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. None does yet.
 """
 from math import atan, degrees, isfinite
 
@@ -66,8 +67,8 @@ def describe(name):
     return t and dict(template=name, **{k: t[k] for k in ("title", "inputs", "baseline", "note")})
 
 
-def run(name, params):
-    """Validate params against the template and return [[baseline, variant], ...], one pair per case."""
+def check(name, params):
+    """Return the template if params fit it. Raise Invalid otherwise."""
     t = TEMPLATES[name]
     if set(params) != set(t["inputs"]):
         raise Invalid("This model takes exactly: " + ", ".join(t["inputs"]) + ".")
@@ -77,4 +78,10 @@ def run(name, params):
             raise Invalid(f"{spec['label']} must be a number.")
         if not spec["min"] <= v <= spec["max"]:
             raise Invalid(f"{spec['label']} must be between {spec['min']} and {spec['max']} {spec['unit']}.")
+    return t
+
+
+def run(name, params):
+    """Validate params against the template and return [[baseline, variant], ...], one pair per case."""
+    t = check(name, params)
     return [list(pair) for pair in zip(t["formula"](t["baseline"]), t["formula"](params))]

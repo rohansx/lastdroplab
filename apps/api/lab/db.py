@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import (JSON, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Table,
+from sqlalchemy import (JSON, BigInteger, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, MetaData, String, Table,
                         UniqueConstraint, create_engine, func, select)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -166,6 +166,26 @@ inbox = Table("inbox", metadata, Column("id", Integer, primary_key=True),
     Column("read", Boolean, nullable=False, default=False),
     Column("mailed", Boolean, nullable=False, default=False, server_default="0"), _at(),   # already in a digest
     UniqueConstraint("user", "event"))
+# Money is whole nanodollars: one dollar is 1_000_000_000.
+quotes = Table("quotes", metadata, _id(),
+    _fk("user", "users.id", nullable=False), _fk("challenge", "challenges.id", nullable=False),
+    _fk("protocol", "protocols.id", nullable=False),
+    Column("mode", String, nullable=False), Column("params", JSON, nullable=False),
+    Column("rates", String, nullable=False), Column("cap", BigInteger, nullable=False),
+    Column("expires", DateTime(timezone=True), nullable=False), _at())
+# One row is the reservation, the queue entry and the ledger line, so the three can never disagree.
+jobs = Table("jobs", metadata, _id(),
+    _fk("quote", "quotes.id", nullable=False, unique=True),        # a quote starts one job, however often it is sent
+    _fk("user", "users.id", nullable=False), _fk("challenge", "challenges.id", nullable=False),
+    _fk("protocol", "protocols.id", nullable=False), _fk("run", "runs.id"),
+    Column("mode", String, nullable=False), Column("params", JSON, nullable=False),
+    Column("state", String, nullable=False, default="queued", index=True),   # queued | running | uncertain | done | failed | cancelled
+    Column("day", String, nullable=False, index=True),             # UTC day the quota belongs to
+    Column("cap", BigInteger, nullable=False), Column("settled", BigInteger),   # null while the cap is still held
+    Column("counts", Boolean, nullable=False, default=True),       # false when nothing started or the platform failed
+    Column("cancel", Boolean, nullable=False, default=False),
+    Column("claim", String), Column("heartbeat", DateTime(timezone=True)),
+    Column("error", String, nullable=False, default=""), _at())
 events = Table("events", metadata, Column("id", Integer, primary_key=True),
     Column("name", String, nullable=False), Column("challenge", String, nullable=False, default=""),
     Column("visitor", String, nullable=False),                     # hashed; never a raw token or email

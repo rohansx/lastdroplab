@@ -41,6 +41,7 @@ docs/
 | `experiments` | Protocols, designs, revisions, evidence, runs, rankings |
 | `scoring` | Pure score calculation, no database |
 | `templates` | Reviewed models and allowed drawing scenes |
+| `compute`, `worker` | Quotes, limits and budget; and the separate process that runs, stops and settles jobs |
 | `review`, `discussion` | Publishing, decisions, reports, audit, comments |
 | `profiles`, `digest` | Notebook, profiles, credit, findings, numbers, update emails |
 | `storage`, `seed`, `db` | Files, demo data, tables and catalogue seeding |
@@ -50,12 +51,11 @@ docs/
 - **Seeding is safe to repeat.** Startup adds missing challenges and drawings. A revision from `revisions.json` applies only if the challenge is still on the version before it, so a reviewer's own change is never overwritten.
 - **Rate limits live in the database** with their own connection pool, so several API processes share them.
 - **The digest runs in its own process** and claims each update before mailing it, so nothing is sent twice.
+- **A compute job is one row.** It is the reservation, the queue entry and the ledger line, so they cannot disagree. An unsettled job counts at its full cap.
 - **Two lists must match:** drawing templates in `scene.ts` and in `templates.py`. The API's list decides.
 
 ## Planned paths
 
 | Path | Phase | Responsibility |
 |---|---|---|
-| `apps/api/lab/compute.py` | 5 | Quotes, quota, reservations |
-| `apps/worker/` | 5 | Queue, provider interface, fake provider |
 | private repository | 6 | The paid provider, budgets and reconciliation |

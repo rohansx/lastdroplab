@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from . import auth, challenges, discussion, experiments, profiles, review
+from . import auth, challenges, compute, discussion, experiments, profiles, review
 from .db import bootstrap
 
 logger = logging.getLogger("lab")
@@ -45,7 +45,7 @@ class BodyLimit:
 
 
 app = FastAPI(title="Last Drop Lab", lifespan=lifespan)
-for module in (auth, challenges, discussion, experiments, review, profiles):
+for module in (auth, challenges, discussion, experiments, compute, review, profiles):
     app.include_router(module.router)
 
 

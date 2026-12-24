@@ -9,7 +9,7 @@ Each phase ends with something a person can use, and with tests. The reasoning i
 | 2. Studio, manual path | Built, not yet tried by a newcomer |
 | 3. Cup model, the first adapter | Built |
 | 4. Research shelf | Built |
-| 5. Compute rules, offline | Not started |
+| 5. Compute rules, offline | Built, switched off |
 | 6. Paid compute pilot | Not started |
 | 7. AI planner | Not started |
 | 8. First cohort | Not started |
@@ -38,14 +38,14 @@ Built: `/research` with a summary of each study, how it was tested, what could b
 
 ## Phase 5: Compute rules, offline
 
-Everything except a real provider.
+Built, and switched off. No template needs a server yet, so the site shows no button for it.
 
-- Quotes bound to member, revision, mode, template build and rate version. They expire after five minutes, and any edit cancels them.
-- One transaction checks the daily count, allowance and active runs, then reserves. Money is held in whole nanodollars.
-- A separate worker with a database-backed queue: heartbeat, hard timeout, cancel, settle once.
-- A provider interface with a fake provider in this repository. The paid provider lives in the private one; see [open-source.md](open-source.md).
+- Quotes state the most a run can cost. They belong to one member, method, set of inputs, mode and rate version, last five minutes, and start one job however often they are sent.
+- One locked transaction checks the daily count, allowance, active runs and project budget, then reserves the full cap.
+- A separate worker with a heartbeat, a hard timeout, cancel, a sweeper for lost workers, and settlement that happens once.
+- A provider interface with a free local provider. The paid one belongs in the private repository; see [open-source.md](open-source.md).
 
-**Done when:** killing the worker mid-run leaves no ranked partial result, a duplicate callback does not double-charge, and two simultaneous requests cannot both take the last slot.
+Tests cover: a dead worker leaves no result, a late or repeated callback changes nothing, six simultaneous requests cannot share the last slot, and money stays held while a provider cannot confirm a stop.
 
 ## Phase 6: Paid compute pilot
 

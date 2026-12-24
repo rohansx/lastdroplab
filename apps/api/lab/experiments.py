@@ -304,6 +304,8 @@ def post_model_run(cid: str, data: ModelRun, conn: Db, user: Contributor) -> Row
     protocol = active_protocol(conn, cid)
     if not protocol or protocol["template"] not in templates.TEMPLATES:
         raise HTTPException(409, "This challenge has no reviewed model yet. Record a physical test instead.")
+    if templates.TEMPLATES[protocol["template"]].get("modes"):
+        raise HTTPException(409, "This model runs on a server. Ask for a quote first.")
     try:
         pairs = templates.run(protocol["template"], data.params)
     except templates.Invalid as problem:
