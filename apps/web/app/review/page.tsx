@@ -1,11 +1,12 @@
 "use client";
+import PlanList from "../../components/PlanList";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useRef } from "react";
-import { api, fmt, gain, message, when, type Challenge, type Run } from "../../lib/api";
+import { api, fmt, gain, message, when, type Challenge, type Plan, type Run } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
 type Report = { id: string; kind: string; target: string; reason: string; reporter_handle: string; excerpt: string; challenge: string };
-type Queue = { briefs: Challenge[]; runs: Run[]; reports: Report[] };
+type Queue = { briefs: (Challenge & { plan: Plan | null })[]; runs: Run[]; reports: Report[] };
 type Person = { id: string; handle: string; email: string; role: string; status: string };
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
 type Metrics = {
@@ -86,6 +87,7 @@ export default function Review() {
             <small>{b.category} · @{b.author_handle} · {when(b.created)}</small>
             <h3 style={{ marginTop: 8 }}><Link href={`/c/${b.id}`}>{b.title}</Link></h3>
             <p>{b.brief}</p>
+            <PlanList plan={b.plan} />
             {b.help_wanted && <p className="tag pending">Author asked for help defining the measurement</p>}
             <label>Measurement, with the unit in brackets
               <input defaultValue={b.metric} maxLength={100} placeholder="Leak (g)"
@@ -102,11 +104,23 @@ export default function Review() {
                 <option value="higher">Higher (more distance, longer life)</option>
               </select>
             </label>
+            <label>Score on
+              <select className="wide" defaultValue="mean"
+                onChange={(e) => setNotes({ ...notes, [`statistic-${b.id}`]: e.target.value })}>
+                <option value="mean">The mean of all pairs</option>
+                <option value="median">The median, so one odd trial counts less</option>
+              </select>
+            </label>
+            <label>Pairs needed to be ranked
+              <input type="number" min={1} max={20} defaultValue={3}
+                onChange={(e) => setNotes({ ...notes, [`pairs-${b.id}`]: e.target.value })} />
+            </label>
             {note(`brief-${b.id}`, "Reason, if you request changes")}
             <div className="row">
               <button type="button" className="orange" onClick={decide(`/review/challenges/${b.id}`, {
                 action: "publish", metric: notes[`metric-${b.id}`] ?? b.metric, method: notes[`method-${b.id}`] ?? b.method,
-                direction: notes[`direction-${b.id}`] ?? "lower" })}>
+                direction: notes[`direction-${b.id}`] ?? "lower", statistic: notes[`statistic-${b.id}`] ?? "mean",
+                min_pairs: Number(notes[`pairs-${b.id}`] || 3) })}>
                 Publish
               </button>
               <button type="button" onClick={decide(`/review/challenges/${b.id}`, { action: "request_changes", note: notes[`brief-${b.id}`] ?? "" })}>

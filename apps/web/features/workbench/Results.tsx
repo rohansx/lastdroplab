@@ -53,6 +53,8 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
         {run.statistic === "median" ? "Median" : "Mean"} {fmt(run.baseline)} → {fmt(run.variant)} {run.unit} over {run.pairs.length} paired trial{run.pairs.length === 1 ? "" : "s"} ·
         won {run.wins}, tied {run.ties}, lost {run.losses} ·
         spread {fmt(run.spread[0])} / {fmt(run.spread[1])} · method v{run.protocol_version}
+        {run.kind === "physical" && <> · {run.failed ? `${run.failed} failed attempt${run.failed === 1 ? "" : "s"}` : "no failed attempts reported"}</>}
+        {run.conditions && <><br />Conditions: {run.conditions}</>}
       </p>
       <details>
         <summary className="muted">Raw trials and notes</summary>

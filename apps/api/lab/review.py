@@ -2,7 +2,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Connection, func, select
 
 from .challenges import AUTHOR, active_protocol
@@ -42,6 +42,8 @@ def queue(conn: Db, user: Reviewer) -> Row:
 class BriefDecision(BaseModel):
     action: Literal["publish", "request_changes", "archive", "reopen"]
     note: text(600, 0) = ""
+    statistic: Literal["mean", "median"] = "mean"
+    min_pairs: int = Field(default=3, ge=1, le=20)
     metric: text(100, 0) = ""    # a reviewer can settle the measurement while publishing
     method: text(1200, 0) = ""
     direction: Literal["lower", "higher"] = "lower"
@@ -61,6 +63,8 @@ def decide_brief(cid: str, data: BriefDecision, conn: Db, user: Reviewer) -> Row
                       review_note="")
         if not active_protocol(conn, cid):
             conn.execute(protocols.insert().values(challenge=cid, version=1, direction=data.direction,
+                                                   statistic=data.statistic, min_pairs=data.min_pairs,
+                                                   constraints=(row["plan"] or {}).get("constraints", ""),
                                                    **protocol_defaults(metric, method)))
         message = f"Your brief “{row['title']}” is live."
     elif data.action == "request_changes":

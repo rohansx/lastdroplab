@@ -56,7 +56,6 @@ docs/
 
 | Path | Phase | Responsibility |
 |---|---|---|
-| `apps/web/features/studio/` | 2 | The plan form and template start |
 | `apps/api/lab/compute.py` | 5 | Quotes, quota, reservations |
 | `apps/worker/` | 5 | Queue, provider interface, fake provider |
 | private repository | 6 | The paid provider, budgets and reconciliation |

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Signal, VoteButton } from "../../components/Signals";
+import PlanList from "../../components/PlanList";
 import { api, message, num, pct } from "../../lib/api";
 import { useGate } from "../../lib/auth";
 import SketchFigure from "../sketch/SketchFigure";
@@ -98,6 +99,7 @@ export default function Brief({ item, go, reload }: PanelProps) {
           </>
         )}
       </dl>
+      <PlanList plan={item.plan} />
       {at >= 0 && (
         <div className="steps" aria-label={`Progress: ${stepLabel[at]}`}>
           {stepLabel.map((s, i) => <span key={s} className={i < at ? "done" : i === at ? "now" : ""}>{s}</span>)}

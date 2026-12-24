@@ -8,7 +8,7 @@ Two products share one experiment record. **Last Drop Lab** is the community: pe
 
 1. **Field Notes look.** An engineer's sketchbook in paper, ink and pen blue. Built.
 2. **Sketch Engine.** Every drawing comes from a small validated record, so the card, brief and result match. First version built.
-3. **Experiment Studio.** Describe a problem once and get a plan you can challenge. Partly built.
+3. **Experiment Studio.** Describe a problem once and get a plan you can challenge. The manual path is built; the AI planner is not.
 4. **Engine.** Quotes, quota, reservations and a worker that runs reviewed templates in isolated sandboxes. One in-process model is built; paid compute is not.
 5. **Research shelf.** Studies linked to challenges, with what could fail and what may be reused. Built, with three entries.
 

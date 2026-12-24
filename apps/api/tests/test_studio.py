@@ -125,3 +125,29 @@ def test_a_brief_can_carry_a_scene_or_none(maker):
     assert maker.get(f"{API}/challenges/{cid}").json()["scene"] == scene
     assert maker.patch(f"{API}/challenges/{cid}", json=dict(brief, scene=None)).status_code == 200
     assert maker.get(f"{API}/challenges/{cid}").json()["scene"] is None
+
+
+def test_plan_fields_are_optional_forked_and_reach_the_protocol(maker, other, reviewer):
+    brief = dict(title="Longest gliding envelope", category="Other", brief="Fold an envelope.", metric="Distance (m)")
+    assert maker.post(API + "/challenges", json=dict(brief, plan=dict(shell="rm"))).status_code == 422
+    assert maker.post(API + "/challenges", json=dict(brief, plan=dict(engine="x" * 401))).status_code == 422
+    blank = maker.post(API + "/challenges", json=dict(brief, plan=dict(engine=" "))).json()["id"]
+    assert maker.get(f"{API}/challenges/{blank}").json()["plan"] is None
+    cid = maker.post(API + "/challenges", json=dict(brief, plan=dict(constraints="One envelope, no tape"))).json()["id"]
+    maker.post(f"{API}/challenges/{cid}/submit")
+    reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="publish", direction="higher", statistic="median",
+                                                                        min_pairs=5))
+    live = other.get(f"{API}/challenges/{cid}").json()
+    assert live["protocol"]["constraints"] == "One envelope, no tape"
+    assert (live["protocol"]["statistic"], live["protocol"]["min_pairs"]) == ("median", 5)
+    fork = other.post(f"{API}/challenges/{cid}/fork").json()["id"]
+    assert other.get(f"{API}/challenges/{fork}").json()["plan"]["constraints"] == "One envelope, no tape"
+
+
+def test_failed_attempts_and_conditions_stay_with_the_run(maker):
+    body = dict(challenge_id="70", pairs=FLIGHT, notes="Hall")
+    assert maker.post(API + "/runs", json=dict(body, failed=-1)).status_code == 422
+    rid = maker.post(API + "/runs", json=dict(body, failed=2, conditions="Hand launch, 1.5 m high")).json()["id"]
+    run = maker.get(f"{API}/runs/{rid}").json()
+    assert (run["failed"], run["conditions"]) == (2, "Hand launch, 1.5 m high")
+    assert run["wins"] == 3                                   # reported beside the score, never mixed into it

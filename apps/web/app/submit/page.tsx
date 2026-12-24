@@ -2,15 +2,15 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { groups } from "../../lib/api";
 import SketchFigure from "../../features/sketch/SketchFigure";
 import { scene as newScene, TEMPLATES, validate, type Scene } from "../../features/sketch/scene";
-import { api, message, type ChallengeDetail } from "../../lib/api";
+import { api, groups, message, planFields, type ChallengeDetail, type Plan } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { starters } from "./starters";
 
 type Similar = { id: string; title: string; category: string };
-type Fields = { title: string; category: string; brief: string; metric: string; method: string; help_wanted: boolean; scene: Scene | null };
-const empty: Fields = { title: "", category: "Kitchen", brief: "", metric: "", method: "", help_wanted: false, scene: null };
+type Fields = { title: string; category: string; brief: string; metric: string; method: string; help_wanted: boolean; scene: Scene | null; plan: Partial<Plan> | null };
+const empty: Fields = { title: "", category: "Kitchen", brief: "", metric: "", method: "", help_wanted: false, scene: null, plan: null };
 // Drawings a creator can pick and adjust. The other templates are fixed figures for seeded challenges.
 const DRAWINGS = Object.entries(TEMPLATES).filter(([, t]) => Object.keys(t.params).length > 0);
 
@@ -69,6 +69,7 @@ export default function Submit() {
       setStatus({ error: message(e), saved: "", busy: false });
     }
   }
+  const untouched = !fields.metric && !fields.method && !Object.values(fields.plan ?? {}).some(Boolean);
   if (!user) return <p className="page muted">Checking your account…</p>;
   return (
     <div className="page">
@@ -101,6 +102,20 @@ export default function Submit() {
           <textarea required maxLength={1200} value={fields.brief} placeholder="Describe the problem and, if you have one, a design change to try."
             onChange={(e) => set({ brief: e.target.value })} />
         </label>
+        {untouched && (
+          <div className="callout">
+            <b>Start from a fair test.</b> Pick the closest one and change anything.
+            <div className="row" style={{ marginTop: 10 }}>
+              {starters.map((s) => (
+                <button key={s.label} type="button" className="mini"
+                  onClick={() => set({ metric: s.metric, method: s.method, plan: s.plan,
+                    scene: fields.scene ?? (s.scene ? newScene(s.scene, 1 + Math.floor(Math.random() * 9999)) : null) })}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <label>
           What should be measured? (optional)
           <input maxLength={100} value={fields.metric} placeholder="Leak (g): put the unit in brackets"
@@ -112,6 +127,17 @@ export default function Submit() {
           <textarea maxLength={1200} value={fields.method} placeholder="Equipment, steps and what to keep fixed."
             onChange={(e) => set({ method: e.target.value })} />
         </label>
+        <details style={{ marginBottom: 16 }}>
+          <summary className="label">Plan details (optional)</summary>
+          <p className="muted">Fill in what you know. A reviewer sees this and can help with the rest.</p>
+          {planFields.map(([key, label, hint]) => (
+            <label key={key}>
+              {label}
+              <textarea rows={2} maxLength={400} value={fields.plan?.[key] ?? ""} placeholder={hint}
+                onChange={(e) => set({ plan: { ...fields.plan, [key]: e.target.value } })} />
+            </label>
+          ))}
+        </details>
         <label>
           Drawing (optional)
           <select className="wide" value={fields.scene?.template ?? ""}

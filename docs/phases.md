@@ -6,7 +6,7 @@ Each phase ends with something a person can use, and with tests. The reasoning i
 |---|---|
 | 0. Community platform | Built |
 | 1. Field Notes look, logo, Sketch Engine | Built |
-| 2. Studio, manual path | Partly built |
+| 2. Studio, manual path | Built, not yet tried by a newcomer |
 | 3. Cup model, the first adapter | Built |
 | 4. Research shelf | Built |
 | 5. Compute rules, offline | Not started |
@@ -24,15 +24,9 @@ Built: the design across every page, self-hosted fonts, the approved logo and ic
 
 ## Phase 2: Studio, manual path
 
-Built: private drafts, forks that remember their parent, protocol versions, mean or median scoring with wins, ties and losses, the flight protocol, and an adjustable drawing on a brief.
+Built: private drafts, forks that remember their parent, protocol versions, mean or median scoring with wins, ties and losses, the flight protocol, and an adjustable drawing on a brief. The create form offers three fair tests to start from and eight optional plan fields. A reviewer sees the plan and sets the direction, statistic and number of pairs when publishing. Failed attempts and test conditions are recorded with each run and shown beside the score.
 
-Still to do:
-
-- The eight plan fields: engine, model, adjustable parameters, constraints, baseline, scoring, simulation method, physical verification. Only the first-time fields are required.
-- Starting from a template instead of a blank form.
-- Failed attempts and launch method recorded as fields rather than in the notes.
-
-**Done when:** a person with no help drafts a fair test from a template, and a second account can fork it.
+Still to check: watching a real newcomer do it without help.
 
 ## Phase 3: Cup model
 

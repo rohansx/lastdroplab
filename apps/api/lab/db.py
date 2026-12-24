@@ -74,6 +74,7 @@ challenges = Table("challenges", metadata, _id(),
     Column("sponsor", String, nullable=False, default="", server_default=""),      # disclosed on the brief; never ranks
     Column("sponsor_url", String, nullable=False, default="", server_default=""),
     Column("scene", JSON(none_as_null=True)),                                         # a validated Sketch Engine scene, or null
+    Column("plan", JSON(none_as_null=True)),                       # optional plan fields, see challenges.Plan
     _fk("parent", "challenges.id"),                                # forked from; votes and results are never inherited
     Column("published", DateTime(timezone=True)), _at())
 protocols = Table("protocols", metadata, _id(),
@@ -113,6 +114,8 @@ runs = Table("runs", metadata, _id(),
     Column("state", String, nullable=False, default="pending"),    # pending | accepted | rejected | conflict
     Column("review_note", String, nullable=False, default=""),
     Column("notes", String, nullable=False, default=""),
+    Column("failed", Integer, nullable=False, default=0, server_default="0"),          # attempts that gave no reading
+    Column("conditions", String, nullable=False, default="", server_default=""),       # how it was launched, poured, held
     Column("pairs", JSON, nullable=False),                         # [[baseline, variant], ...] as entered
     Column("params", JSON(none_as_null=True)),                                        # inputs of a server-computed model run; null otherwise
     Column("pairs_n", Integer, nullable=False, default=0),         # len(pairs), so SQL can apply min_pairs

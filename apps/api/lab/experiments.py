@@ -222,6 +222,8 @@ class NewRun(BaseModel):
     revision_id: str | None = None
     pairs: list[list[Any]] = Field(min_length=1, max_length=20)
     notes: text(1200)
+    failed: int = Field(default=0, ge=0, le=100)   # attempts that gave no reading; shown beside the score
+    conditions: text(300, 0) = ""
     kind: Literal["physical", "simulation", "illustration"] = "physical"
     evidence_ids: list[str] = Field(default_factory=list, max_length=6)
     repeat_of: str | None = None
@@ -282,7 +284,7 @@ def post_run(data: NewRun, conn: Db, user: Contributor) -> Row:
         raise HTTPException(422, "Evidence must be your own new uploads.")
     rid = conn.execute(runs.insert().values(
         challenge=data.challenge_id, protocol=protocol["id"], revision=data.revision_id, performer=user["id"],
-        repeat_of=data.repeat_of, kind=data.kind, notes=data.notes, pairs=data.pairs, pairs_n=len(data.pairs),
+        repeat_of=data.repeat_of, kind=data.kind, notes=data.notes, failed=data.failed, conditions=data.conditions, pairs=data.pairs, pairs_n=len(data.pairs),
         agrees=scoring.agrees(original["improvement"], score["improvement"], protocol["tolerance"]) if original else None,
         **{k: score[k] for k in ("baseline", "variant", "improvement", "percent")})).inserted_primary_key[0]
     if files:

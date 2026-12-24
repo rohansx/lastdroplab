@@ -21,8 +21,21 @@ export type Challenge = {
 export type ChallengeDetail = Challenge & {
   protocol: Protocol | null; muted: boolean; can: { edit: boolean; review: boolean; participate: boolean };
   parent: { id: string; title: string } | null;   // the brief this one was forked from
+  plan: Plan | null;
   model: Model | null;                             // set only when the current method has a reviewed model
 };
+export type Plan = Record<(typeof planFields)[number][0], string>;
+/** The plan a creator can fill in. Every field is optional. */
+export const planFields = [
+  ["constraints", "Keep fixed", "One A4 sheet, no glue, same thrower"],
+  ["baseline", "Compare against", "A plain dart fold, photographed before the test"],
+  ["adjustable", "What may change", "Wing fold position and launch angle"],
+  ["scoring", "How to score it", "Median distance of five pairs. Farther is better"],
+  ["verification", "How someone else checks it", "A second person folds their own and alternates five throws of each"],
+  ["engine", "What does the testing", "Real throws, a formula or a simulator"],
+  ["model", "The theory behind it", "The formula or idea, and where it stops working"],
+  ["simulation", "How a simulation would run", "Inputs, solver version and what it leaves out"],
+] as const;
 export type Model = {
   template: string; title: string; note: string; baseline: Record<string, number>;
   inputs: Record<string, { label: string; unit: string; min: number; max: number; step: number }>;
@@ -38,6 +51,7 @@ export type Run = {
   approach: string | null; protocol_version: number; unit: string; direction: "lower" | "higher";
   min_pairs: number; evidence: Evidence[]; ranked: boolean; spread: [number, number]; created: string;
   statistic: "mean" | "median"; wins: number; ties: number; losses: number;
+  failed: number; conditions: string;
   params: Record<string, number> | null;   // inputs of a server-computed model run
 };
 export type Ranking = { protocol_version: number; kind: Run["kind"]; current: boolean; run_ids: string[] };

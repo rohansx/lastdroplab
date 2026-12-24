@@ -3,7 +3,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import Connection, Table, and_, case, exists, func, literal, or_, select
 
 from .db import (CATEGORIES, PUBLIC, assets, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
@@ -93,6 +93,19 @@ def duplicates(conn: Db, title: str = "") -> list[Row]:
     return similar(conn, title)
 
 
+class Plan(BaseModel):
+    """The eight plan fields. All optional: an open question is worth saving before the details are known."""
+    model_config = ConfigDict(extra="forbid")
+    engine: text(400, 0) = ""
+    model: text(400, 0) = ""
+    adjustable: text(400, 0) = ""
+    constraints: text(400, 0) = ""
+    baseline: text(400, 0) = ""
+    scoring: text(400, 0) = ""
+    simulation: text(400, 0) = ""
+    verification: text(400, 0) = ""
+
+
 class Brief(BaseModel):
     title: text(100, 3)
     category: Category
@@ -100,7 +113,13 @@ class Brief(BaseModel):
     metric: text(100, 0) = ""
     method: text(1200, 0) = ""
     help_wanted: bool = False
+    plan: Plan | None = None
     scene: dict | None = None   # a Sketch Engine scene; drawings are never free-form markup
+
+    @field_validator("plan")
+    @classmethod
+    def blank_is_none(cls, plan):
+        return plan if plan and any(plan.model_dump().values()) else None
 
     @field_validator("scene", mode="before")
     @classmethod
@@ -158,7 +177,7 @@ def fork(cid: str, conn: Db, user: Contributor) -> Row:
     limit(user, "brief", 5, 86400)
     fid = conn.execute(challenges.insert().values(
         author=user["id"], status="draft", parent=cid, title=(source["title"][:92] + " · fork"),
-        **{k: source[k] for k in ("category", "metric", "brief", "method", "scene")})).inserted_primary_key[0]
+        **{k: source[k] for k in ("category", "metric", "brief", "method", "scene", "plan")})).inserted_primary_key[0]
     return dict(id=fid)
 
 
@@ -170,14 +189,14 @@ def active_protocol(conn: Connection, cid: str) -> Row | None:
 
 @router.get("/{cid}")
 def detail(cid: str, conn: Db, user: Viewer) -> Row:
-    get_challenge(conn, cid, user)
+    row = get_challenge(conn, cid, user)
     item = summaries(conn, user, select(*SUMMARY).where(challenges.c.id == cid))[0]
     muted = user and conn.scalar(select(follows.c.muted).where(follows.c.challenge == cid,
                                                                follows.c.user == user["id"]))
     protocol = active_protocol(conn, cid)
     parent = item["parent"] and conn.execute(select(challenges.c.id, challenges.c.title, challenges.c.status)
                                              .where(challenges.c.id == item["parent"])).mappings().first()
-    return dict(item, protocol=protocol, muted=bool(muted),
+    return dict(item, plan=row["plan"], protocol=protocol, muted=bool(muted),
                 parent=dict(id=parent["id"], title=parent["title"]) if parent and parent["status"] in PUBLIC else None,
                 model=templates.describe(protocol["template"]) if protocol and item["status"] in PUBLIC else None,
                 can=dict(edit=bool(user) and user["id"] == item["author"] and item["status"] == "draft",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { person, type Person } from "./helpers";
+import { evidence, person, reviewer, type Person } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -95,5 +95,53 @@ test.describe("studio: model, flight protocol, fork", () => {
     const ids = await page.locator("svg.sketch-svg [id]").evaluateAll((nodes) => nodes.map((n) => n.id));
     expect(ids.length).toBeGreaterThan(8);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test("a beginner starts from a fair test, and a second account forks the published plan", async ({ browser }) => {
+    const page = asha.page;
+    await page.goto("/submit");
+    await page.getByLabel("Title").fill("Longest gliding envelope");
+    await page.getByLabel("What goes wrong?").fill("Envelopes tumble. Can a fold make one glide?");
+    await page.getByRole("button", { name: "How far does it go?" }).click();
+    await expect(page.getByLabel(/What should be measured/)).toHaveValue("Distance (m)");
+    await expect(page.getByText("Start from a fair test.")).toHaveCount(0);   // never overwrites what is there
+    await page.getByText("Plan details (optional)").click();
+    await page.getByLabel("Keep fixed").fill("One envelope, no tape");
+    await page.getByRole("button", { name: /Submit for review/ }).click();
+    await expect(page).toHaveURL(/\/c\//);
+    const url = new URL(page.url()).pathname;
+
+    const editor = await reviewer(browser);
+    await editor.page.goto("/review");
+    const card = editor.page.locator(".desk-card").filter({ hasText: "Longest gliding envelope" });
+    await card.getByText("The creator’s plan").click();
+    await expect(card.getByText("One envelope, no tape")).toBeVisible();
+    await card.getByLabel("Better is").selectOption("higher");
+    await card.getByLabel("Score on").selectOption("median");
+    await card.getByRole("button", { name: "Publish" }).click();
+    await expect(card).toHaveCount(0);
+    await editor.context.close();
+
+    const other = ravi.page;
+    await other.goto(url);
+    await other.getByRole("button", { name: /Fork this brief/ }).click();
+    await expect(other).toHaveURL(/draft=/);
+    await other.getByText("Plan details (optional)").click();
+    await expect(other.getByLabel("Keep fixed")).toHaveValue("One envelope, no tape");
+
+    await other.goto(url + "/test");
+    await expect(other.getByText("One envelope, no tape")).toBeVisible();
+    await other.getByLabel("Failed attempts").fill("2");
+    await other.getByLabel(/Test conditions/).fill("Hand launch, still air");
+    for (const [i, [b, v]] of [[3, 4], [3, 5], [4, 5]].entries()) {
+      await other.getByLabel(`Trial ${i + 1} baseline`).fill(String(b));
+      await other.getByLabel(`Trial ${i + 1} your design`).fill(String(v));
+    }
+    await other.getByLabel("Notes").fill("Hallway.");
+    await other.locator('input[type="file"]').setInputFiles(evidence);
+    await other.getByRole("button", { name: /Post result/ }).click();
+    await expect(other.getByText(/Median 3 → 5 m over 3 paired trials/)).toBeVisible();
+    await expect(other.getByText(/2 failed attempts/)).toBeVisible();
+    await expect(other.getByText("Conditions: Hand launch, still air")).toBeVisible();
   });
 });

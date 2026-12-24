@@ -16,8 +16,8 @@ import type { PanelProps } from "./Workbench";
 const Viewer = dynamic(() => import("./Viewer"), { ssr: false, loading: () => <p className="muted">Loading 3D model…</p> });
 const HAS_MODEL = new Set(["1"]);   // ponytail: one hand-built scene; make this a challenge field with the second model.
 
-type Draft = { pairs: Pair[]; notes: string; kind: Run["kind"]; revision: string; angle: number };
-const blank: Draft = { pairs: [["", ""], ["", ""], ["", ""]], notes: "", kind: "physical", revision: "", angle: 18 };
+type Draft = { pairs: Pair[]; notes: string; failed: string; conditions: string; kind: Run["kind"]; revision: string; angle: number };
+const blank: Draft = { pairs: [["", ""], ["", ""], ["", ""]], notes: "", failed: "0", conditions: "", kind: "physical", revision: "", angle: 18 };
 const kinds: [Run["kind"], string][] = [
   ["physical", "Physical test · I built and measured it"],
   ["simulation", "Simulation · computed, not measured"],
@@ -100,6 +100,7 @@ export default function Test({ item, go, reload }: PanelProps) {
       }
       const run = await api<Run>("/runs", "POST", {
         challenge_id: item.id, pairs, notes: draft.notes, kind: draft.kind, evidence_ids,
+        ...(draft.kind === "physical" && { failed: Number(draft.failed), conditions: draft.conditions }),
         revision_id: draft.revision || null, repeat_of: original?.id ?? null, protocol_id: protocol!.id,
       });
       localStorage.removeItem(storageKey);
@@ -170,6 +171,21 @@ export default function Test({ item, go, reload }: PanelProps) {
         <p className="muted">
           Photos up to 8 MB, MP4 up to 50 MB. Location data is stripped. Files stay private until a reviewer accepts the run.
         </p>
+        {draft.kind === "physical" && (
+          <>
+            <label>
+              Failed attempts
+              <input type="number" min={0} max={100} step={1} required value={draft.failed}
+                onChange={(e) => patch({ failed: e.target.value })} />
+            </label>
+            <p className="muted">Tries that gave no reading, such as a crash or a spill. They are shown beside your score.</p>
+            <label>
+              Test conditions (optional)
+              <input maxLength={300} value={draft.conditions} placeholder="How it was launched, poured or held, and where"
+                onChange={(e) => patch({ conditions: e.target.value })} />
+            </label>
+          </>
+        )}
         <label>
           Notes
           <textarea required maxLength={1200} value={draft.notes} onChange={(e) => patch({ notes: e.target.value })}

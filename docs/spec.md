@@ -8,7 +8,7 @@ What the software does today. It replaces the proposal dated 23 December 2026; t
 |---|---|
 | `/` | Hero experiment, confirmed findings, results waiting for a repeat, latest results, and the board. Search, category, sort and view live in the URL. |
 | `/c/{id}/{station}` | `brief`, `test`, `results` or `discuss`. Unknown stations open the brief. `?run=`, `?comment=` and `?repeat=` point at one item. |
-| `/submit` | Create or edit a draft, with duplicate suggestions and an optional drawing. |
+| `/submit` | Create or edit a draft, with duplicate suggestions, fair tests to start from, eight optional plan fields and an optional drawing. |
 | `/me`, `/u/{handle}` | The private notebook, and a public profile showing published work only. |
 | `/research` | Outside studies, their doubts and reuse terms, each linked to a challenge. |
 | `/makers`, `/how` | Makers ranked by credit, and an explanation of the rules. |
@@ -31,6 +31,7 @@ A protocol fixes the metric, unit, direction, scale, method, constraints, minimu
 
 - Improvement = baseline − design when lower is better, reversed when higher is better.
 - A percentage needs a ratio scale and a baseline above zero. Decibels and Celsius show the difference only.
+- Failed attempts and test conditions are stored with the run and shown beside the score, never mixed into it.
 - Nothing is discarded or rounded before display. Wins, ties and losses are counted for every run.
 - Non-finite, missing and (on ratio scales) negative readings are rejected.
 - Rankings group by protocol version and evidence class. A physical run needs acceptance, enough pairs and approved evidence. Illustrations are never ranked.
