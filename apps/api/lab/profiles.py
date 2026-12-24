@@ -96,6 +96,29 @@ def stats(conn: Db) -> Row:
                 makers=conn.scalar(select(func.count()).select_from(users).where(users.c.status == "active")))
 
 
+@router.get("/findings")
+def findings(conn: Db) -> list[Row]:
+    """The newest confirmed results: the best original run on each replicated challenge that a different
+    maker repeated and agreed with. This is the lab's actual output, so the home page leads with it."""
+    out = []
+    recent = conn.execute(select(challenges.c.id, challenges.c.title).where(challenges.c.status == "replicated")
+                          .order_by(challenges.c.published.desc()).limit(3)).all()
+    for cid, title in recent:
+        rows = [r for r in shape_runs(conn, None, [runs.c.challenge == cid]) if r["ranked"] and r["kind"] == "physical"]
+        agreed: dict[str, list[str]] = {}
+        for r in rows:
+            if r["repeat_of"] and r["agrees"]:
+                agreed.setdefault(r["repeat_of"], []).append(r["performer"])
+        leads = [r for r in rows if r["id"] in agreed]
+        if not leads:
+            continue
+        lead = sorted(leads, key=lambda r: r["variant"], reverse=leads[0]["direction"] == "higher")[0]
+        out.append(dict(challenge=cid, title=title, design=lead["design_title"], performer=lead["performer"],
+                        improvement=lead["improvement"], percent=lead["percent"], unit=lead["unit"],
+                        direction=lead["direction"], repeated_by=agreed[lead["id"]]))
+    return out
+
+
 @router.get("/activity")
 def activity(conn: Db) -> list[Row]:
     """The latest public results, for the home page. Only reviewed runs appear."""

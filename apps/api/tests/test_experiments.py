@@ -178,6 +178,9 @@ def test_withdrawing_a_run_takes_its_repeats_and_the_replicated_badge_with_it(ma
     repeat = post_run(other, cid, revision_id=rev, repeat_of=original).json()["id"]
     assert accept(reviewer, repeat).json()["challenge_status"] == "replicated"
     assert round(guest.get(f"{C}/{cid}").json()["best_percent"], 1) == 36.4
+    finding = next(f for f in guest.get(API + "/findings").json() if f["challenge"] == cid)
+    assert (finding["design"], finding["performer"], finding["repeated_by"]) == ("Wider funnel", maker.handle, [other.handle])
+    assert finding["improvement"] == 4 and round(finding["percent"], 1) == 36.4
 
     report = guest_report = client("reporter").post(API + "/reports", json=dict(
         kind="run", target=original, reason="The photo shows a different kitchen."))
@@ -187,6 +190,7 @@ def test_withdrawing_a_run_takes_its_repeats_and_the_replicated_badge_with_it(ma
     assert guest.get(f"{C}/{cid}").json()["status"] == "open"
     assert guest.get(f"{C}/{cid}").json()["best_percent"] is None
     assert guest.get(f"{C}/{cid}/runs").json()["items"] == []
+    assert all(f["challenge"] != cid for f in guest.get(API + "/findings").json())   # a withdrawn finding is gone
 
 
 def test_a_run_against_an_outdated_method_is_refused(maker, reviewer):

@@ -9,6 +9,10 @@ type Win = {
   id: string; challenge: string; challenge_title: string; performer: string; improvement: number;
   percent: number | null; unit: string; direction: "lower" | "higher"; repeat_of: string | null; agrees: boolean | null; created: string;
 };
+type Finding = {
+  challenge: string; title: string; design: string | null; performer: string; improvement: number;
+  percent: number | null; unit: string; direction: "lower" | "higher"; repeated_by: string[];
+};
 type Stats = { challenges: number; testing: number; replicated: number; runs: number; makers: number };
 
 export default function Home() {
@@ -16,9 +20,11 @@ export default function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [wins, setWins] = useState<Win[]>([]);
   const [waiting, setWaiting] = useState<Challenge[]>([]);
+  const [found, setFound] = useState<Finding[]>([]);
   useEffect(() => {
     api<Stats>("/stats").then(setStats).catch(() => setStats(null));   // decorative: the page works without it
     api<Win[]>("/activity").then(setWins).catch(() => setWins([]));
+    api<Finding[]>("/findings").then(setFound).catch(() => setFound([]));
     api<{ items: Challenge[] }>("/challenges?status=testing&sort=replication&size=3")
       .then((page) => setWaiting(page.items)).catch(() => setWaiting([]));
   }, []);
@@ -52,6 +58,20 @@ export default function Home() {
           <div><b>{stats.runs}</b><small>Results on record</small></div>
           <div><b>{stats.challenges}</b><small>Open challenges</small></div>
         </div>
+      )}
+      {found.length > 0 && (
+        <section aria-label="Confirmed findings" style={{ marginBottom: 34 }}>
+          <h3 style={{ margin: "0 0 4px" }}>Confirmed by the lab</h3>
+          <p className="muted" style={{ marginTop: 0 }}>Measured by one maker, rebuilt and measured again by another.</p>
+          {found.map((f) => (
+            <div key={f.challenge} className="callout" style={{ marginBottom: 10 }}>
+              <b>{f.title}:</b> {f.design ?? "a quick comparison"}, {gain(f).text}{gain(f).percent && ` (${gain(f).percent})`}.{" "}
+              Measured by <Link href={`/u/${f.performer}`}>@{f.performer}</Link>, repeated by{" "}
+              {f.repeated_by.map((h, i) => <span key={h}>{i > 0 && ", "}<Link href={`/u/${h}`}>@{h}</Link></span>)}.{" "}
+              <Link href={`/c/${f.challenge}/results`}>Read the case study →</Link>
+            </div>
+          ))}
+        </section>
       )}
       {waiting.length > 0 && (
         <section aria-label="Needs a repeat" style={{ marginBottom: 34 }}>
