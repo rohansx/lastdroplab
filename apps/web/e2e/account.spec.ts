@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { person } from "./helpers";
+import { person, signUpInUi } from "./helpers";
 
 /** The newest emailed link of one kind for an address, read from the test-only outbox. */
 async function emailedLink(request: APIRequestContext, to: string, kind: "verify" | "reset") {
@@ -100,4 +100,25 @@ test("unseen updates arrive as one email, and its link stops the emails in one c
   await maker.page.reload();
   await expect(toggle).toBeChecked();
   await Promise.all([maker, friend].map((p) => p.context.close()));
+});
+
+test("a maker's shared link tells them when a friend joins through it", async ({ browser, page: friend }) => {
+  const sharer = await person(browser, "sharer");
+  await sharer.context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await sharer.page.goto("/c/38");
+  await sharer.page.getByRole("button", { name: /Share$/ }).first().click();
+  const copied: string = await sharer.page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(`/c/38?from=${sharer.handle}`);
+
+  const link = new URL(copied.match(/https?:\/\/\S+/)![0]);
+  await friend.goto(link.pathname + link.search);
+  await expect(friend.getByRole("heading", { name: /./ }).first()).toBeVisible();
+  await friend.goto("/login");                                 // later, from a different page
+  const joined = await signUpInUi(friend, "invited");
+  await expect(friend.getByRole("link", { name: /My lab/ })).toBeVisible();
+
+  await sharer.page.goto("/me");
+  await expect(sharer.page.getByText(`@${joined} joined from your link.`)).toBeVisible();
+  await expect(sharer.page.getByText("1 maker joined from your links")).toBeVisible();
+  await sharer.context.close();
 });

@@ -47,7 +47,8 @@ users = Table("users", metadata, _id(),
     Column("status", String, nullable=False, default="active"),   # active | suspended
     Column("bio", String, nullable=False, default=""),
     Column("verified", Boolean, nullable=False, default=False),   # the email address was confirmed
-    Column("email_updates", Boolean, nullable=False, default=True, server_default="1"), _at())   # digest opt-out
+    Column("email_updates", Boolean, nullable=False, default=True, server_default="1"),   # digest opt-out
+    Column("invited_by", String, index=True), _at())             # user id whose shared link brought them in
 tokens = Table("tokens", metadata,
     Column("token", String, primary_key=True),                     # sha256 of the emailed value
     _fk("user", "users.id", nullable=False, index=True),

@@ -29,6 +29,7 @@ def my_lab(conn: Db, user: Member) -> Row:
                                .where(challenges.c.id.in_([r["challenge"] for r in my_runs]))).all())
     return dict(briefs=mine, saved=flagged(conn, user, saves), following=flagged(conn, user, follows),
                 voted=flagged(conn, user, votes),
+                invited=conn.scalar(select(func.count()).select_from(users).where(users.c.invited_by == user["id"])),
                 runs=[dict(r, challenge_title=titles.get(r["challenge"], "")) for r in my_runs])
 
 
@@ -141,6 +142,8 @@ def metrics(conn: Db, user: Reviewer) -> Row:
         select(runs.c.performer).group_by(runs.c.performer).having(func.count() > 1).subquery()))
     return dict(brief_opened=opened, test_started=started, run_submitted=submitted, repeat_accepted=repeats,
                 report_resolved=logged("report.%"), returning_makers=returning,
+                invited_signups=conn.scalar(select(func.count()).select_from(users).where(
+                    users.c.created >= since, users.c.invited_by.is_not(None))),
                 unresolved_reports=conn.scalar(select(func.count()).select_from(reports)
                                                .where(reports.c.state == "open")),
                 brief_to_test=round(100 * started / opened) if opened else None)

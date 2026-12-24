@@ -10,7 +10,7 @@ type Person = { id: string; handle: string; email: string; role: string; status:
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
 type Metrics = {
   brief_opened: number; test_started: number; run_submitted: number; repeat_accepted: number; report_resolved: number;
-  returning_makers: number; unresolved_reports: number; brief_to_test: number | null;
+  returning_makers: number; invited_signups: number; unresolved_reports: number; brief_to_test: number | null;
 };
 const tabs = ["Briefs", "Runs", "Reports", "People", "History", "Numbers"] as const;
 
@@ -219,6 +219,7 @@ export default function Review() {
               <div><b>{metrics.test_started}</b><small>Tests started</small></div>
               <div><b>{metrics.returning_makers}</b><small>Returning makers</small></div>
               <div><b>{metrics.report_resolved}</b><small>Reports resolved</small></div>
+              <div><b>{metrics.invited_signups}</b><small>Joined from a shared link</small></div>
             </div>
           </>
         )}

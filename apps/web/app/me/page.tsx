@@ -7,7 +7,7 @@ import RunLine from "../../components/RunLine";
 import { api, message, when, type Challenge, type Note, type Run, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
-type Lab = { briefs: Challenge[]; saved: Challenge[]; following: Challenge[]; voted: Challenge[]; runs: Run[] };
+type Lab = { briefs: Challenge[]; saved: Challenge[]; following: Challenge[]; voted: Challenge[]; runs: Run[]; invited: number };
 
 export default function MyLab() {
   const router = useRouter();
@@ -69,7 +69,10 @@ export default function MyLab() {
           </div>
         </div>
         <h2 style={{ margin: "12px 0 6px" }}>My lab</h2>
-        <p>@{user.handle}{user.role !== "member" && <> · <span className="tag">{user.role}</span></>}</p>
+        <p>
+          @{user.handle}{user.role !== "member" && <> · <span className="tag">{user.role}</span></>}
+          {lab && lab.invited > 0 && <> · {lab.invited} {lab.invited === 1 ? "maker" : "makers"} joined from your links</>}
+        </p>
         {!user.verified && (
           <div className="callout warm">
             <b>Confirm your email.</b>{" "}

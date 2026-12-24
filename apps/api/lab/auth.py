@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from . import mail
-from .db import TESTING, sessions, tokens, users
+from .db import TESTING, inbox, insert_ignore, sessions, tokens, users
 from .deps import COOKIE, REQUIRE_VERIFIED, Db, Member, Row, Viewer, client, digest, limit, now, text
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -44,6 +44,7 @@ class Credentials(BaseModel):
 
 class Signup(Credentials):
     handle: text(24, 3)
+    invited_by: text(24, 0) = ""   # handle from the shared link that brought them here, if any
 
 
 def public(user: Row) -> Row:
@@ -110,10 +111,15 @@ def signup(data: Signup, conn: Db, response: Response, request: Request, tasks: 
     # When addresses must be confirmed, the grant waits for the confirmation (see `verify`).
     role = "admin" if ADMIN_EMAIL and email == ADMIN_EMAIL and no_admin and not REQUIRE_VERIFIED else "member"
     try:
-        uid = conn.execute(users.insert().values(email=email, handle=handle, role=role,
+        inviter = data.invited_by and conn.scalar(select(users.c.id).where(
+            users.c.handle == data.invited_by.lower(), users.c.status == "active"))
+        uid = conn.execute(users.insert().values(email=email, handle=handle, role=role, invited_by=inviter or None,
                                                  pw=hash_password(data.password))).inserted_primary_key[0]
     except IntegrityError:
         raise HTTPException(409, "That email or handle is already in use.")
+    if inviter:   # credit is still earned only by measured work; this just says thank you
+        insert_ignore(conn, inbox, user=inviter, event=f"invite:{uid}", text=f"@{handle} joined from your link.",
+                      link=f"/u/{handle}")
     start_session(conn, response, uid)
     send_verification(conn, tasks, uid, email)
     return public(dict(id=uid, handle=handle, role=role, bio="", verified=False, email_updates=True))

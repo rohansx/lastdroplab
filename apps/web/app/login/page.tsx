@@ -38,7 +38,8 @@ export default function Login() {
     setBusy(true);
     setError("");
     try {
-      const data = Object.fromEntries(new FormData(e.currentTarget));
+      const data: Record<string, FormDataEntryValue> = Object.fromEntries(new FormData(e.currentTarget));
+      if (joining) data.invited_by = localStorage.getItem("ldl.from") ?? "";
       setUser(await api<User>(joining ? "/auth/signup" : "/auth/login", "POST", data));
     } catch (e) {
       setError(message(e));

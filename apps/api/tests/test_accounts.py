@@ -223,3 +223,24 @@ def test_digest_mails_unseen_updates_once_to_confirmed_makers_who_can_unsubscrib
     with db.engine.begin() as conn:
         conn.execute(db.inbox.insert().values(user=keen.uid, event="digest-later", text="Later", link="/c/1"))
     assert digest.run() == 0
+
+
+def test_joining_from_a_shared_link_thanks_the_sharer_and_is_counted(reviewer, guest):
+    sharer = client("sharer")
+
+    def join(handle, invited_by):
+        c = TestClient(app)
+        r = c.post(API + "/auth/signup", json=dict(email=f"{handle}@lab.test", handle=handle, password="correct horse",
+                                                   invited_by=invited_by))
+        assert r.status_code == 201
+        return c
+
+    before = reviewer.get(API + "/review/metrics").json()["invited_signups"]
+    join("brought1", sharer.handle.upper())                              # handles are case-insensitive
+    join("brought2", "nobody-by-this-name")                              # an unknown handle is simply ignored
+    assert sharer.get(API + "/me/lab").json()["invited"] == 1
+    notes = [n["text"] for n in sharer.get(API + "/me/inbox").json()["items"]]
+    assert notes == ["@brought1 joined from your link."]
+    assert reviewer.get(API + "/review/metrics").json()["invited_signups"] == before + 1
+    board = {m["handle"]: m["score"] for m in guest.get(API + "/leaderboard").json()}
+    assert sharer.handle not in board                                    # inviting earns thanks, never credit

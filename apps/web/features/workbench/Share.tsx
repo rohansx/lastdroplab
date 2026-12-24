@@ -1,12 +1,14 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { api, message } from "../../lib/api";
-import { useGate } from "../../lib/auth";
+import { useAuth, useGate } from "../../lib/auth";
 
 /** Share a challenge or a result. Uses the device share sheet where there is one, otherwise copies the link. */
 export function Share({ path, text, label = "Share" }: { path: string; text: string; label?: string }) {
   const [done, setDone] = useState("");
-  const url = () => window.location.origin + path;
+  const { user } = useAuth();
+  // A signed-in maker's links carry their handle, so they hear when someone joins through one.
+  const url = () => window.location.origin + path + (user ? `${path.includes("?") ? "&" : "?"}from=${user.handle}` : "");
   async function share() {
     try {
       if (navigator.share) await navigator.share({ text, url: url() });

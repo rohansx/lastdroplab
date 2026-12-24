@@ -10,6 +10,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    // Remember whose shared link brought this visitor, for the thank-you if they sign up.
+    const from = new URLSearchParams(window.location.search).get("from");
+    if (from && /^[\w-]{3,24}$/.test(from)) localStorage.setItem("ldl.from", from);
     api<User | null>("/auth/me")
       .then(setUser)
       .catch(() => setUser(null))
