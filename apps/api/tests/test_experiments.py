@@ -181,6 +181,8 @@ def test_withdrawing_a_run_takes_its_repeats_and_the_replicated_badge_with_it(ma
     finding = next(f for f in guest.get(API + "/findings").json() if f["challenge"] == cid)
     assert (finding["design"], finding["performer"], finding["repeated_by"]) == ("Wider funnel", maker.handle, [other.handle])
     assert finding["improvement"] == 4 and round(finding["percent"], 1) == 36.4
+    assert guest.get(API + "/findings", params=dict(challenge=cid)).json() == [finding]
+    assert guest.get(API + "/findings", params=dict(challenge="23")).json() == []          # not confirmed: nothing to claim
 
     report = guest_report = client("reporter").post(API + "/reports", json=dict(
         kind="run", target=original, reason="The photo shows a different kitchen."))

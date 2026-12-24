@@ -14,5 +14,13 @@ async function read<T>(path: string): Promise<T | null> {
 
 export const fetchChallenge = (id: string) => read<ChallengeDetail>(`/challenges/${encodeURIComponent(id)}`);
 
+export type Finding = {
+  design: string | null; performer: string; improvement: number; percent: number | null; unit: string;
+  direction: "lower" | "higher"; repeated_by: string[];
+};
+/** The confirmed result on a replicated challenge, or null when there is none. */
+export const fetchFinding = async (id: string) =>
+  (await read<Finding[]>(`/findings?challenge=${encodeURIComponent(id)}`))?.[0] ?? null;
+
 export type MakerCard = { handle: string; bio: string; results: number; repeats: number };
 export const fetchMaker = (handle: string) => read<MakerCard>(`/users/${encodeURIComponent(handle)}`);

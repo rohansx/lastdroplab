@@ -97,11 +97,12 @@ def stats(conn: Db) -> Row:
 
 
 @router.get("/findings")
-def findings(conn: Db) -> list[Row]:
+def findings(conn: Db, challenge: str | None = None) -> list[Row]:
     """The newest confirmed results: the best original run on each replicated challenge that a different
     maker repeated and agreed with. This is the lab's actual output, so the home page leads with it."""
     out = []
-    recent = conn.execute(select(challenges.c.id, challenges.c.title).where(challenges.c.status == "replicated")
+    which = (challenges.c.id == challenge,) if challenge else ()   # one challenge, for its share text
+    recent = conn.execute(select(challenges.c.id, challenges.c.title).where(challenges.c.status == "replicated", *which)
                           .order_by(challenges.c.published.desc()).limit(3)).all()
     for cid, title in recent:
         rows = [r for r in shape_runs(conn, None, [runs.c.challenge == cid]) if r["ranked"] and r["kind"] == "physical"]

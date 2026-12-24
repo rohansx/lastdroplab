@@ -81,6 +81,10 @@ test.describe("result, review, repeat, replicated", () => {
     await expect(study).toContainText("4 g less (36.4%)");
     await expect(study).toContainText(`Measured by @${asha.handle}, repeated by @${ravi.handle}`);
     await expect(study.getByRole("button", { name: /Share the finding/ })).toBeVisible();
+    // Shared links to a confirmed challenge preview the finding itself.
+    await page.goto(`/c/${challenge}`);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content",
+      new RegExp(`^Confirmed: .*4 g less \\(36\\.4%\\)\\. Measured by @${asha.handle}, repeated by @${ravi.handle}\\.`));
     // The home page leads with the confirmed finding and links to its case study.
     await page.goto("/");
     const finding = page.getByRole("region", { name: "Confirmed findings" }).locator(".callout", { hasText: `@${asha.handle}` });
