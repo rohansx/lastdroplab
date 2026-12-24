@@ -44,8 +44,13 @@ export type Proposal = Omit<Starter, "label" | "key"> & {
 };
 export type Model = {
   template: string; title: string; note: string; baseline: Record<string, number>;
+  engines: string;       // the physics engines that simulate it, or "" for a formula
+  modes: string[];       // server run sizes; empty when it runs at once
+  available: boolean;    // false while this site has server runs switched off
   inputs: Record<string, { label: string; unit: string; min: number; max: number; step: number }>;
 };
+export type Quote = { id: string | null; cached_run: string | null; cap: number; max_seconds: number; runs_left: number };
+export type Job = { id: string; state: "queued" | "running" | "uncertain" | "done" | "failed" | "cancelled"; run: string | null; error: string };
 export type Page = { items: Challenge[]; total: number; next_cursor: number | null };
 export type Evidence = { id: string; mime: string; name: string; state: string };
 export type Run = {

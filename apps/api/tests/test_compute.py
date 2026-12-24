@@ -1,4 +1,5 @@
 """Server runs: quotes, limits and a worker that survives failures. The provider here is a stand-in; nothing is paid for."""
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -245,3 +246,38 @@ def test_the_local_provider_runs_the_formula(maker):
     jid = begin(maker)
     worker.execute(worker.load_provider(), worker.claim(), pause=0)
     assert job(jid)["state"] == "done" and round(results(maker)[0]["variant"], 2) == 25.03
+
+
+def simulate(c, monkeypatch, command):
+    monkeypatch.setenv("LDL_ENGINE", command)
+    q = c.post(f"{API}/challenges/74/quotes", json=dict(params=dict(corner_mm=5), mode="quick", fresh=True)).json()
+    c.post(f"{API}/quotes/{q['id']}/start")
+    claimed = worker.claim()
+    worker.execute(worker.Local(), claimed, pause=0)
+    return c.get(f"{API}/jobs/{claimed['id']}").json()
+
+
+def test_a_simulation_names_its_engines_and_never_falls_back_to_the_formula(maker, guest, monkeypatch, tmp_path):
+    missing = simulate(maker, monkeypatch, "")
+    assert missing["state"] == "failed" and "not installed" in missing["error"] and not results(maker)
+    (tmp_path / "engine.py").write_text(
+        "import json, sys; json.load(sys.stdin); print(json.dumps(dict(pairs=[[8.28, 6.21]] * 3, detail='Rapier and MuJoCo agree.')))")
+    done = simulate(maker, monkeypatch, f"{sys.executable} {tmp_path / 'engine.py'}")
+    run = guest.get(f"{API}/runs/{done['run']}").json()
+    assert (run["kind"], round(run["improvement"], 2)) == ("simulation", 2.07) and "Rapier and MuJoCo agree." in run["notes"]
+    (tmp_path / "engine.py").write_text("""print('{"error": "The two engines disagree."}')""")
+    assert simulate(maker, monkeypatch, f"{sys.executable} {tmp_path / 'engine.py'}")["error"] == "The two engines disagree."
+
+
+def test_a_challenge_says_whether_its_simulation_can_run(guest, monkeypatch):
+    model = guest.get(f"{API}/challenges/14").json()["model"]
+    assert (model["template"], model["modes"], model["engines"], model["available"]) == (
+        "speed-bump/1", ["quick"], "Rapier and MuJoCo", True)
+    monkeypatch.setattr(compute, "DAILY_BUDGET", 0)
+    assert guest.get(f"{API}/challenges/14").json()["model"]["available"] is False
+
+
+def test_known_answers():
+    assert [round(v, 2) for v in templates._square_wheel(dict(corner_mm=0))] == [8.28, 10.36, 12.43]
+    assert [round(v, 2) for v in templates._speed_bump(dict(width_mm=120))] == [10, 12.47, 17.77]
+    assert [round(v, 2) for v in templates._speed_bump(dict(width_mm=300))] == [10, 10, 10]    # long enough to keep the wheel down

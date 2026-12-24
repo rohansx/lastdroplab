@@ -191,6 +191,12 @@ def active_protocol(conn: Connection, cid: str) -> Row | None:
     return dict(row) if row else None
 
 
+def model(name: str) -> Row | None:
+    from . import compute   # it imports this module
+    found = templates.describe(name)
+    return found and dict(found, available=not found["modes"] or bool(compute.DAILY_BUDGET and compute.TOTAL_BUDGET))
+
+
 @router.get("/{cid}")
 def detail(cid: str, conn: Db, user: Viewer) -> Row:
     row = get_challenge(conn, cid, user)
@@ -205,7 +211,7 @@ def detail(cid: str, conn: Db, user: Viewer) -> Row:
     return dict(item, plan=row["plan"], protocol=protocol, muted=bool(muted),
                 merged=dict(id=merged["id"], title=merged["title"]) if merged and merged["status"] in PUBLIC else None,
                 parent=dict(id=parent["id"], title=parent["title"]) if parent and parent["status"] in PUBLIC else None,
-                model=templates.describe(protocol["template"]) if protocol and item["status"] in PUBLIC else None,
+                model=model(protocol["template"]) if protocol and item["status"] in PUBLIC else None,
                 can=dict(edit=bool(user) and user["id"] == item["author"] and item["status"] == "draft",
                          review=is_reviewer(user), participate=item["status"] in PUBLIC))
 
