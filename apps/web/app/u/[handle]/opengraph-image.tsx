@@ -10,8 +10,8 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
   const { handle } = await params;
   const maker = await fetchMaker(handle);
   const tile = (value: number, label: string, dark = false) => (
-    <div style={{ display: "flex", flexDirection: "column", background: dark ? "#192321" : "#ffffff", color: dark ? "#faf9f3" : "#192321",
-      border: "2px solid #192321", borderRadius: 20, padding: "22px 30px", marginRight: 22, minWidth: 300 }}>
+    <div style={{ display: "flex", flexDirection: "column", background: dark ? "#222723" : "#ffffff", color: dark ? "#f8f6ef" : "#222723",
+      border: "2px solid #222723", borderRadius: 20, padding: "22px 30px", marginRight: 22, minWidth: 300 }}>
       <div style={{ display: "flex", fontSize: 84, fontWeight: 700, letterSpacing: -3 }}>{value}</div>
       <div style={{ display: "flex", fontSize: 24, letterSpacing: 2, textTransform: "uppercase" }}>{label}</div>
     </div>
@@ -19,11 +19,11 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between",
-        background: "#faf9f3", color: "#192321", padding: 64, fontFamily: "sans-serif",
+        background: "#f8f6ef", color: "#222723", padding: 64, fontFamily: "sans-serif",
         backgroundImage: "linear-gradient(#7297ac22 2px, transparent 2px), linear-gradient(90deg, #7297ac22 2px, transparent 2px)",
         backgroundSize: "48px 48px" }}>
         <div style={{ display: "flex", alignItems: "center", fontSize: 40, fontWeight: 700, letterSpacing: -2 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 44, background: "#ff602c", marginRight: 16 }} />
+          <div style={{ width: 44, height: 44, borderRadius: 44, background: "#214ac3", marginRight: 16 }} />
           Last Drop Lab
         </div>
         <div style={{ display: "flex", fontSize: 108, fontWeight: 700, letterSpacing: -5 }}>
@@ -34,7 +34,7 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
             {maker && tile(maker.repeats, "Independent repeats", true)}
             {maker && tile(maker.results, "Accepted results")}
           </div>
-          <div style={{ display: "flex", background: "#ff602c", borderRadius: 16, padding: "16px 26px", fontSize: 34, fontWeight: 700 }}>
+          <div style={{ display: "flex", background: "#214ac3", borderRadius: 16, padding: "16px 26px", fontSize: 34, fontWeight: 700 }}>
             Join the lab ↗
           </div>
         </div>

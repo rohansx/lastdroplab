@@ -2,6 +2,7 @@ export type User = {
   id: string; handle: string; role: "member" | "reviewer" | "admin"; bio: string;
   verified: boolean; email_updates: boolean; must_verify: boolean;   // must_verify: this site requires a confirmed email to contribute
 };
+export const groups = ["Kitchen", "Bathroom", "Home", "Outdoors", "Other"];
 export type Status = "draft" | "submitted" | "open" | "testing" | "replicated" | "archived";
 export type Protocol = {
   id: string; version: number; metric: string; unit: string; direction: "lower" | "higher";
@@ -15,6 +16,7 @@ export type Challenge = {
   created: string; author_handle: string | null; votes: number; comments: number; runs: number;
   best_percent: number | null; voted: boolean; saved: boolean; following: boolean;
   sponsor: string; sponsor_url: string;   // a disclosed label only; never affects ranking
+  scene: unknown;                          // a Sketch Engine scene or null; validate before drawing
 };
 export type ChallengeDetail = Challenge & {
   protocol: Protocol | null; muted: boolean; can: { edit: boolean; review: boolean; participate: boolean };

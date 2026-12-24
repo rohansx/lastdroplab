@@ -16,12 +16,12 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between",
-        background: "#faf9f3", color: "#192321", padding: 64, fontFamily: "sans-serif",
+        background: "#f8f6ef", color: "#222723", padding: 64, fontFamily: "sans-serif",
         backgroundImage: "linear-gradient(#7297ac22 2px, transparent 2px), linear-gradient(90deg, #7297ac22 2px, transparent 2px)",
         backgroundSize: "48px 48px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", fontSize: 40, fontWeight: 700, letterSpacing: -2 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 44, background: "#ff602c", marginRight: 16 }} />
+            <div style={{ width: 44, height: 44, borderRadius: 44, background: "#214ac3", marginRight: 16 }} />
             Last Drop Lab
           </div>
           {item && (
@@ -38,7 +38,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <div style={{ display: "flex", background: won ? "#b9e4cc" : "#e1edf6", borderRadius: 16, padding: "16px 26px", fontSize: 36, fontWeight: 700 }}>
             {won ?? (item ? status[item.status] ?? "Everyday experiments" : "Everyday experiments")}
           </div>
-          <div style={{ display: "flex", background: "#ff602c", borderRadius: 16, padding: "16px 26px", fontSize: 36, fontWeight: 700 }}>
+          <div style={{ display: "flex", background: "#214ac3", borderRadius: 16, padding: "16px 26px", fontSize: 36, fontWeight: 700 }}>
             Can you repeat it? ↗
           </div>
         </div>

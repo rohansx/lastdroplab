@@ -35,7 +35,7 @@ export default function How() {
         <p>An upvote asks us to work on a problem. Following sends you updates. Saving is a private bookmark. None of them change a measured score.</p>
         <p>
           <Link href="/#board" className="btn orange">Pick a challenge →</Link>{" "}
-          <Link href="/submit" className="btn">Submit a problem</Link>
+          <Link href="/submit" className="btn">Create experiment</Link>
         </p>
       </div>
     </div>

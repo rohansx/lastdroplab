@@ -2,13 +2,17 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { groups } from "../../components/Art";
+import { groups } from "../../lib/api";
+import SketchFigure from "../../features/sketch/SketchFigure";
+import { scene as newScene, TEMPLATES, validate, type Scene } from "../../features/sketch/scene";
 import { api, message, type ChallengeDetail } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
 type Similar = { id: string; title: string; category: string };
-type Fields = { title: string; category: string; brief: string; metric: string; method: string; help_wanted: boolean };
-const empty: Fields = { title: "", category: "Kitchen", brief: "", metric: "", method: "", help_wanted: false };
+type Fields = { title: string; category: string; brief: string; metric: string; method: string; help_wanted: boolean; scene: Scene | null };
+const empty: Fields = { title: "", category: "Kitchen", brief: "", metric: "", method: "", help_wanted: false, scene: null };
+// Drawings a creator can pick and adjust. The other templates are fixed figures for seeded challenges.
+const DRAWINGS = Object.entries(TEMPLATES).filter(([, t]) => Object.keys(t.params).length > 0);
 
 export default function Submit() {
   const router = useRouter();
@@ -24,7 +28,7 @@ export default function Submit() {
   useEffect(() => {
     if (ready && !user) router.replace("/login?next=" + encodeURIComponent("/submit" + (draftId ? `?draft=${draftId}` : "")));
   }, [ready, user, router, draftId]);
-  // "Submit a problem" from an open draft is a fresh form, never an edit of that draft.
+  // "Create experiment" from an open draft is a fresh form, never an edit of that draft.
   useEffect(() => {
     setId(draftId);
     if (!draftId) { setFields(empty); setNote(""); }
@@ -32,7 +36,7 @@ export default function Submit() {
   useEffect(() => {
     if (!draftId || !user) return;
     api<ChallengeDetail>(`/challenges/${draftId}`)
-      .then((c) => { setFields({ ...empty, ...c }); setNote(c.review_note); })
+      .then((c) => { setFields({ ...empty, ...c, scene: validate(c.scene) }); setNote(c.review_note); })
       .catch((e) => setStatus((s) => ({ ...s, error: message(e) })));
   }, [draftId, user]);
   // Suggest similar challenges before posting, so duplicates turn into votes instead.
@@ -70,7 +74,7 @@ export default function Submit() {
     <div className="page">
       <form className="panel narrow" onSubmit={save}>
         <small>{id ? "Your draft" : "New challenge"}</small>
-        <h2 style={{ margin: "12px 0 18px" }}>Submit a problem</h2>
+        <h2 style={{ margin: "12px 0 18px" }}>Create experiment</h2>
         <p>Describe an everyday annoyance. An editor checks it for duplicates, safety and a fair measurement, then publishes it.</p>
         {note && <div className="callout warm"><b>Reviewer asked for changes:</b> {note}</div>}
         <label>
@@ -108,6 +112,33 @@ export default function Submit() {
           <textarea maxLength={1200} value={fields.method} placeholder="Equipment, steps and what to keep fixed."
             onChange={(e) => set({ method: e.target.value })} />
         </label>
+        <label>
+          Drawing (optional)
+          <select className="wide" value={fields.scene?.template ?? ""}
+            onChange={(e) => set({ scene: e.target.value ? newScene(e.target.value, 1 + Math.floor(Math.random() * 9999)) : null })}>
+            <option value="">No drawing yet</option>
+            {DRAWINGS.map(([key, t]) => <option key={key} value={key}>{t.title}</option>)}
+            {fields.scene && !DRAWINGS.some(([key]) => key === fields.scene!.template) && (
+              <option value={fields.scene.template}>{TEMPLATES[fields.scene.template].title}</option>
+            )}
+          </select>
+        </label>
+        {fields.scene && (
+          <figure className="figure" style={{ marginBottom: 16 }}>
+            <SketchFigure scene={fields.scene} size="full" />
+            {Object.entries(TEMPLATES[fields.scene.template].params).map(([name, r]) => (
+              <figcaption key={name} className="controls">
+                <label htmlFor={`scene-${name}`}>{r.label} <b>{fields.scene!.params[name]}{r.unit}</b></label>
+                <input id={`scene-${name}`} type="range" min={r.min} max={r.max} value={fields.scene!.params[name]}
+                  onChange={(e) => set({ scene: { ...fields.scene!, params: { ...fields.scene!.params, [name]: Number(e.target.value) } } })} />
+                <small>Sketch only</small>
+              </figcaption>
+            ))}
+          </figure>
+        )}
+        <p className="muted">
+          A drawing shows the setup. It never predicts a result. No fitting template? Leave it empty and ask for one in your brief.
+        </p>
         <p role="alert">{status.error}</p>
         <p role="status" className="muted">{status.saved}</p>
         <div className="row">

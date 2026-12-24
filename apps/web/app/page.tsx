@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Board, { Card } from "../components/Board";
-import TapFigure from "../components/TapFigure";
+import SketchFigure from "../features/sketch/SketchFigure";
+import { scene } from "../features/sketch/scene";
 import { api, gain, when, type Challenge } from "../lib/api";
 
 type Win = {
@@ -13,6 +14,7 @@ type Finding = {
   challenge: string; title: string; design: string | null; performer: string; improvement: number;
   percent: number | null; unit: string; direction: "lower" | "higher"; repeated_by: string[];
 };
+const DART = scene("paper-dart", 70);
 type Stats = { challenges: number; testing: number; replicated: number; runs: number; makers: number };
 
 export default function Home() {
@@ -32,18 +34,25 @@ export default function Home() {
     <>
       <div className="hero">
         <div>
-          <small><em>●</em> &nbsp; Experiment 001 · In the lab</small>
-          <h1>Small problems.<br /><em>Big experiments.</em></h1>
+          <small className="blue">Field experiment &nbsp;/&nbsp; 070 &nbsp;—&nbsp; Flight</small>
+          <h1>How far can<br />one sheet <em>fly?</em></h1>
           <p className="lede">
-            Why does a spoon under the tap soak your shirt? Pick a problem, try a fix and measure the difference.
-            Then see if someone else can repeat it.
+            One A4 sheet. No glue. Fold a paper plane, test its range and see if someone else can beat your design.
           </p>
           <div className="row">
-            <Link href="/c/1" className="btn orange">Open workbench &nbsp; ↗</Link>
-            <Link href="/#board" className="btn plain">Explore challenges ↓</Link>
+            <Link href="/c/70/test" className="btn orange">Open workbench &nbsp; ↗</Link>
+            <Link href="/#board" className="btn plain">All challenges ↓</Link>
           </div>
         </div>
-        <TapFigure angle={angle} onAngle={setAngle} />
+        <figure className="figure">
+          <SketchFigure scene={DART} size="full" params={{ launchDeg: angle }} caption="FIG. 70a / DART" />
+          <figcaption className="controls">
+            <label htmlFor="pitch">Pitch <b>{angle}°</b></label>
+            <input id="pitch" type="range" min={0} max={35} value={angle} onChange={(e) => setAngle(Number(e.target.value))} />
+            <button type="button" onClick={() => setAngle(18)}>Reset ↺</button>
+            <small>Sketch only</small>
+          </figcaption>
+        </figure>
       </div>
       {stats && stats.runs > 0 && (
         <div className="stats" aria-label="Lab numbers">

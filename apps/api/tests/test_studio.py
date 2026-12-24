@@ -91,3 +91,37 @@ def test_fork_is_a_private_draft_that_remembers_its_parent(maker, other, guest):
         for path in ("", "/runs", "/protocols", "/designs"):
             assert stranger.get(f"{API}/challenges/{fid}{path}").status_code == 404
     assert all(c["id"] != fid for c in guest.get(API + "/challenges?sort=newest").json()["items"])
+
+
+def _scene(**change):
+    return dict(dict(schemaVersion=1, template="paper-dart", templateVersion=1, styleVersion=1, seed=70,
+                     params=dict(launchDeg=18), mode="preview"), **change)
+
+
+def test_seeded_drawings_are_scenes_and_forks_inherit_them(maker, guest):
+    assert guest.get(API + "/challenges/70").json()["scene"] == _scene()
+    page = guest.get(API + "/challenges?size=50").json()["items"]
+    assert {c["id"] for c in page[:6]} == {"1", "6", "26", "68", "70", "74"}   # the illustrated six lead the board
+    listed = {c["id"]: c["scene"] for c in page}
+    assert listed["1"]["template"] == "spoon-splash" and listed["2"] is None
+    fid = maker.post(API + "/challenges/70/fork").json()["id"]
+    assert maker.get(f"{API}/challenges/{fid}").json()["scene"] == _scene()   # same scene, same seed
+
+
+@pytest.mark.parametrize("bad", [
+    _scene(template="rm -rf"), _scene(templateVersion=2), _scene(params=dict(launchDeg=36)),
+    _scene(params=dict(launchDeg=18, extra=1)), _scene(params={}), _scene(seed=0), _scene(mode="result"),
+    _scene(svg="<script>alert(1)</script>"), _scene(params=dict(launchDeg="18")), "<svg/>",
+    {k: v for k, v in _scene().items() if k != "seed"}])
+def test_a_scene_must_name_a_registered_template_with_values_in_range(maker, bad):
+    brief = dict(title="Dart with a longer nose", category="Outdoors", brief="Fold the nose over twice.", scene=bad)
+    assert maker.post(API + "/challenges", json=brief).status_code == 422
+
+
+def test_a_brief_can_carry_a_scene_or_none(maker):
+    brief = dict(title="Swing a key on a string", category="Home", brief="Does a longer string swing slower?")
+    scene = _scene(template="pendulum", params=dict(angleDeg=30), seed=12)
+    cid = maker.post(API + "/challenges", json=dict(brief, scene=scene)).json()["id"]
+    assert maker.get(f"{API}/challenges/{cid}").json()["scene"] == scene
+    assert maker.patch(f"{API}/challenges/{cid}", json=dict(brief, scene=None)).status_code == 200
+    assert maker.get(f"{API}/challenges/{cid}").json()["scene"] is None

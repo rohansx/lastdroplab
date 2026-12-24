@@ -3,7 +3,7 @@ import { person, signUpInUi } from "./helpers";
 
 test("board: search, category, sort and list view live in the URL and survive Back", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Small problems/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /How far can/ })).toBeVisible();
   const cards = page.locator("#board .card");
   await expect(cards).toHaveCount(21);
   await page.getByRole("button", { name: /Show more/ }).click();
@@ -19,7 +19,7 @@ test("board: search, category, sort and list view live in the URL and survive Ba
 
   await page.getByRole("button", { name: "Bathroom" }).click();
   await expect(page).toHaveURL(/category=Bathroom/);
-  await expect(cards.first().locator("small").nth(1)).toContainText("Bathroom");
+  await expect(cards.first().locator("small").first()).toContainText("Bathroom");
   await page.getByLabel("Sort").selectOption("newest");
   await page.getByRole("button", { name: /List/ }).click();
   await expect(page).toHaveURL(/view=list/);
@@ -80,7 +80,7 @@ test("an upvote started as a guest is finished after sign-up, exactly once", asy
   await expect(vote).toHaveText("↑ 0");
 });
 
-test("vote, follow and save are separate and show up privately in My lab", async ({ browser }) => {
+test("vote, follow and save are separate and show up privately in My notebook", async ({ browser }) => {
   const maker = await person(browser, "saver");
   await maker.page.goto("/c/22");
   await maker.page.getByRole("button", { name: "Follow", exact: true }).click();

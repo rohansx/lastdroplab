@@ -3,7 +3,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import Connection, Table, and_, exists, func, or_, select
 
 from .db import (CATEGORIES, PUBLIC, assets, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
@@ -64,7 +64,8 @@ def catalog(conn: Db, user: Viewer, q: str = "", category: str = "", status: str
         where.append(or_(*(func.lower(c).like(like) for c in
                            (challenges.c.title, challenges.c.category, challenges.c.brief, challenges.c.metric))))
     recent = [challenges.c.published.desc(), challenges.c.id.desc()]
-    order = {"featured": [challenges.c.legacy.is_(None), challenges.c.legacy, *recent], "newest": recent,
+    # Featured leads with the illustrated experiments, then the numbered archive, then member briefs.
+    order = {"featured": [challenges.c.scene.is_(None), challenges.c.legacy.is_(None), challenges.c.legacy, *recent], "newest": recent,
              "votes": [VOTES.desc(), *recent], "discussed": [COMMENTS.desc(), *recent],
              "replication": [VOTES.desc(), *recent]}[sort]
     total = conn.scalar(select(func.count()).select_from(challenges).where(*where))
@@ -96,6 +97,15 @@ class Brief(BaseModel):
     metric: text(100, 0) = ""
     method: text(1200, 0) = ""
     help_wanted: bool = False
+    scene: dict | None = None   # a Sketch Engine scene; drawings are never free-form markup
+
+    @field_validator("scene", mode="before")
+    @classmethod
+    def registered(cls, scene):
+        try:
+            return scene if scene is None else templates.check_scene(scene)
+        except templates.Invalid as problem:
+            raise ValueError(str(problem))
 
 
 @router.post("", status_code=201)
@@ -145,7 +155,7 @@ def fork(cid: str, conn: Db, user: Contributor) -> Row:
     limit(user, "brief", 5, 86400)
     fid = conn.execute(challenges.insert().values(
         author=user["id"], status="draft", parent=cid, title=(source["title"][:92] + " · fork"),
-        **{k: source[k] for k in ("category", "metric", "brief", "method")})).inserted_primary_key[0]
+        **{k: source[k] for k in ("category", "metric", "brief", "method", "scene")})).inserted_primary_key[0]
     return dict(id=fid)
 
 

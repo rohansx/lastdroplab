@@ -29,9 +29,9 @@ export default function Unsubscribe() {
       <div className="panel narrow">
         <small>Your account</small>
         <h2 style={{ margin: "12px 0 18px" }}>{state.done ? "Emails stopped" : failed ? "That link did not work" : "One moment…"}</h2>
-        {state.done && <p role="status">You will not get update emails any more. Your updates still wait for you in My lab.</p>}
-        {failed && <p role="alert">{state.error || "The link is incomplete."} You can turn the emails off in My lab instead.</p>}
-        <Link href="/me" className="btn">My lab</Link>
+        {state.done && <p role="status">You will not get update emails any more. Your updates still wait for you in My notebook.</p>}
+        {failed && <p role="alert">{state.error || "The link is incomplete."} You can turn the emails off in My notebook instead.</p>}
+        <Link href="/me" className="btn">My notebook</Link>
       </div>
     </div>
   );

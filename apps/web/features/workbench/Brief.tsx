@@ -3,8 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Signal, VoteButton } from "../../components/Signals";
-import { api, message, pct } from "../../lib/api";
+import { api, message, num, pct } from "../../lib/api";
 import { useGate } from "../../lib/auth";
+import SketchFigure from "../sketch/SketchFigure";
+import { validate } from "../sketch/scene";
 import { track } from "../../lib/track";
 import { LifecycleTools } from "./ReviewerTools";
 import { ReportButton, Share } from "./Share";
@@ -37,6 +39,11 @@ export default function Brief({ item, go, reload }: PanelProps) {
     <>
       <h3>The problem</h3>
       <p>{item.brief}</p>
+      {validate(item.scene) && (
+        <figure className="figure" style={{ marginBottom: 16 }}>
+          <SketchFigure scene={item.scene} size="full" caption={`FIG. ${num(item)} · SKETCH ONLY`} />
+        </figure>
+      )}
       {item.status === "draft" && (
         <div className="callout warm">
           <b>Draft, visible only to you.</b>
@@ -111,7 +118,7 @@ export default function Brief({ item, go, reload }: PanelProps) {
             <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
             <Signal id={item.id} kind="follow" on={item.following} title="Follow: get updates on replies and results" onChange={reload}
               label={(on) => (on ? "✓ Following" : "Follow")} />
-            <Signal id={item.id} kind="save" on={item.saved} title="Save: a private bookmark in My lab"
+            <Signal id={item.id} kind="save" on={item.saved} title="Save: a private bookmark in My notebook"
               label={(on) => (on ? "★ Saved" : "☆ Save")} />
           </div>
           <p className="muted">

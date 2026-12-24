@@ -9,7 +9,7 @@ test("360 px: board and workbench fit, the desk collapses and touch targets are 
   await expect(page.locator("#board .card").first()).toBeVisible();
   // The header stays compact: logo and actions share a row, links sit below, content starts early.
   expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(120);
-  await expect(page.getByRole("link", { name: "Submit a problem" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create experiment" })).toBeVisible();
   await page.locator("#board .card h3 a").first().tap();
   await expect(page).toHaveURL(/\/c\/1$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -41,6 +41,8 @@ test("reduced motion stops the looping spray", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 360, height: 740 } });
   const page = await context.newPage();
   await page.goto("/");
+  await expect(page.locator(".figure .dash")).toHaveCSS("animation-name", "none");   // the hero's drifting flight path holds still
+  await page.goto("/c/1/test");
   await expect(page.getByRole("button", { name: "▶ Play" })).toBeVisible();
   expect(await page.locator(".figure animate").count()).toBe(0);
   await page.getByRole("button", { name: "▶ Play" }).click();   // and it can be started on request

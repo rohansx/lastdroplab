@@ -23,8 +23,12 @@ function Header() {
   return (
     <header className="top">
       <Link href="/" className="logo">
-        <i />
-        Last Drop Lab
+        {/* The approved logo is fixed artwork. Below 64 px the engraved lines vanish, so phones get the small mark. */}
+        <picture>
+          <source media="(max-width: 600px)" srcSet="/logo-small.svg" />
+          <img src="/logo.svg" alt="Last Drop Lab" width="212" height="40" />
+        </picture>
+        <span className="phone-only">Last Drop Lab</span>
       </Link>
       <nav aria-label="Main">
         {link("/#board", "Challenges")}
@@ -34,8 +38,8 @@ function Header() {
       </nav>
       <div className="row">
         {ready && user && (
-          <Link href="/me" className="btn badge" aria-label={`My lab, ${unread} unread`}>
-            My lab{unread > 0 && <b>{unread}</b>}
+          <Link href="/me" className="btn badge" aria-label={`My notebook, ${unread} unread`}>
+            My notebook{unread > 0 && <b>{unread}</b>}
           </Link>
         )}
         {ready && !user && (
@@ -43,8 +47,8 @@ function Header() {
             Sign in
           </Link>
         )}
-        <Link href="/submit" className="btn dark" aria-label="Submit a problem">
-          ＋ Submit<span className="wide-only"> a problem</span>
+        <Link href="/submit" className="btn dark" aria-label="Create experiment">
+          ＋ Create<span className="wide-only"> experiment</span>
         </Link>
       </div>
     </header>
@@ -58,7 +62,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <VoteIntent />
       <main>{children}</main>
       <footer>
-        <span>Small problems. Big experiments.</span>
+        <span>Last Drop Lab &nbsp;/&nbsp; Small problems. Big experiments.</span>
         <div className="row">
           <Link href="/how">How it works</Link>
           <Link href="/makers">Makers</Link>

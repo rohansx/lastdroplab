@@ -34,11 +34,11 @@ export default function Verify() {
         <h2 style={{ margin: "12px 0 18px" }}>{state.done ? "Email confirmed" : state.error || !token ? "That link did not work" : "Confirming…"}</h2>
         {state.done && <p role="status">Thanks. You can now post results, briefs and comments.</p>}
         {(state.error || !token) && (
-          <p role="alert">{state.error || "The link is incomplete."} You can send yourself a new one from My lab.</p>
+          <p role="alert">{state.error || "The link is incomplete."} You can send yourself a new one from My notebook.</p>
         )}
         <div className="row">
           <Link href="/#board" className="btn orange">Pick a challenge →</Link>
-          <Link href="/me" className="btn">My lab</Link>
+          <Link href="/me" className="btn">My notebook</Link>
         </div>
       </div>
     </div>

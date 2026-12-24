@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, useRef, type ReactNode } from "react";
-import { api, message, num, pct, type Challenge, type Page } from "../lib/api";
+import { api, groups, message, num, pct, type Challenge, type Page } from "../lib/api";
 import { useAuth, useRefresh } from "../lib/auth";
-import Art, { groups, tint } from "./Art";
+import SketchFigure from "../features/sketch/SketchFigure";
+import { validate } from "../features/sketch/scene";
 import { VoteButton } from "./Signals";
 
 const sorts = [
@@ -21,12 +22,13 @@ const cache = new Map<string, Page>();
 export function Card({ item, note }: { item: Challenge; note?: ReactNode }) {
   return (
     <article className="card">
-      <div className="art" style={{ background: tint(item) }}>
-        <small className="status">● {statusLabel[item.status]}</small>
-        <Art item={item} />
-      </div>
+      <small>{item.category} · {statusLabel[item.status]}{item.sponsor && ` · Sponsored by ${item.sponsor}`}</small>
+      {validate(item.scene) ? (
+        <div className="art"><SketchFigure scene={item.scene} caption={`fig. ${num(item).toLowerCase()}`} /></div>
+      ) : (
+        <div className="pen numeral" aria-hidden="true">№ {num(item).toLowerCase()}</div>
+      )}
       <section>
-        <small>{item.category} / {num(item)}{item.sponsor && ` · Sponsored by ${item.sponsor}`}</small>
         <h3><Link href={`/c/${item.id}`}>{item.title}</Link></h3>
         <span className="muted">{item.metric || "Measurement to be defined"}</span>
         {note && <p className="dare">{note}</p>}

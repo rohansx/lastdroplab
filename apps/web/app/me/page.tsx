@@ -68,7 +68,7 @@ export default function MyLab() {
             <button type="button" onClick={signOut}>Sign out</button>
           </div>
         </div>
-        <h2 style={{ margin: "12px 0 6px" }}>My lab</h2>
+        <h2 style={{ margin: "12px 0 6px" }}>My notebook</h2>
         <p>
           @{user.handle}{user.role !== "member" && <> · <span className="tag">{user.role}</span></>}
           {lab && lab.invited > 0 && <> · {lab.invited} {lab.invited === 1 ? "maker" : "makers"} joined from your links</>}
@@ -104,7 +104,7 @@ export default function MyLab() {
               {c.review_note && c.status === "draft" && <span className="muted">Changes requested</span>}
               <span className={`tag ${c.status}`}>{statusLabel[c.status]}</span>
             </div>
-          )) : <p>Nothing yet. <Link href="/submit">Submit a problem</Link> that annoys you.</p>}
+          )) : <p>Nothing yet. <Link href="/submit">Create experiment</Link> that annoys you.</p>}
         </section>
 
         <section style={{ marginTop: 28 }}>

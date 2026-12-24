@@ -73,6 +73,7 @@ challenges = Table("challenges", metadata, _id(),
     Column("review_note", String, nullable=False, default=""),
     Column("sponsor", String, nullable=False, default="", server_default=""),      # disclosed on the brief; never ranks
     Column("sponsor_url", String, nullable=False, default="", server_default=""),
+    Column("scene", JSON(none_as_null=True)),                                         # a validated Sketch Engine scene, or null
     _fk("parent", "challenges.id"),                                # forked from; votes and results are never inherited
     Column("published", DateTime(timezone=True)), _at())
 protocols = Table("protocols", metadata, _id(),
@@ -113,7 +114,7 @@ runs = Table("runs", metadata, _id(),
     Column("review_note", String, nullable=False, default=""),
     Column("notes", String, nullable=False, default=""),
     Column("pairs", JSON, nullable=False),                         # [[baseline, variant], ...] as entered
-    Column("params", JSON),                                        # inputs of a server-computed model run; null otherwise
+    Column("params", JSON(none_as_null=True)),                                        # inputs of a server-computed model run; null otherwise
     Column("pairs_n", Integer, nullable=False, default=0),         # len(pairs), so SQL can apply min_pairs
     Column("baseline", Float, nullable=False), Column("variant", Float, nullable=False),
     Column("improvement", Float, nullable=False), Column("percent", Float),
@@ -213,6 +214,9 @@ def bootstrap():
                 **{k: row[k] for k in ("title", "category", "metric", "brief", "method")}))
             conn.execute(protocols.insert().values(
                 challenge=cid, version=1, **protocol_defaults(row["metric"], row["method"] or row["brief"])))
+        scenes = json.loads(source.with_name("scenes.json").read_text(encoding="utf8"))
+        for cid in set(conn.scalars(select(challenges.c.id).where(challenges.c.id.in_(scenes), challenges.c.scene.is_(None)))):
+            conn.execute(challenges.update().where(challenges.c.id == cid).values(scene=scenes[cid]))
         # Reviewed changes to seeded challenges. A changed objective is a new protocol version; the old one stays.
         have = {(c, v) for c, v in conn.execute(select(protocols.c.challenge, protocols.c.version))}
         for row in json.loads(source.with_name("revisions.json").read_text(encoding="utf8")):

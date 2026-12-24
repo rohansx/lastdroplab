@@ -1,0 +1,58 @@
+{
+ "1": {
+  "schemaVersion": 1,
+  "template": "spoon-splash",
+  "templateVersion": 1,
+  "styleVersion": 1,
+  "seed": 1,
+  "params": {},
+  "mode": "preview"
+ },
+ "26": {
+  "schemaVersion": 1,
+  "template": "chai-biscuit",
+  "templateVersion": 1,
+  "styleVersion": 1,
+  "seed": 26,
+  "params": {},
+  "mode": "preview"
+ },
+ "68": {
+  "schemaVersion": 1,
+  "template": "cup-tilt",
+  "templateVersion": 1,
+  "styleVersion": 1,
+  "seed": 68,
+  "params": {},
+  "mode": "preview"
+ },
+ "70": {
+  "schemaVersion": 1,
+  "template": "paper-dart",
+  "templateVersion": 1,
+  "styleVersion": 1,
+  "seed": 70,
+  "params": {
+   "launchDeg": 18
+  },
+  "mode": "preview"
+ },
+ "6": {
+  "schemaVersion": 1,
+  "template": "fan-blades",
+  "templateVersion": 1,
+  "styleVersion": 1,
+  "seed": 6,
+  "params": {},
+  "mode": "preview"
+ },
+ "74": {
+  "schemaVersion": 1,
+  "template": "square-wheel",
+  "templateVersion": 1,
+  "styleVersion": 1,
+  "seed": 74,
+  "params": {},
+  "mode": "preview"
+ }
+}

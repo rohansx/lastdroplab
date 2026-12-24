@@ -102,7 +102,7 @@ test("an accepted result reaches the home page and the weekly numbers", async ({
   await guest.goto("/");
   const rail = guest.getByRole("region", { name: "Needs a repeat" });
   await expect(rail.locator(".card").first()).toBeVisible();
-  await expect(rail.locator(".card .status").first()).toContainText("Needs a repeat");
+  await expect(rail.locator(".card small").first()).toContainText("Needs a repeat");
   // Each one names who made the unchecked claim and dares the visitor to check it.
   const dare = rail.locator(".card", { hasText: `@${maker.handle} says` });
   await expect(dare).toContainText("Nobody has checked.");

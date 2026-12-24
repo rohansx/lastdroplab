@@ -26,8 +26,8 @@ test("a new maker confirms their email from the link they were sent", async ({ b
   await stranger.close();
   await maker.page.goto(link.pathname + link.search);
   await expect(maker.page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
-  await maker.page.getByRole("link", { name: "My lab" }).last().click();
-  await expect(maker.page.getByRole("heading", { name: "My lab" })).toBeVisible();
+  await maker.page.getByRole("link", { name: "My notebook" }).last().click();
+  await expect(maker.page.getByRole("heading", { name: "My notebook" })).toBeVisible();
   await expect(maker.page.getByText("Confirm your email.")).toHaveCount(0);
 
   await maker.page.goto(link.pathname + link.search);          // the link works once
@@ -61,7 +61,7 @@ test("a forgotten password is reset by email and the old one stops working", asy
   await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
   await page.getByLabel("Password").fill("a brand new horse");
   await page.getByRole("button", { name: /Sign in/ }).click();
-  await expect(page.getByRole("link", { name: "My lab" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "My notebook" })).toBeVisible();
   await maker.context.close();
 });
 
@@ -115,7 +115,7 @@ test("a maker's shared link tells them when a friend joins through it", async ({
   await expect(friend.getByRole("heading", { name: /./ }).first()).toBeVisible();
   await friend.goto("/login");                                 // later, from a different page
   const joined = await signUpInUi(friend, "invited");
-  await expect(friend.getByRole("link", { name: /My lab/ })).toBeVisible();
+  await expect(friend.getByRole("link", { name: /My notebook/ })).toBeVisible();
   // The thank-you waits until the newcomer confirms their address.
   const confirm = await emailedLink(friend.request, `${joined}@e2e.test`, "verify");
   await friend.goto(confirm.pathname + confirm.search);
