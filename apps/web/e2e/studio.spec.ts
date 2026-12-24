@@ -144,4 +144,25 @@ test.describe("studio: model, flight protocol, fork", () => {
     await expect(other.getByText(/2 failed attempts/)).toBeVisible();
     await expect(other.getByText("Conditions: Hand launch, still air")).toBeVisible();
   });
+
+  test("one sentence becomes an editable test, and a prediction is honestly refused", async () => {
+    const page = asha.page;
+    await page.goto("/submit");
+    const planner = page.getByRole("region", { name: "Planner" });
+    await planner.getByLabel("What do you want to find out?").fill("Predict how far my new fold will glide");
+    await planner.getByRole("button", { name: "Draft a test for me" }).click();
+    await expect(planner.getByText(/cannot predict the answer/)).toBeVisible();
+    await expect(planner.getByText("Check these guesses.")).toBeVisible();
+    await expect(page.getByLabel("Title")).toHaveValue("Predict how far my new fold will glide");
+    await expect(page.getByLabel(/What should be measured/)).toHaveValue("Distance (m)");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved. Only you can see it.")).toBeVisible();
+
+    await page.goto("/submit");
+    await planner.getByLabel("What do you want to find out?").fill("When does the untippable cup slide?");
+    await planner.getByRole("button", { name: "Draft a test for me" }).click();
+    await expect(planner.getByText("This needs a little more from you.")).toBeVisible();
+    await expect(planner.getByText("Matched to a reviewed test")).toHaveCount(0);
+    await expect(planner.getByRole("link", { name: /The untippable cup/ })).toHaveAttribute("href", "/c/68/test");
+  });
 });

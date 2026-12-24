@@ -4,9 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import SketchFigure from "../../features/sketch/SketchFigure";
 import { scene as newScene, TEMPLATES, validate, type Scene } from "../../features/sketch/scene";
-import { api, groups, message, planFields, type ChallengeDetail, type Plan } from "../../lib/api";
+import { api, groups, message, planFields, type ChallengeDetail, type Plan, type Proposal, type Starter } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { starters } from "./starters";
+import Planner from "./Planner";
 
 type Similar = { id: string; title: string; category: string };
 type Fields = { title: string; category: string; brief: string; metric: string; method: string; help_wanted: boolean; scene: Scene | null; plan: Partial<Plan> | null };
@@ -23,6 +23,10 @@ export default function Submit() {
   const [note, setNote] = useState("");
   const [similar, setSimilar] = useState<Similar[]>([]);
   const [status, setStatus] = useState({ error: "", saved: "", busy: false });
+  const [starters, setStarters] = useState<{ ai: boolean; items: Starter[] }>({ ai: false, items: [] });
+  useEffect(() => {
+    api<typeof starters>("/starters").then(setStarters).catch(() => {});   // a shortcut only: the form works without it
+  }, []);
   const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }));
 
   useEffect(() => {
@@ -69,6 +73,10 @@ export default function Submit() {
       setStatus({ error: message(e), saved: "", busy: false });
     }
   }
+  function usePlan(p: Proposal, question: string) {
+    setFields((f) => ({ ...f, title: f.title || p.title, category: p.category, brief: f.brief || question, metric: p.metric,
+      method: p.method, plan: p.plan, scene: f.scene ?? (p.scene ? newScene(p.scene, 1 + Math.floor(Math.random() * 9999)) : null) }));
+  }
   const untouched = !fields.metric && !fields.method && !Object.values(fields.plan ?? {}).some(Boolean);
   if (!user) return <p className="page muted">Checking your account…</p>;
   return (
@@ -77,6 +85,7 @@ export default function Submit() {
         <small>{id ? "Your draft" : "New challenge"}</small>
         <h2 style={{ margin: "12px 0 18px" }}>Create experiment</h2>
         <p>Describe an everyday annoyance. An editor checks it for duplicates, safety and a fair measurement, then publishes it.</p>
+        {!id && <Planner ai={starters.ai} onPlan={usePlan} />}
         {note && <div className="callout warm"><b>Reviewer asked for changes:</b> {note}</div>}
         <label>
           Title
@@ -102,12 +111,12 @@ export default function Submit() {
           <textarea required maxLength={1200} value={fields.brief} placeholder="Describe the problem and, if you have one, a design change to try."
             onChange={(e) => set({ brief: e.target.value })} />
         </label>
-        {untouched && (
+        {untouched && starters.items.length > 0 && (
           <div className="callout">
             <b>Start from a fair test.</b> Pick the closest one and change anything.
             <div className="row" style={{ marginTop: 10 }}>
-              {starters.map((s) => (
-                <button key={s.label} type="button" className="mini"
+              {starters.items.map((s) => (
+                <button key={s.key} type="button" className="mini"
                   onClick={() => set({ metric: s.metric, method: s.method, plan: s.plan,
                     scene: fields.scene ?? (s.scene ? newScene(s.scene, 1 + Math.floor(Math.random() * 9999)) : null) })}>
                   {s.label}

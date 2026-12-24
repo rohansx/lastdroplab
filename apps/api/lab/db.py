@@ -186,6 +186,10 @@ jobs = Table("jobs", metadata, _id(),
     Column("cancel", Boolean, nullable=False, default=False),
     Column("claim", String), Column("heartbeat", DateTime(timezone=True)),
     Column("error", String, nullable=False, default=""), _at())
+planner_calls = Table("planner_calls", metadata, _id(),            # the spending record; the question itself is not kept
+    _fk("user", "users.id", nullable=False), Column("month", String, nullable=False, index=True),
+    Column("model", String, nullable=False, default=""),
+    Column("cap", BigInteger, nullable=False), Column("cost", BigInteger), _at())   # null while the cap is still held
 events = Table("events", metadata, Column("id", Integer, primary_key=True),
     Column("name", String, nullable=False), Column("challenge", String, nullable=False, default=""),
     Column("visitor", String, nullable=False),                     # hashed; never a raw token or email

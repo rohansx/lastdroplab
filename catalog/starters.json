@@ -1,0 +1,110 @@
+[
+  {
+    "key": "distance",
+    "label": "How far does it go?",
+    "metric": "Distance (m)",
+    "scene": "paper-dart",
+    "words": [
+      "far",
+      "farther",
+      "further",
+      "distance",
+      "fly",
+      "flies",
+      "flight",
+      "glide",
+      "glides",
+      "throw",
+      "throws",
+      "launch",
+      "range",
+      "roll",
+      "rolls",
+      "plane"
+    ],
+    "method": "Mark a launch line. Alternate the baseline and the new design, five launches each. Measure from the line to the first point of contact.",
+    "plan": {
+      "constraints": "Same person, launch height and room for every launch. Doors and fans off.",
+      "baseline": "The plain version, photographed before the test.",
+      "adjustable": "One change to the design at a time.",
+      "scoring": "Median distance over five pairs. Farther is better.",
+      "verification": "Someone else builds both versions and repeats the five pairs.",
+      "engine": "Real launches."
+    }
+  },
+  {
+    "key": "spill",
+    "label": "How much leaks or spills?",
+    "metric": "Spilled (g)",
+    "scene": null,
+    "words": [
+      "leak",
+      "leaks",
+      "leaking",
+      "leaky",
+      "spill",
+      "spills",
+      "spilling",
+      "splash",
+      "splashes",
+      "drip",
+      "drips",
+      "dripping",
+      "pour",
+      "pours",
+      "wet",
+      "soak",
+      "soaks"
+    ],
+    "method": "Weigh a dry towel. Run the test over it, then weigh it again. Use a fresh towel each time and alternate the baseline and the new design, three times each.",
+    "plan": {
+      "constraints": "Same amount of water, same height and same time for every trial.",
+      "baseline": "The ordinary item, unchanged.",
+      "adjustable": "One shape or position at a time.",
+      "scoring": "Mean weight gained by the towel over three pairs. Less is better.",
+      "verification": "Someone else repeats the three pairs with their own scale.",
+      "engine": "Real water and a kitchen scale."
+    }
+  },
+  {
+    "key": "time",
+    "label": "How long does it last?",
+    "metric": "Time (s)",
+    "scene": null,
+    "words": [
+      "long",
+      "longer",
+      "last",
+      "lasts",
+      "time",
+      "fast",
+      "faster",
+      "quick",
+      "quicker",
+      "quickly",
+      "slow",
+      "slower",
+      "slowly",
+      "soon",
+      "minutes",
+      "seconds",
+      "cool",
+      "cools",
+      "cooling",
+      "melt",
+      "melts",
+      "dry",
+      "dries",
+      "swing"
+    ],
+    "method": "Write down what counts as finished before you start. Time the baseline and the new design in turn, three times each.",
+    "plan": {
+      "constraints": "Same room, same starting condition and same finish rule.",
+      "baseline": "The usual way of doing it.",
+      "adjustable": "One change at a time.",
+      "scoring": "Mean time over three pairs. Say whether longer or shorter is better.",
+      "verification": "Someone else times three pairs using the same finish rule.",
+      "engine": "A stopwatch, or a video with a clock in view."
+    }
+  }
+]

@@ -28,7 +28,7 @@ apps/api/
   lab/                  one module per area, below
   migrations/           Alembic, applied at startup
   tests/
-catalog/                challenges.json, revisions.json (protocol v2 changes), scenes.json (drawings)
+catalog/                challenges.json, revisions.json (protocol v2 changes), scenes.json (drawings), starters.json (fair tests)
 infra/                  dev database, production compose, Dockerfiles, Caddyfile
 reference/              design prototypes, Sketch Engine guide, logo files
 docs/
@@ -41,6 +41,7 @@ docs/
 | `experiments` | Protocols, designs, revisions, evidence, runs, rankings |
 | `scoring` | Pure score calculation, no database |
 | `templates` | Reviewed models and allowed drawing scenes |
+| `planner` | A question in, a checked draft plan out; and the AI spending record |
 | `compute`, `worker` | Quotes, limits and budget; and the separate process that runs, stops and settles jobs |
 | `review`, `discussion` | Publishing, decisions, reports, audit, comments |
 | `profiles`, `digest` | Notebook, profiles, credit, findings, numbers, update emails |
@@ -58,4 +59,4 @@ docs/
 
 | Path | Phase | Responsibility |
 |---|---|---|
-| private repository | 6 | The paid provider, budgets and reconciliation |
+| private repository | 6, 7 | The E2B provider and Claude planner (written); image builds and reconciliation (to do) |

@@ -1,0 +1,109 @@
+"""The planner: free by default, honest about what cannot be predicted, and an AI answer is never trusted."""
+import pytest
+from sqlalchemy import select
+
+from lab import planner
+from lab.db import engine, planner_calls
+
+from conftest import API
+
+GOOD = dict(starter="distance", title="Longest glide", category="Other", metric="Distance (m)", method="Throw five pairs.",
+            plan=dict(constraints="Same thrower"), assumptions=["Indoors"])
+
+
+def ask(c, question="Can a folded wing make my paper plane fly farther?"):
+    return c.post(API + "/proposals", json=dict(question=question))
+
+
+class Fake:
+    cap = 1000
+
+    def __init__(self, *answers):
+        self.answers, self.problems = list(answers), []
+
+    def propose(self, question, starters, problem):
+        self.problems.append(problem)
+        a = self.answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return planner.Answer(data=a, cost=300, model="fake-1")
+
+
+@pytest.fixture
+def ai(monkeypatch):
+    with engine.begin() as conn:
+        conn.execute(planner_calls.delete())
+
+    def use(*answers, budget=10_000):
+        fake = Fake(*answers)
+        monkeypatch.setattr(planner, "ai", lambda: fake)
+        monkeypatch.setattr(planner, "MONTHLY_BUDGET", budget)
+        return fake
+    return use
+
+
+def costs():
+    with engine.connect() as conn:
+        return sorted(conn.scalars(select(planner_calls.c.cost)), key=str)
+
+
+def test_built_in_planner_is_free_and_picks_a_reviewed_test(maker, guest):
+    assert ask(guest).status_code == 401
+    r = ask(maker).json()
+    assert (r["starter"], r["metric"], r["scene"], r["source"]) == ("distance", "Distance (m)", "paper-dart", "built-in")
+    assert r["assumptions"] and not r["note"]
+    assert ask(maker, "Why does my lunchbox leak in my bag?").json()["starter"] == "spill"
+    assert ask(maker, "Which cup keeps chai hot for longer?").json()["starter"] == "time"
+    unknown = ask(maker, "Is my sofa ugly or beautiful?").json()
+    assert (unknown["starter"], unknown["metric"]) == ("other", "") and "reviewer" in unknown["assumptions"][0]
+    listing = guest.get(API + "/starters").json()
+    assert listing["ai"] is False and len(listing["items"]) == 3
+    # A proposal is a brief that can be saved as it is.
+    saved = maker.post(API + "/challenges", json=dict({k: r[k] for k in ("title", "category", "metric", "method", "plan")},
+                                                      brief="Mine tumble."))
+    assert saved.status_code == 201, saved.text
+
+
+def test_a_prediction_is_refused_unless_a_tested_model_exists(maker):
+    r = ask(maker, "Predict how far my new paper fold will glide").json()
+    assert "cannot predict" in r["note"] and r["method"]
+    vague = ask(maker, "Predict whether my sofa looks nice").json()
+    assert "cannot predict" in vague["note"] and "way to measure" not in vague["note"] and not vague["method"]
+    cup = ask(maker, "Calculate when the untippable cup slides").json()
+    assert not cup["note"] and any(c["id"] == "68" and c["has_model"] for c in cup["similar"])
+
+
+def test_a_good_ai_answer_is_used_and_its_cost_recorded(maker, ai):
+    ai(GOOD)
+    r = ask(maker).json()
+    assert (r["source"], r["title"], r["plan"]["constraints"]) == ("fake-1", "Longest glide", "Same thrower")
+    assert costs() == [300]
+
+
+@pytest.mark.parametrize("bad", [
+    dict(GOOD, command="rm -rf /"), dict(GOOD, starter="cfd"), dict(GOOD, method="See https://evil.example"),
+    dict(GOOD, title="<script>alert(1)</script>"), dict(GOOD, plan=dict(engine="x" * 401)), {}])
+def test_a_bad_answer_gets_one_correction_then_the_built_in_planner(maker, ai, bad):
+    fake = ai(bad, GOOD)
+    assert ask(maker).json()["source"] == "fake-1"
+    assert fake.problems[0] == "" and fake.problems[1]          # it is told what was wrong
+    ai(bad, bad)
+    assert ask(maker).json()["source"] == "built-in"
+
+
+def test_an_outage_falls_back_and_keeps_the_money_held(maker, ai):
+    ai(ConnectionError("down"))
+    assert ask(maker).json()["source"] == "built-in"
+    assert costs() == [None]
+
+
+def test_the_monthly_budget_is_a_hard_stop(maker, ai):
+    fake = ai(GOOD, GOOD, budget=1299)   # the first call holds 1000 and settles at 300; a second needs 1300
+    assert ask(maker).json()["source"] == "fake-1"
+    assert ask(maker).json()["source"] == "built-in"
+    assert len(fake.answers) == 1
+
+
+def test_off_without_a_budget(maker, ai):
+    fake = ai(GOOD, budget=0)
+    assert ask(maker).json()["source"] == "built-in" and len(fake.answers) == 1

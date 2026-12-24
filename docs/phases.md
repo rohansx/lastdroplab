@@ -10,8 +10,8 @@ Each phase ends with something a person can use, and with tests. The reasoning i
 | 3. Cup model, the first adapter | Built |
 | 4. Research shelf | Built |
 | 5. Compute rules, offline | Built, switched off |
-| 6. Paid compute pilot | Not started |
-| 7. AI planner | Not started |
+| 6. Paid compute pilot | Adapter written, never run for real |
+| 7. Planner | Free version built; AI version written, switched off |
 | 8. First cohort | Not started |
 
 ## Phase 0: Community platform
@@ -49,11 +49,17 @@ Tests cover: a dead worker leaves no result, a late or repeated callback changes
 
 ## Phase 6: Paid compute pilot
 
-One pinned template in an isolated sandbox with no outside network and no platform secrets, run under hard caps. **Done when:** no sandbox is left running, and recorded usage matches the provider's bill.
+The provider is written in the private repository and tested against a stand-in. It has never started a real sandbox. Sandboxes get no internet access and no secrets, and the provider kills them at the time limit even if the worker is gone.
 
-## Phase 7: AI planner
+**Done when:** the credit's terms are confirmed, one pinned image is built, no sandbox is left running, and recorded usage matches the provider's bill.
 
-A question in, a structured plan out, assembled from reviewed templates only. A fixed validator checks it, assumptions are shown separately, and a person confirms. **Done when:** an unsupported request ("predict my fold's range") gets an honest refusal and a physical test instead.
+## Phase 7: Planner
+
+Built: one sentence on the create form becomes an editable test with its guesses listed. The built-in planner is free and picks from three reviewed starting points. When a question asks for a prediction and no tested model exists, the lab says so and offers a way to measure it instead.
+
+An AI planner can be plugged in under a monthly budget. Its answer passes the same checks or is thrown away. The Claude adapter is in the private repository, tested against a stand-in; it has never called the real service.
+
+**Still to do:** choose a monthly limit, then judge real answers on a set of everyday questions before turning it on.
 
 ## Phase 8: First cohort
 

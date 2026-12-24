@@ -36,6 +36,11 @@ export const planFields = [
   ["model", "The theory behind it", "The formula or idea, and where it stops working"],
   ["simulation", "How a simulation would run", "Inputs, solver version and what it leaves out"],
 ] as const;
+export type Starter = { key: string; label: string; metric: string; method: string; plan: Partial<Plan>; scene: string | null };
+export type Proposal = Omit<Starter, "label" | "key"> & {
+  title: string; category: string; assumptions: string[]; note: string; source: string;
+  similar: { id: string; title: string; has_model: boolean }[];
+};
 export type Model = {
   template: string; title: string; note: string; baseline: Record<string, number>;
   inputs: Record<string, { label: string; unit: string; min: number; max: number; step: number }>;

@@ -51,6 +51,15 @@ Fixtures the tests hold to:
 
 The one model today is `cup-tilt/1`: first motion at `atan(min(friction, radius / 75 mm))`, averaged over friction 0.35, 0.50 and 0.65.
 
+## Planner
+
+`POST /proposals` turns one question into a draft brief, a plan and a list of guesses. It saves nothing. The built-in planner matches words to `catalog/starters.json`.
+
+- An AI planner is used only when `LDL_PLANNER` and a monthly budget are both set. Each call reserves its highest possible cost first. A failed call keeps its reservation, because its real cost is unknown.
+- Every answer must fit a fixed shape: a reviewed starting point, known fields, length limits, and no links, markup or code. It gets one correction, then the built-in planner answers instead.
+- The refusal to predict is decided by the lab's code, never by the AI.
+- The spending record holds the member, month, model and cost, not the question. The form says when a question will be sent to an AI service.
+
 ## Server runs
 
 For models too heavy for the API. Off unless both budget settings are above zero, and offered only for templates that name the modes they are qualified for. None does yet.
@@ -90,6 +99,7 @@ Status codes: 401 sign in, 403 not allowed, 404 missing or private, 409 out of d
 | Runs, designs, reports | 10 an hour |
 | Design revisions, uploads | 20 an hour |
 | Model runs, quotes | 30 an hour |
+| Planner questions | 20 a day |
 
 ## Evidence files
 

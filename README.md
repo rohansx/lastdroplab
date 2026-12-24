@@ -61,6 +61,7 @@ The seed creates `host` (admin), `editor` (reviewer), `asha`, `ravi` and `mei`. 
 | `LDL_REQUIRE_VERIFIED` | `1` means only makers with a confirmed email can post, vote or comment, and the admin role is granted when `LDL_ADMIN_EMAIL` is confirmed rather than at sign-up. |
 | `LDL_COMPUTE_DAILY_USD`, `LDL_COMPUTE_TOTAL_USD` | Most the whole site may spend on server runs, per UTC day and in total. Both default to 0, which keeps server runs off. |
 | `LDL_COMPUTE_PROVIDER` | `module:Class` that `python -m lab.worker` uses to run jobs. Defaults to running the formula on the worker's own machine. |
+| `LDL_PLANNER`, `LDL_PLANNER_MONTHLY_USD` | Optional AI planner as `module:Class`, and the most it may spend each calendar month. Without both, the free built-in planner is used. |
 | `API_URL` | Where the web app proxies API calls. |
 
 ## Checks
