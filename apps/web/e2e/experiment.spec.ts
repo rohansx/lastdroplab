@@ -75,6 +75,12 @@ test.describe("result, review, repeat, replicated", () => {
     await expect(page.locator(".tag.replicated")).toHaveText("Replicated");
     await page.goto(`/c/${challenge}/results`);
     await expect(page.locator(`#run-${original}`)).toContainText("Repeated ×1");
+    // A confirmed challenge opens with a plain-language case study naming who measured and who repeated it.
+    const study = page.getByRole("region", { name: "Case study" });
+    await expect(study).toContainText("What worked:");
+    await expect(study).toContainText("4 g less (36.4%)");
+    await expect(study).toContainText(`Measured by @${asha.handle}, repeated by @${ravi.handle}`);
+    await expect(study.getByRole("button", { name: /Share the finding/ })).toBeVisible();
     await page.goto("/makers");
     const row = page.locator("tr").filter({ hasText: `@${ravi.handle}` });
     await expect(row.locator("td").nth(3)).toHaveText("1");   // repeats

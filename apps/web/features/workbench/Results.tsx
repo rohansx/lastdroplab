@@ -85,6 +85,39 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
   );
 }
 
+/**
+ * The plain-language summary of a confirmed challenge: what worked, who checked it, and what did less well.
+ * Built only from the current physical ranking, so it can never say more than the reviewed results do.
+ */
+function CaseStudy({ title, id, runs }: { title: string; id: string; runs: Run[] }) {
+  const lead = runs.find((r) => !r.repeat_of && runs.some((x) => x.repeat_of === r.id && x.agrees));
+  if (!lead) return null;
+  const name = (r: Run) => r.design_title ?? "A quick comparison";
+  const size = (r: Run) => `${gain(r).text}${gain(r).percent ? ` (${gain(r).percent})` : ""}`;
+  const checks = runs.filter((r) => r.repeat_of === lead.id);
+  const others = runs.filter((r) => !r.repeat_of && r.id !== lead.id && name(r) !== name(lead));
+  const agreed = checks.filter((r) => r.agrees);
+  const summary = `${name(lead)}: ${size(lead)} on “${title}”, measured by @${lead.performer} and repeated by ${agreed.map((r) => `@${r.performer}`).join(", ")}.`;
+  return (
+    <section className="callout" aria-label="Case study">
+      <small>Case study · independently repeated</small>
+      <p style={{ margin: "8px 0" }}>
+        <b>What worked:</b> {name(lead)}, {size(lead)}. Measured by <Link href={`/u/${lead.performer}`}>@{lead.performer}</Link>
+        {agreed.map((r) => <span key={r.id}>, repeated by <Link href={`/u/${r.performer}`}>@{r.performer}</Link> ({gain(r).percent ?? gain(r).text})</span>)}.
+      </p>
+      {checks.length > agreed.length && (
+        <p style={{ margin: "8px 0" }}><b>Not everyone agreed:</b> {checks.length - agreed.length === 1 ? "one repeat" : `${checks.length - agreed.length} repeats`} got a different answer. Disagreements stay on the record below.</p>
+      )}
+      {others.length > 0 && (
+        <p style={{ margin: "8px 0" }}>
+          <b>Also tried:</b> {others.map((r) => `${name(r)}, ${size(r)}`).join("; ")}.
+        </p>
+      )}
+      <Share path={`/c/${id}/results`} label="Share the finding" text={summary} />
+    </section>
+  );
+}
+
 export default function Results({ item, go, focus, reload }: PanelProps) {
   const posted = useSearchParams().get("posted");
   const { user } = useAuth();
@@ -133,6 +166,10 @@ export default function Results({ item, go, focus, reload }: PanelProps) {
               text={`I measured ${gain(byId.get(focus)!).text} on “${item.title}” at Last Drop Lab. Can you repeat it?`} />
           </p>
         </div>
+      )}
+      {item.status === "replicated" && (
+        <CaseStudy title={item.title} id={item.id} runs={data.rankings.filter((b) => b.current && b.kind === "physical")
+          .flatMap((b) => b.run_ids.map((rid) => byId.get(rid)!))} />
       )}
       <h3>Results</h3>
       <p className="muted">
