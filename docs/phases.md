@@ -51,11 +51,13 @@ Tests cover: a dead worker leaves no result, a late or repeated callback changes
 
 Working. The provider in the private repository has run real jobs in both modes, and one went the whole way from a quote to a published result. Sandboxes had no internet access and held no keys, and none was left running.
 
-Two simulations use it: the square wheel (74) and the gentle speed bump (14). Each runs in Rapier, through our own Rust program in `engine/`, and again in MuJoCo. A result is published only if they agree within 0.2 mm or 2%. Every input the site allows was checked in both engines against an independent known answer. A real job took under 30 seconds and well under a cent.
+Three simulations use it: the square wheel (74), the gentle speed bump (14) and the sloshing tanker (57). The first two run in Rapier, through our own Rust program in `engine/`, and again in MuJoCo. A result is published only if they agree within 0.2 mm or 2%. Every input the site allows was checked in both engines against an independent known answer. A real job took under 30 seconds and well under a cent.
+
+The tanker is the first simulation of a liquid. It runs as particles of water in Salva and must agree with small-wave theory within 2 mm or 15%. A real job took under a minute and well under a cent.
 
 The cup was simulated too, as a check on its formula. Rapier matches it within 0.25°. MuJoCo does not at one extreme (50 mm radius, friction 0.65), so the cup keeps its free formula and is not offered as a simulation.
 
-**Still to do:** compare a day of recorded costs with the provider's own bill, and compare a simulation with a real measured test. A replay of each run is built: it plays the engine's own motion, to scale. Liquids and flight are not simulated. **Find the best settings** searches the free formula models in the browser (the cup, the wobbly chair and the cooling chai). It is not offered on server simulations.
+**Still to do:** compare a day of recorded costs with the provider's own bill, and compare a simulation with a real measured test. A replay of each run is built: it plays the engine's own motion, to scale. Splashes, pouring and flight are not simulated. **Find the best settings** searches the free formula models in the browser (the cup, the wobbly chair and the cooling chai). It is not offered on server simulations.
 
 ## Phase 7: Planner
 

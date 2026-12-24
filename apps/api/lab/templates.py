@@ -2,9 +2,9 @@
 
 A challenge offers "Run model" only when its current protocol names a template here. A template too heavy to run
 inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. One with `engines`
-is simulated by both of them (see engine/), and its `formula` is the known answer they are tested against.
+is worked out both ways (see engine/), and its `formula` is the known answer they are tested against.
 """
-from math import atan, cos, degrees, exp, isfinite, pi, radians, sin, sqrt
+from math import atan, cos, degrees, exp, isfinite, pi, radians, sin, sqrt, tanh
 
 
 class Invalid(ValueError):
@@ -89,6 +89,22 @@ def _chai(p):
     return [_cooling(p["mouth_mm"], p["wall_mm"], p["warm_c"], room) for room in (15, 25, 35)]
 
 
+def _tanker(p):
+    """Climb, in mm, at the front wall of a 300 mm tank of water 100 mm deep braked at 0.4, 0.6 and 0.8 m/s2 for 0.5 s.
+
+    Small-wave theory: braking tilts the resting surface, and each sideways wave of the compartment swings about that tilt.
+    The climb is averaged over the 25 mm nearest the wall, weighted towards the wall, just as the simulation reads it."""
+    long, deep, near, stop, g, modes = 0.3 / (p["dividers"] + 1), 0.1, 0.025, 0.5, 9.81, []
+    for n in range(1, 60, 2):
+        k = n * pi / long
+        read = 2 * (1 - cos(k * near)) / (k * near) ** 2
+        modes.append((sqrt(g * k * tanh(k * deep)), 4 * long / (n * pi) ** 2 * read / g))
+    def climb(t):
+        return sum(tilt * ((cos(w * (t - stop)) if t > stop else 1) - cos(w * t)) for w, tilt in modes)
+    highest = max(climb(i / 500) for i in range(751))
+    return [1000 * brake * highest for brake in (0.4, 0.6, 0.8)]
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -122,6 +138,12 @@ TEMPLATES = {
         baseline=dict(width_mm=120),
         note="One light, rigid 15 mm radius wheel under a toy car, crossing a smooth 10 mm high bump at 1, 1.5 and 2 m/s. "
              "It leaves out suspension, a second axle and friction, and says nothing about real roads."),
+    "tanker/1": dict(
+        title="Braking tank", formula=_tanker, modes=("quick",), engines="Salva and wave theory",
+        inputs=dict(dividers=dict(label="Dividers across the tank", unit="", min=0, max=4, step=1)),
+        baseline=dict(dividers=0),
+        note="A 300 mm long tank of water 100 mm deep, stopping from 0.2, 0.3 and 0.4 m/s in half a second. Dividers are thin, "
+             "full height and watertight. It leaves out bends, holes in dividers, splashes and the pull of the walls on the water."),
 }
 
 
@@ -175,7 +197,9 @@ def check(name, params):
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v):
             raise Invalid(f"{spec['label']} must be a number.")
         if not spec["min"] <= v <= spec["max"]:
-            raise Invalid(f"{spec['label']} must be between {spec['min']} and {spec['max']} {spec['unit']}.")
+            raise Invalid(f"{spec['label']} must be between {spec['min']} and {spec['max']} {spec['unit']}.".replace(" .", "."))
+        if (v - spec["min"]) % spec["step"]:
+            raise Invalid(f"{spec['label']} goes up in steps of {spec['step']}.")
     return t
 
 

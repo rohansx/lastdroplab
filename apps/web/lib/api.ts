@@ -69,7 +69,7 @@ export type Run = {
 export type Replay = {
   template: string; case: string; frame_ms: number;
   params: [Record<string, number>, Record<string, number>];      // baseline, then this design
-  frames: [[number, number, number][], [number, number, number][]];   // x mm, y mm, turn in radians
+  frames: [number[][], number[][]];   // a wheel's x mm, y mm and turn in radians, or water heights in mm along one compartment
 };
 export type Ranking = { protocol_version: number; kind: Run["kind"]; current: boolean; run_ids: string[] };
 export type Revision = { id: string; number: number; params: Record<string, string | number>; notes: string };

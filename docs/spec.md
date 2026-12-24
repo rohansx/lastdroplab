@@ -54,8 +54,9 @@ Fixtures the tests hold to:
 | `cup-tilt/1` | At once, by formula | First motion at `atan(min(friction, radius / 75 mm))`, over friction 0.35, 0.50 and 0.65 |
 | `square-wheel/1` | On a server, simulated | Axle travel of slowly rolled 40, 50 and 60 mm wheels with 0 to 14 mm corner rounding |
 | `speed-bump/1` | On a server, simulated | Peak rise of a light 15 mm wheel over a 10 mm bump 120 to 300 mm long, at 1, 1.5 and 2 m/s |
+| `tanker/1` | On a server, simulated | Climb of the water at the front wall of a 300 mm tank, 100 mm deep, with 0 to 4 dividers, stopped from 0.2, 0.3 and 0.4 m/s in half a second |
 
-A simulated model runs in two engines that share only the inputs. The reading comes from Rapier. If MuJoCo differs by more than 0.2 mm or 2%, whichever is larger, there is no result. The engines, versions, time steps, both sets of numbers and the largest gap are saved with the run. Without an engine installed, the job fails; it never falls back to a formula. See [../engine/README.md](../engine/README.md).
+A simulated model is worked out in two ways that share only the inputs. For solid things the reading comes from Rapier, and if MuJoCo differs by more than 0.2 mm or 2%, whichever is larger, there is no result. For water the reading comes from Salva, and the check is small-wave theory, within 2 mm or 15%. The engines, versions, time steps, both sets of numbers and the largest gap are saved with the run. Without an engine installed, the job fails; it never falls back to a formula. See [../engine/README.md](../engine/README.md).
 
 ## Planner
 

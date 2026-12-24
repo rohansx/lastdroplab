@@ -285,11 +285,16 @@ def test_known_answers():
     assert [round(v, 2) for v in templates._square_wheel(dict(corner_mm=0))] == [8.28, 10.36, 12.43]
     assert [round(v, 2) for v in templates._speed_bump(dict(width_mm=120))] == [10, 12.47, 17.77]
     assert [round(v, 2) for v in templates._speed_bump(dict(width_mm=300))] == [10, 10, 10]    # long enough to keep the wheel down
+    assert [round(v, 2) for v in templates._tanker(dict(dividers=0))] == [10.27, 15.41, 20.55]
+    with pytest.raises(templates.Invalid, match="steps of 1"):      # the engine takes whole dividers only, and costs money to ask
+        templates.check("tanker/1", dict(dividers=1.5))
 
 
 def test_a_broken_replay_is_dropped():
     good = dict(case="x", frame_ms=25, frames=[[[0, 1, 2]] * 2] * 2)
     assert worker.motion(good, "square-wheel/1", {})["frames"] == good["frames"]
+    water = dict(good, frames=[[[100] * 11] * 2] * 2)
+    assert worker.motion(water, "tanker/1", {})["frames"] == water["frames"]
     for bad in (None, {}, dict(good, frames=[[[0, 1, 2]] * 2]), dict(good, frames=[[[0, 1]] * 2] * 2), dict(good, frame_ms=0),
                 dict(good, frames=[[[0, 1, float("nan")]] * 2] * 2), dict(good, frames=[[[0, 1, 2]] * 401] * 2)):
         assert worker.motion(bad, "square-wheel/1", {}) is None

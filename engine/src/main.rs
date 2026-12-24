@@ -1,13 +1,16 @@
-//! Last Drop Engine: fixed rigid-body experiments in Rapier. One JSON object in on stdin, one out on stdout.
+//! Last Drop Engine: fixed experiments, rigid bodies in Rapier and water in Salva. One JSON object in on stdin, one out on stdout.
 //! In:  {"template": "square-wheel/1", "params": {"corner_mm": 5}}
 //! Out: {"engine": "Rapier 0.36.1", "step_ms": 0.5, "values": [...], "frame_ms": 25, "frames": [[x, y, turn], ...]}
-//!      One value per case. The frames are the motion behind one of those values: mm, mm and radians.
+//!      One value per case. The frames are the motion behind one of those values: mm, mm and radians
+//!      for a wheel, or the water's height in mm at even steps along a compartment.
 //!
 //! Every run is a fixed number of fixed steps, so it always ends and always gives the same answer.
-//! Lengths are in centimetres inside: Rapier is tuned for objects about one unit across.
+//! Lengths are in centimetres in this file: Rapier is tuned for objects about one unit across.
+mod water;
+
 use rapier3d::prelude::*;
 use serde_json::{Value, json};
-use std::{env, f32::consts::PI, io, process::exit};
+use std::{env, f32::consts::PI, io, process::exit, thread};
 
 const G: f32 = 981.0;
 // Sides, cm. Rapier loses the flats of a rounded box when they are under about 8 mm, so the smallest wheel keeps 12 mm.
@@ -126,7 +129,25 @@ fn cup_tilt(friction: f32, radius: f32, step: f32) -> f32 {
     45.0
 }
 
+/// The tank with full-height dividers, braked three ways side by side. The motion kept is the hardest stop's.
+fn tanker(job: &Value) -> Result<Value, String> {
+    let dividers = job["params"]["dividers"].as_f64().filter(|v| (0.0..=4.0).contains(v) && v.fract() == 0.0)
+        .ok_or("dividers must be a whole number from 0 to 4")? as usize;
+    let mut all = thread::scope(|s| {
+        let runs = water::BRAKES.map(|brake| s.spawn(move || water::tank(dividers, brake)));
+        runs.map(|r| r.join().map_err(|_| "The simulation broke down".to_string())).into_iter().collect::<Result<Vec<_>, _>>()
+    })?;
+    if all.iter().any(|r| !r.0.is_finite()) {
+        return Err("The simulation broke down".into());
+    }
+    let values: Vec<f32> = all.iter().map(|r| r.0).collect();
+    Ok(json!({"engine": "Salva 0.11.0", "step_ms": 1.0, "values": values, "frame_ms": 25.0, "frames": all.remove(2).1}))
+}
+
 fn run(job: &Value) -> Result<Value, String> {
+    if job["template"] == "tanker/1" {
+        return tanker(job);
+    }
     // The registry has already checked the bounds. These are here so that nothing can ask for an endless or broken run.
     let input = |name: &str, low: f64, high: f64| {
         let v = job["params"][name].as_f64().filter(|v| (low..=high).contains(v));

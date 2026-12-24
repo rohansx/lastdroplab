@@ -8,9 +8,9 @@ test("a maker sees the cost, starts a simulation and lands on a result that name
   const scratch = process.env.LDL_E2E_DIR!;
   const engine = join(scratch, "engine.py");   // a stand-in: the real engines have their own tests in engine/
   writeFileSync(engine, `import json, sys
-json.load(sys.stdin)
+water = json.load(sys.stdin)['template'] == 'tanker/1'
 print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], detail="Stand-in for Rapier and MuJoCo.",
-    replay=dict(case="50 mm wheel", frame_ms=25, frames=[[[n, 25 + n % 9, -n / 20] for n in range(100)]] * 2))))`);
+    replay=dict(case="50 mm wheel", frame_ms=25, frames=[[[100 + n % 9] * 11 if water else [n, 25 + n % 9, -n / 20] for n in range(100)]] * 2))))`);
   const python = join(process.cwd(), "../../.venv/bin/python");
   const worker = spawn(python, ["-m", "lab.worker"], {
     cwd: "../api", stdio: "ignore",
@@ -45,6 +45,15 @@ print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], det
     await maker.page.goto("/c/74/test");
     await maker.page.getByRole("button", { name: /Simulate this/ }).click();
     await expect(maker.page).toHaveURL(/\/c\/74\/results\?run=/);
+    // Water plays back as a surface in every compartment, not as a wheel.
+    await maker.page.goto("/c/57/test");
+    await expect(panel).toContainText("Worked out twice, with Salva and wave theory.");
+    await panel.getByRole("button", { name: /Simulate this/ }).click();
+    await panel.getByRole("button", { name: /Start simulation/ }).click();
+    await expect(maker.page).toHaveURL(/\/c\/57\/results\?run=/, { timeout: 30_000 });
+    await expect(replay).toContainText("as Salva computed it");
+    await expect(replay.getByRole("img", { name: /This design · dividers 2/ }).locator("g")).toHaveCount(3);
+    await expect(replay.getByRole("img", { name: /Baseline · dividers 0/ }).locator("g")).toHaveCount(1);
     await maker.context.close();
   } finally {
     worker.kill();

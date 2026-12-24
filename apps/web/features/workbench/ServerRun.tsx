@@ -55,7 +55,7 @@ export default function ServerRun({ item, params, onSaved }: {
   if (!model.available) return <p className="muted">Simulations are switched off on this site. You can still record a physical test.</p>;
   return (
     <>
-      <p className="muted">Simulated twice, in {model.engines}. You get a result only if they agree. It ranks with simulations, never with real tests.</p>
+      <p className="muted">Worked out twice, with {model.engines}. You get a result only if they agree. It ranks with simulations, never with real tests.</p>
       <p role="alert">{error}</p>
       {running ? (
         <div className="row" role="status">
@@ -66,7 +66,7 @@ export default function ServerRun({ item, params, onSaved }: {
         <>
           <p>
             Free for you. It costs the lab at most ${(quote.cap / 1e9).toFixed(4)}, takes up to {Math.round(quote.max_seconds / 60)} minutes
-            and uses one of your {quote.runs_left} runs left today.
+            and uses {quote.runs_left === 1 ? "your last run" : `one of your ${quote.runs_left} runs left`} today.
           </p>
           <button type="button" className="orange" disabled={busy} onClick={start}>Start simulation →</button>
         </>

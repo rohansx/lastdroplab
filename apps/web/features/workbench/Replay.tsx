@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { api, inputs as words, message, type Replay as Motion } from "../../lib/api";
 
 const SIDE = 50, TYRE = 15, BUMP = 10;   // mm, as in engine/src/main.rs
-const SLOWER: Record<string, number> = { "speed-bump/1": 10 };
+const TANK = 300, WALL = 140;            // mm, as in engine/src/water.rs; the walls are drawn a little above the water
+const SLOWER: Record<string, number> = { "speed-bump/1": 10, "tanker/1": 3 };
 const road = (x: number, width: number) => (x > 0 && x < width ? (BUMP / 2) * (1 - Math.cos((2 * Math.PI * x) / width)) : 0);
 const line = (points: number[][]) => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${(-y).toFixed(1)}`).join("");
 
@@ -39,6 +40,34 @@ function Lane({ motion, which, at, view }: { motion: Motion; which: 0 | 1; at: n
   );
 }
 
+/** The braking tank, to scale. Every compartment moves alike, so the engine's one compartment is drawn in each. */
+function Tank({ motion, which, at }: { motion: Motion; which: 0 | 1; at: number }) {
+  const track = motion.frames[which];
+  const heights = track[Math.min(at, track.length - 1)];
+  const { dividers } = motion.params[which];
+  const long = TANK / (dividers + 1);
+  const label = `${which ? "This design" : "Baseline"} · ${words(motion.params[which])}`;
+  return (
+    <figure>
+      <figcaption>{label}</figcaption>
+      <svg viewBox={`-12 ${-WALL - 4} ${TANK + 24} ${WALL + 12}`} role="img" aria-label={`${label}: the water in the braking tank`} fill="none">
+        {Array.from({ length: dividers + 1 }, (_, n) => {
+          const surface = heights.map((h, i) => [n * long + (i / (heights.length - 1)) * long, h]);
+          return (
+            <g key={n}>
+              <path d={`${line(surface)}L${(n + 1) * long} 0L${n * long} 0Z`} fill={which ? "var(--soft)" : "var(--diagram)"} />
+              <path d={line(surface)} stroke={which ? "var(--blue)" : "var(--ink)"} strokeWidth="1.6" />
+              {n > 0 && <path d={`M${n * long} 0V${-WALL}`} stroke="var(--ink)" />}
+            </g>
+          );
+        })}
+        <path d={`M0 -100H${TANK}`} stroke="var(--muted)" strokeDasharray="3 4" strokeWidth=".8" />
+        <path d={`M0 ${-WALL}V0H${TANK}V${-WALL}`} stroke="var(--ink)" strokeWidth="2" />
+      </svg>
+    </figure>
+  );
+}
+
 /** Plays back the motion a simulation was scored on. Nothing here is redrawn from a formula. */
 export default function Replay({ run }: { run: string }) {
   const [motion, setMotion] = useState<Motion | null>(null);
@@ -63,18 +92,21 @@ export default function Replay({ run }: { run: string }) {
   if (error) return <p role="alert">{error}</p>;
   if (!motion) return <p className="muted">Loading the replay…</p>;
   const travel = Math.max(...motion.frames.map((f) => f[f.length - 1][0] - f[0][0]));
+  const water = motion.template === "tanker/1";
   const view: [number, number, number] = motion.template === "square-wheel/1" ? [-40, travel + 40, 66] : [-45, 415, 52];
   return (
     <div className="replay" role="group" aria-label="Simulation replay">
-      <Lane motion={motion} which={0} at={at} view={view} />
-      <Lane motion={motion} which={1} at={at} view={view} />
+      {([0, 1] as const).map((which) => water
+        ? <Tank key={which} motion={motion} which={which} at={at} />
+        : <Lane key={which} motion={motion} which={which} at={at} view={view} />)}
+      {water && <p className="muted">The tank was rolling to the right, then brakes. The dashed line is the water at rest.</p>}
       <div className="row">
         <button type="button" className="mini" onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>
         <input type="range" min={0} max={last} value={at} aria-label="Position in the replay"
           onChange={(e) => { setPlaying(false); setAt(+e.target.value); }} />
       </div>
       <p className="muted">
-        {motion.case}, as Rapier computed it, to scale{slower > 1 && `, ${slower} times slower than life`}. A simulation, not a film of a real test.
+        {motion.case}, as {water ? "Salva" : "Rapier"} computed it, to scale{slower > 1 && `, ${slower} times slower than life`}. A simulation, not a film of a real test.
       </p>
     </div>
   );

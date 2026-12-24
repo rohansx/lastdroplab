@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Run one engine model twice, in Rapier and in MuJoCo, and answer only if they agree.
+"""Run one engine model two independent ways and answer only if they agree: Rapier against MuJoCo for solid things,
+Salva against small-wave theory for water.
 
     echo '{"template": "square-wheel/1", "params": {"corner_mm": 5}}' | python3 engine/run.py
 
 Needs the built engine beside this file (`cargo build --release` in engine/) and `pip install mujoco==4.2.0`.
-The two programs share the inputs and nothing else. The limits below were set before either was first run.
+The two ways share the inputs and nothing else. The limits below were set before either was first run.
 """
 import json
 import subprocess
@@ -20,8 +21,8 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "apps" / "api" / "lab")]   # beside
 import templates  # noqa: E402
 
 BINARY = next((p for p in (HERE / "lab-engine", HERE / "target" / "release" / "lab-engine") if p.exists()), None)
-SHOWN = {"square-wheel/1": "50 mm wheel", "speed-bump/1": "2 m/s"}   # the case whose motion main.rs keeps
-LIMIT = {"mm": (0.2, 0.02), "°": (0.5, 0)}   # largest gap allowed: this much, or this share of the value
+SHOWN = {"square-wheel/1": "50 mm wheel", "speed-bump/1": "2 m/s", "tanker/1": "The stop from 0.4 m/s"}   # the case whose motion main.rs keeps
+LIMIT = {"mm": (0.2, 0.02), "°": (0.5, 0), "tanker/1": (2, 0.15)}   # largest gap allowed: this much, or this share of the value
 STEP = {"square-wheel/1": 0.0002, "speed-bump/1": 0.0001, "cup-tilt/1": 0.001}
 # Lengths are in decimetres, so gravity is 98.1. Stiff, critically damped contacts: objects sink in by microns.
 SCENE = """<mujoco><option timestep="{step}" gravity="0 0 -98.1" integrator="implicitfast" cone="elliptic"
@@ -92,6 +93,8 @@ MODELS = {"square-wheel/1": (square_wheel, (40, 50, 60), "mm"), "speed-bump/1": 
 
 
 def second(template, params):
+    if template not in MODELS:
+        return templates.TEMPLATES[template]["formula"](params)
     model, cases, _ = MODELS[template]
     return [float(model(case, params)) for case in cases]
 
@@ -104,25 +107,26 @@ def first(template, params):
     return json.loads(done.stdout)
 
 
-def compare(a, b, unit):
+def compare(a, b, unit, limit=None):
     """Largest gap between two lists of readings. Raise if any reading is further apart than its limit."""
-    floor, share = LIMIT[unit]
+    floor, share = limit or LIMIT[unit]
     for x, y in zip(a, b, strict=True):
         if not abs(x - y) <= max(floor, share * abs(y)):   # written so that a NaN fails too
-            raise ValueError(f"The two engines disagree ({x:.2f} and {y:.2f} {unit}), so there is no result.")
+            raise ValueError(f"The two methods disagree ({x:.2f} and {y:.2f} {unit}), so there is no result.")
     return max(abs(x - y) for x, y in zip(a, b))
 
 
 def run(template, params):
-    t, unit = templates.check(template, params), MODELS[template][2]
+    t, solid = templates.check(template, params), template in MODELS
+    unit = MODELS[template][2] if solid else "mm"
+    floor, share = limit = LIMIT[unit if solid else template]
     base, new = first(template, t["baseline"]), first(template, params)
     checks = [second(template, t["baseline"]), second(template, params)]
-    gap = max(compare(base["values"], checks[0], unit), compare(new["values"], checks[1], unit))
+    gap = max(compare(base["values"], checks[0], unit, limit), compare(new["values"], checks[1], unit, limit))
     pairs = [[round(b, 3), round(v, 3)] for b, v in zip(base["values"], new["values"])]
     other = ", ".join(f"{b:.2f} → {v:.2f}" for b, v in zip(*checks))
-    floor, share = LIMIT[unit]
-    detail = (f"Readings from {base['engine']} ({base['step_ms']:g} ms steps). MuJoCo {mujoco.__version__} "
-              f"({STEP[template] * 1000:g} ms steps) got {other} {unit}. Largest gap {gap:.2f} {unit}, "
+    check = f"MuJoCo {mujoco.__version__} ({STEP[template] * 1000:g} ms steps)" if solid else "Small-wave theory"
+    detail = (f"Readings from {base['engine']} ({base['step_ms']:g} ms steps). {check} got {other} {unit}. Largest gap {gap:.2f} {unit}, "
               f"limit {floor:g} {unit}{f' or {share:.0%}' if share else ''}.")
     out = dict(pairs=pairs, detail=detail)
     if template in SHOWN:

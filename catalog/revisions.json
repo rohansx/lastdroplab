@@ -43,5 +43,15 @@
     "method": "Stand a square, four-legged chair or model on an uneven but smooth surface, such as a warped board. Rock it and measure how far the free foot lifts. Turn it on the spot, by up to a quarter turn, and measure again. Compare no turn against your turn on three spots.",
     "protocol": {"direction": "lower", "template": "wobbly-chair/1", "min_pairs": 3,
                  "constraints": "Four equal legs, feet in a square. Smooth surface, no steps. The earlier stepped-board test is protocol v1."}
+  },
+  {
+    "id": 57,
+    "version": 2,
+    "title": "The sloshing tanker",
+    "metric": "Climb at the front wall (mm)",
+    "brief": "Brake with a half-full tank and the water keeps going. How many dividers does it take to calm it down?",
+    "method": "Stand a clear, straight-sided box about 300 mm long on a trolley and fill it 100 mm deep. Roll it at a steady speed, stop it in about half a second, and film from the side against a ruler. Record how far the water climbs the front wall above its resting level. Do it again with watertight card or plastic dividers, at the same speed, braking the same way.",
+    "protocol": {"direction": "lower", "template": "tanker/1", "min_pairs": 3,
+                 "constraints": "300 mm tank, water 100 mm deep, stopped from 0.2, 0.3 and 0.4 m/s in half a second. Dividers full height."}
   }
 ]

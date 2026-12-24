@@ -82,11 +82,12 @@ def claim() -> Row | None:
 
 
 def motion(replay: dict | None, template: str, params: dict) -> dict | None:
-    """A replay fit to store: two short tracks of [x, y, turn]. Anything else is dropped, and the result stands without it."""
+    """A replay fit to store: two short tracks of [x, y, turn], or of water heights. Anything else is dropped, and the result stands without it."""
     try:
         tracks = [[[float(n) for n in f] for f in track] for track in replay["frames"]]
         ok = (len(tracks) == 2 and all(1 < len(t) <= 400 for t in tracks) and 0 < replay["frame_ms"] <= 1000
-              and all(len(f) == 3 and all(isfinite(n) for n in f) for t in tracks for f in t))
+              and 3 <= len(tracks[0][0]) <= 20
+              and all(len(f) == len(tracks[0][0]) and all(isfinite(n) for n in f) for t in tracks for f in t))
         return dict(template=template, case=str(replay["case"])[:40], frame_ms=float(replay["frame_ms"]), frames=tracks,
                     params=[templates.TEMPLATES[template]["baseline"], params]) if ok else None
     except (KeyError, TypeError, ValueError):
