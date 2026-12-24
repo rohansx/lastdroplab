@@ -38,9 +38,17 @@ services:
       AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
     volumes:
       - labassets:/data/assets        # unused when LDL_S3_BUCKET is set
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8010/api/v1/challenges?limit=1')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   digest:                             # the daily update email, in place of a cron entry
     <<: *api
+    depends_on:                       # waits for the API so only one process migrates a fresh database
+      api: { condition: service_healthy }
+    healthcheck: { disable: true }
     command: ["sh", "-c", "while true; do python -m lab.digest; sleep 86400; done"]
 
   web:

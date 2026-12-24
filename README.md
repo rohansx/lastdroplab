@@ -101,7 +101,7 @@ cp infra/prod.env.example infra/prod.env      # fill in the domain, database pas
 docker compose -f infra/compose.prod.yaml --env-file infra/prod.env up -d --build
 ```
 
-It turns on confirmed emails, secure cookies and per-visitor rate limits (Caddy overwrites `X-Forwarded-For`, so `LDL_TRUST_FORWARDED` is safe there). Point the domain's DNS at the host first. The compose file and Caddyfile are validated; the images themselves have not been built or run yet.
+It turns on confirmed emails, secure cookies and per-visitor rate limits (Caddy overwrites `X-Forwarded-For`, so `LDL_TRUST_FORWARDED` is safe there). Point the domain's DNS at the host first. Both images build, and the stack has been started on a local port without TLS and smoke-tested (pages and API through the proxy). Certificate issue, real mail and sign-in over HTTPS are first exercised on a real host.
 
 ## Before a public launch
 
