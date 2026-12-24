@@ -132,3 +132,30 @@ test("a visitor can play with a model from the homepage without signing in", asy
   await model.getByRole("button", { name: "Find the best settings" }).click();
   await expect(model.getByText("All three land gently.")).toBeVisible();
 });
+
+test("a visitor dares a friend, who sees the score to beat and is told when they do", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/c/5/test");
+  const model = page.getByRole("region", { name: "Model" });
+  const set = async (front: string, back: string) => {
+    await model.getByLabel(/Slope at the front/).fill(front);
+    await model.getByLabel(/Slope at the back/).fill(back);
+  };
+  await set("20", "20");
+  const mine = (await model.locator(".big").innerText()).match(/→ ([\d.]+)/)![1];
+  await model.getByRole("button", { name: /Dare a friend/ }).click();
+  await expect(model.getByRole("button", { name: /Link copied/ })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(`I got ${mine}°`);
+  await page.goto(copied.match(/https?:\S+/)![0]);
+  await expect(model.getByText(`A friend got ${mine}°. Can you go lower?`)).toBeInViewport();
+  await set("20", "20");
+  await expect(model.getByText(`You matched your friend’s ${mine}°.`)).toBeVisible();
+  await set("35", "70");
+  await expect(model.getByText(`You beat your friend’s ${mine}°. Dare them back.`)).toBeVisible();
+  for (const nonsense of ["999,0", "33,33", "abc", "20", ","]) {   // a broken link is just the normal page
+    await page.goto(`/c/5/test?try=${nonsense}`);
+    await expect(model.getByRole("button", { name: "Find the best settings" })).toBeVisible();
+    await expect(model.getByText(/friend (got|’s)/)).toHaveCount(0);
+  }
+});

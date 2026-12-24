@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, fmt, message, type ChallengeDetail, type Run } from "../../lib/api";
 import { useGate } from "../../lib/auth";
@@ -9,12 +10,13 @@ import ChairFloors from "./ChairFloors";
 import { wobble } from "./chair";
 import { cooling } from "./cooling";
 import ServerRun from "./ServerRun";
+import { Share } from "./Share";
 import { download, partFor, stl } from "./cad";
 
 type Inputs = Record<string, number>;
 
 // ponytail: a copy of each server formula, for the live preview only. The saved score is always the server's.
-const PREVIEW: Record<string, (p: Inputs) => number[]> = {
+const PREVIEW: Partial<Record<string, (p: Inputs) => number[]>> = {
   "cup-tilt/1": (p) => [0.35, 0.5, 0.65].map((mu) => (Math.atan(Math.min(mu, p.radius_mm / 75)) * 180) / Math.PI),
   "wobbly-chair/1": wobble,
   "chai-cooling/1": cooling,
@@ -54,12 +56,22 @@ function optimise(model: ChallengeDetail["model"] & object, predict: (p: Inputs)
   return { best, tried: costs.size };
 }
 
+/** Settings carried by a dare link, "35,70" in slider order. Anything a slider could not show is ignored. */
+function dared(model: ChallengeDetail["model"] & object, given: string | null): Inputs | null {
+  const specs = Object.entries(model.inputs), values = (given ?? "").split(",").map((v) => (v.trim() ? Number(v) : NaN));
+  const fits = values.length === specs.length && specs.every(([, s], i) =>
+    values[i] >= s.min && values[i] <= s.max && Number.isInteger((values[i] - s.min) / s.step));
+  return fits ? Object.fromEntries(specs.map(([key], i) => [key, values[i]])) : null;
+}
+
 /** Sliders for a challenge's reviewed model. Saving posts the inputs; the server computes and stores the result. */
 export default function Model({ item, onSaved }: { item: ChallengeDetail; onSaved: (run: string) => void }) {
   const model = item.model!;
   const unit = item.protocol?.unit ?? "";
   const gate = useGate();
-  const [params, setParams] = useState<Inputs>(() =>
+  // The friend's score is worked out here from their settings, so a link cannot claim a score its design does not get.
+  const target = dared(model, useSearchParams().get("try"));
+  const [params, setParams] = useState<Inputs>(() => target ? { ...model.baseline } :   // a dare starts from the bottom
     Object.fromEntries(Object.entries(model.inputs).map(([k, s]) => {
       const base = model.baseline[k], nudged = base + 12 * s.step;   // start somewhere visibly different from the baseline
       return [k, nudged <= s.max ? nudged : base + Math.floor((s.max - base) / 2 / s.step) * s.step];
@@ -69,8 +81,11 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
   const [tried, setTried] = useState(0);
   const part = partFor(model.template, params);
   const panel = useRef<HTMLElement>(null);
+  const higher = item.protocol?.direction === "higher";
+  const score = (p: Inputs) => (preview ? `${fmt(mean(preview(p)))}${unitOf(unit)}` : "");
+  const lead = target && preview ? (mean(preview(params)) - mean(preview(target))) * (higher ? 1 : -1) : 0;
   useEffect(() => {   // the page loads its data first, so the browser cannot jump here by itself
-    if (window.location.hash === "#model") panel.current?.scrollIntoView();
+    if (window.location.hash === "#model" || target) panel.current?.scrollIntoView();
   }, []);
 
   async function save() {
@@ -87,6 +102,13 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
         <b>{model.title}</b>
         <span className="tag">{model.engines ? "Simulation" : "Model"} · not measured</span>
       </div>
+      {target && preview && (
+        <p role="status">
+          <b>{score(params) === score(target) ? `You matched your friend’s ${score(target)}.`
+            : lead > 0 ? `You beat your friend’s ${score(target)}. Dare them back.`
+            : `A friend got ${score(target)}. Can you go ${higher ? "higher" : "lower"}?`}</b>
+        </p>
+      )}
       {Object.entries(model.inputs).map(([key, spec]) => (
         <label key={key}>
           {spec.label}: <b>{params[key]}{unitOf(spec.unit)}</b>
@@ -112,6 +134,12 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
             setTried(found.tried);
           }}>Find the best settings</button>
           <span className="muted" role="status">{tried > 0 && `Tried ${tried} settings. This is the model’s best, not proof about real life.`}</span>
+        </div>
+      )}
+      {preview && (
+        <div style={{ margin: "10px 0" }}>
+          <Share label="Dare a friend to beat it" path={`/c/${item.id}/test?try=${Object.values(params).join(",")}`}
+            text={`I got ${score(params)} on “${item.title}” in a computed model at Last Drop Lab. Can you beat it?`} />
         </div>
       )}
       <p className="muted">{model.note}</p>
