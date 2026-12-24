@@ -110,6 +110,13 @@ test("an accepted result reaches the home page and the weekly numbers", async ({
   await expect(guest).toHaveURL(/\/c\/32$/);
   await expect(guest.getByRole("button", { name: /Repeat the leading result/ })).toBeVisible();
 
+  // The makers list tells the signed-in maker where they stand and what would move them up.
+  await maker.page.goto("/makers");
+  await expect(maker.page.locator("tr.me")).toContainText(`@${maker.handle}`);
+  await expect(maker.page.getByRole("status")).toContainText(/You (are #\d+|lead the lab)/);
+  await guest.goto("/makers");
+  await expect(guest.locator("tr.me")).toHaveCount(0);
+
   // The maker's own accepted result invites them to share it, and their profile has a share card too.
   await maker.page.goto(`/c/32/results?run=${run}`);
   const live = maker.page.locator('.callout[role="status"]');

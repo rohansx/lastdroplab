@@ -2,12 +2,25 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, message } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 
 type Maker = { handle: string; role: string; results: number; repeats: number; score: number };
+
+/** What the signed-in maker needs to do to move up one place. Credit is the only thing that moves it. */
+function nudge(makers: Maker[], handle: string): string {
+  const at = makers.findIndex((m) => m.handle === handle);
+  if (at < 0) return "You have no credit yet. One accepted result puts you on this list.";
+  if (at === 0) {
+    return makers[1] ? `You lead the lab, ${makers[0].score - makers[1].score} ahead of @${makers[1].handle}.` : "You lead the lab.";
+  }
+  const repeats = Math.ceil((makers[at - 1].score - makers[at].score + 1) / 3);
+  return `You are #${at + 1}. ${repeats} independent ${repeats === 1 ? "repeat" : "repeats"} would take you past @${makers[at - 1].handle}.`;
+}
 
 export default function Makers() {
   const [makers, setMakers] = useState<Maker[] | null>(null);
   const [error, setError] = useState("");
+  const { user } = useAuth();
   useEffect(() => {
     api<Maker[]>("/leaderboard").then(setMakers).catch((e) => setError(message(e)));
   }, []);
@@ -27,7 +40,7 @@ export default function Makers() {
             <thead><tr><th>#</th><th>Maker</th><th>Results</th><th>Repeats</th><th>Credit</th></tr></thead>
             <tbody>
               {makers.map((m, i) => (
-                <tr key={m.handle}>
+                <tr key={m.handle} className={m.handle === user?.handle ? "me" : undefined}>
                   <td>{i + 1}</td>
                   <td><Link href={`/u/${m.handle}`}>@{m.handle}</Link></td>
                   <td>{m.results}</td><td>{m.repeats}</td><td><b>{m.score}</b></td>
@@ -36,6 +49,7 @@ export default function Makers() {
             </tbody>
           </table>
         )}
+        {makers && user && <p role="status"><b>{nudge(makers, user.handle)}</b></p>}
         <p><Link href="/?sort=replication#board" className="btn orange">Find a test to repeat →</Link></p>
       </div>
     </div>
