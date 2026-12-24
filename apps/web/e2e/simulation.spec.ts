@@ -79,6 +79,8 @@ test("a thick cup is worse cold and better warmed, the optimiser sees it, and th
   const maker = await person(browser, "sipper");
   await maker.page.goto("/c/80/test");
   const panel = maker.page.getByRole("region", { name: "Model" });
+  await maker.page.getByRole("link", { name: /Record your readings/ }).click();   // a real tester gets past the model in one tap
+  await expect(maker.page.getByRole("heading", { name: "Or record your own physical test" })).toBeInViewport();
   const mean = async () => Number((await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1]);
   const set = async (wall: string, warm: string) => {
     await panel.getByLabel(/Width inside/).fill("80");

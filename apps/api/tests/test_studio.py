@@ -187,5 +187,5 @@ def test_chai_cooling_follows_a_published_set_of_mug_readings():
 
 def test_a_new_seeded_challenge_starts_with_its_model(guest):
     chai = guest.get(f"{API}/challenges/80").json()
-    assert (chai["protocol"]["version"], chai["protocol"]["unit"], chai["protocol"]["direction"]) == (1, "min", "higher")
+    assert (chai["protocol"]["version"], chai["protocol"]["unit"], chai["protocol"]["direction"]) == (2, "min", "higher")
     assert chai["model"]["template"] == "chai-cooling/1"

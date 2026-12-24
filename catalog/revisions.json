@@ -53,5 +53,19 @@
     "method": "Stand a clear, straight-sided box about 300 mm long on a trolley and fill it 100 mm deep. Roll it at a steady speed, stop it in about half a second, and film from the side against a ruler. Record how far the water climbs the front wall above its resting level. Do it again with watertight card or plastic dividers, at the same speed, braking the same way.",
     "protocol": {"direction": "lower", "template": "tanker/1", "min_pairs": 3,
                  "constraints": "300 mm tank, water 100 mm deep, stopped from 0.2, 0.3 and 0.4 m/s in half a second. Dividers full height."}
+  },
+  {
+    "id": 80,
+    "version": 2,
+    "title": "The chai that stays hot",
+    "metric": "Time to cool to 60 °C (min)",
+    "brief": "Same chai, different cup. Does warming the mug first keep it hot for longer, and does a thick one beat a thin one?",
+    "method": "An easy first test: two identical mugs and a kitchen thermometer. Allow about an hour for three pairs. Keep one mug at room temperature; that is the baseline. Fill the other with hot water for a minute, then empty it. Pour 200 ml of near-boiling water, or milk-free tea, into both and start a timer. Dip the thermometer in the middle of each in turn, once a minute, and write down how long each takes to fall to 60 °C. Before the next pair, cool the baseline mug under the tap and dry it. Take one photo of your setup. You can also compare two different cups the same way.",
+    "protocol": {
+      "direction": "higher",
+      "template": "chai-cooling/1",
+      "min_pairs": 3,
+      "constraints": "200 ml, open cup, poured at about 90 °C, same room, no lid, no draught. Hot water burns: pour slowly and keep children away."
+    }
   }
 ]

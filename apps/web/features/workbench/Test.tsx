@@ -131,8 +131,9 @@ export default function Test({ item, go, reload }: PanelProps) {
       {item.can.review && <MethodEditor item={item} reload={reload} />}
       {item.model && !original && (
         <>
+          <p><a href="#real-test">Did it for real? Record your readings ↓</a></p>
           <Model item={item} onSaved={(run) => go("results", `?run=${run}`)} />
-          <h4>Or record your own physical test</h4>
+          <h4 id="real-test">Or record your own physical test</h4>
         </>
       )}
       {HAS_MODEL.has(item.id) && (
