@@ -1,0 +1,52 @@
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: lab, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: labtest }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U lab -d labtest" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: python -m venv .venv && .venv/bin/pip install -q -r apps/api/requirements-dev.txt
+      - run: npm ci
+        working-directory: apps/web
+      - run: ../../.venv/bin/python -m pytest -q
+        working-directory: apps/api
+      - run: ../../.venv/bin/python -m pytest -q
+        working-directory: apps/api
+        env: { TEST_DATABASE_URL: "postgresql+psycopg://lab:ci-only@127.0.0.1:5432/labtest" }
+      - run: npx tsc --noEmit
+        working-directory: apps/web
+      - run: npm run build
+        working-directory: apps/web
+      - run: npx playwright install --with-deps chromium && npx playwright test
+        working-directory: apps/web
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q mujoco==4.2.0 numpy==2.5.5
+      - run: cargo test --release --locked && cargo build --release --locked
+        working-directory: engine
+      - run: python -m unittest test_engine
+        working-directory: engine
