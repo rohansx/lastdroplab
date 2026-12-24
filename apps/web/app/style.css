@@ -111,7 +111,7 @@ svg { display: block; width: 100%; }
 .tag.testing { background: #a1daf7; }
 .big { font-size: 30px; font-weight: bold; letter-spacing: -1.2px; color: var(--ink); margin: 6px 0; }
 .steps { display: flex; gap: 4px; margin: 14px 0; flex-wrap: wrap; }
-.steps span { flex: 1; min-width: 70px; border-top: 4px solid var(--line); padding-top: 6px; font: bold 10px monospace; text-transform: uppercase; letter-spacing: 1px; color: #8a938c; }
+.steps span { flex: 1; min-width: 70px; border-top: 4px solid var(--line); padding-top: 6px; font: bold 10px monospace; text-transform: uppercase; letter-spacing: 1px; color: #646d67;   /* 5:1 on white: dimmer than the done steps, still readable */ }
 .steps .done { border-color: var(--ink); color: var(--ink); }
 .steps .now { border-color: var(--action); color: var(--ink); }
 table { width: 100%; border-collapse: collapse; margin: 10px 0; }
