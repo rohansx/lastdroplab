@@ -8,6 +8,7 @@ from sqlalchemy import Connection, Table, and_, exists, func, or_, select
 
 from .db import (CATEGORIES, PUBLIC, assets, challenges, comments, follows, insert_ignore, protocols, runs, saves, users,
                  votes)
+from . import templates
 from .deps import Db, Contributor, Row, Viewer, get_challenge, is_reviewer, limit, log, text
 
 router = APIRouter(prefix="/api/v1/challenges", tags=["challenges"])
@@ -137,6 +138,17 @@ def discard(cid: str, conn: Db, user: Contributor) -> None:
     conn.execute(challenges.delete().where(challenges.c.id == cid))
 
 
+@router.post("/{cid}/fork", status_code=201)
+def fork(cid: str, conn: Db, user: Contributor) -> Row:
+    """Copy a public brief into a new private draft. Votes, results and verification are never inherited."""
+    source = get_challenge(conn, cid, user, public_only=True)
+    limit(user, "brief", 5, 86400)
+    fid = conn.execute(challenges.insert().values(
+        author=user["id"], status="draft", parent=cid, title=(source["title"][:92] + " · fork"),
+        **{k: source[k] for k in ("category", "metric", "brief", "method")})).inserted_primary_key[0]
+    return dict(id=fid)
+
+
 def active_protocol(conn: Connection, cid: str) -> Row | None:
     row = conn.execute(select(protocols).where(protocols.c.challenge == cid)
                        .order_by(protocols.c.version.desc()).limit(1)).mappings().first()
@@ -149,7 +161,12 @@ def detail(cid: str, conn: Db, user: Viewer) -> Row:
     item = summaries(conn, user, select(*SUMMARY).where(challenges.c.id == cid))[0]
     muted = user and conn.scalar(select(follows.c.muted).where(follows.c.challenge == cid,
                                                                follows.c.user == user["id"]))
-    return dict(item, protocol=active_protocol(conn, cid), muted=bool(muted),
+    protocol = active_protocol(conn, cid)
+    parent = item["parent"] and conn.execute(select(challenges.c.id, challenges.c.title, challenges.c.status)
+                                             .where(challenges.c.id == item["parent"])).mappings().first()
+    return dict(item, protocol=protocol, muted=bool(muted),
+                parent=dict(id=parent["id"], title=parent["title"]) if parent and parent["status"] in PUBLIC else None,
+                model=templates.describe(protocol["template"]) if protocol and item["status"] in PUBLIC else None,
                 can=dict(edit=bool(user) and user["id"] == item["author"] and item["status"] == "draft",
                          review=is_reviewer(user), participate=item["status"] in PUBLIC))
 

@@ -1,0 +1,20 @@
+[
+  {
+    "id": 68, "version": 2,
+    "title": "The untippable cup",
+    "metric": "Mean first motion angle (°)",
+    "brief": "Change the support radius and predict whether the dry cup slides or tips first.",
+    "method": "Tilt the surface slowly until the empty cup first slides or tips. Compare a 30 mm base radius against your variant at three friction settings. Run the model for a prediction, or record your own tilt test as a physical run.",
+    "protocol": {"direction": "higher", "template": "cup-tilt/1", "min_pairs": 3,
+                 "constraints": "Empty cup, 75 mm centre height. The earlier tap test is protocol v1."}
+  },
+  {
+    "id": 70, "version": 2,
+    "title": "One sheet, longest flight",
+    "metric": "Median forward distance (m)",
+    "brief": "One uncut sheet of A4 paper, 80 gsm. No glue, tape or weights. Vary the fold, keeping the launch setup fixed.",
+    "method": "Use a simple dart as baseline. Alternate five baseline and five variant throws indoors. Keep the same release height, speed target and angle. Measure forward distance to first ground contact. Use zero for a non-forward attempt. Record failed launches in your notes.",
+    "protocol": {"direction": "higher", "statistic": "median", "min_pairs": 5,
+                 "constraints": "One uncut A4 sheet, 80 gsm. No glue, tape or weights. The earlier five-metre accuracy contest is protocol v1."}
+  }
+]

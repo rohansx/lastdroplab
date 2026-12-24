@@ -15,7 +15,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, func, select
 
-from . import scoring, storage
+from . import scoring, storage, templates
 from .challenges import active_protocol
 from .db import assets, designs, new_id, protocols, revisions, runs, users
 from .deps import Db, Contributor, Reviewer, Row, Viewer, get_challenge, is_reviewer, limit, log, notify, text
@@ -40,6 +40,7 @@ class Protocol(BaseModel):
     min_pairs: int = Field(3, ge=1, le=20)
     tolerance: float | None = Field(None, ge=0, allow_inf_nan=False)
     evidence_required: bool = True
+    statistic: Literal["mean", "median"] = "mean"
 
 
 @router.get("/challenges/{cid}/protocols")
@@ -231,6 +232,8 @@ def check_repeat(conn: Connection, data: NewRun, protocol: Row, user: Row) -> Ro
     original = conn.execute(select(runs).where(runs.c.id == data.repeat_of)).mappings().first()
     if not original or original["challenge"] != data.challenge_id or original["state"] != "accepted":
         raise HTTPException(422, "Only an accepted run on this challenge can be repeated.")
+    if original["params"] is not None:
+        raise HTTPException(422, "A model gives the same answer every time. Check it with a physical test instead.")
     if original["performer"] == user["id"]:
         raise HTTPException(403, "An independent repeat has to come from a different maker.")
     if original["protocol"] != protocol["id"]:
@@ -264,7 +267,7 @@ def post_run(data: NewRun, conn: Db, user: Contributor) -> Row:
         if owner_challenge != data.challenge_id:
             raise HTTPException(422, "That design belongs to a different challenge.")
     try:
-        score = scoring.compare(data.pairs, protocol["direction"], protocol["scale"])
+        score = scoring.compare(data.pairs, protocol["direction"], protocol["scale"], protocol["statistic"])
     except scoring.Invalid as problem:
         raise HTTPException(422, str(problem))
     files = conn.execute(select(assets).where(assets.c.id.in_(data.evidence_ids))).mappings().all()
@@ -288,10 +291,40 @@ def post_run(data: NewRun, conn: Db, user: Contributor) -> Row:
     return dict(id=rid, state="pending", unit=protocol["unit"], **score)
 
 
+class ModelRun(BaseModel):
+    params: dict[text(40), Any] = Field(max_length=8)
+
+
+@router.post("/challenges/{cid}/model-runs", status_code=201)
+def post_model_run(cid: str, data: ModelRun, conn: Db, user: Contributor) -> Row:
+    """Run the challenge's reviewed model here. The browser sends inputs only; it never sends a score."""
+    get_challenge(conn, cid, user, public_only=True)
+    protocol = active_protocol(conn, cid)
+    if not protocol or protocol["template"] not in templates.TEMPLATES:
+        raise HTTPException(409, "This challenge has no reviewed model yet. Record a physical test instead.")
+    try:
+        pairs = templates.run(protocol["template"], data.params)
+    except templates.Invalid as problem:
+        raise HTTPException(422, str(problem))
+    score = scoring.compare(pairs, protocol["direction"], protocol["scale"], protocol["statistic"])
+    same = [r for r in conn.execute(select(runs.c.id, runs.c.params).where(
+        runs.c.protocol == protocol["id"], runs.c.performer == user["id"], runs.c.params.is_not(None))).mappings()
+        if r["params"] == data.params]
+    if same:   # deterministic: the same maker and inputs are the same run
+        return dict(id=same[0]["id"], state="accepted", unit=protocol["unit"], **score)
+    limit(user, "model-run", 30, 3600)
+    # Accepted at once: there is nothing for a reviewer to check that the registry has not already fixed.
+    rid = conn.execute(runs.insert().values(
+        challenge=cid, protocol=protocol["id"], performer=user["id"], kind="simulation", state="accepted",
+        notes=f"{protocol['template']} model run", pairs=pairs, pairs_n=len(pairs), params=data.params,
+        **{k: score[k] for k in ("baseline", "variant", "improvement", "percent")})).inserted_primary_key[0]
+    return dict(id=rid, state="accepted", unit=protocol["unit"], **score)
+
+
 def shape_runs(conn: Connection, user: Row | None, where: list) -> list[Row]:
     """Runs as the viewer may see them: public once reviewed, otherwise only to the performer and reviewers."""
     query = (select(runs, users.c.handle, protocols.c.version.label("protocol_version"), protocols.c.unit,
-                    protocols.c.min_pairs, protocols.c.evidence_required, protocols.c.direction,
+                    protocols.c.min_pairs, protocols.c.evidence_required, protocols.c.direction, protocols.c.statistic,
                     revisions.c.number.label("revision_number"), designs.c.title.label("design_title"),
                     designs.c.id.label("design_id"), designs.c.approach)
              .join(users, users.c.id == runs.c.performer).join(protocols, protocols.c.id == runs.c.protocol)
@@ -309,12 +342,13 @@ def shape_runs(conn: Connection, user: Row | None, where: list) -> list[Row]:
             continue
         evidence = [dict(id=f["id"], mime=f["mime"], name=f["name"], state=f["state"]) for f in files.get(r["id"], [])
                     if f["state"] == "approved" or own or is_reviewer(user)]
-        proven = not r["evidence_required"] or any(f["state"] == "approved" for f in files.get(r["id"], []))
+        proven = r["params"] is not None or not r["evidence_required"] or any(f["state"] == "approved" for f in files.get(r["id"], []))
         ranked = (r["state"] == "accepted" and r["kind"] != "illustration"
                   and len(r["pairs"]) >= r["min_pairs"] and proven)
         base, new = [p[0] for p in r["pairs"]], [p[1] for p in r["pairs"]]
         out.append(dict(r, performer=r["handle"], mine=own, evidence=evidence, ranked=ranked,
-                        spread=[max(base) - min(base), max(new) - min(new)]))
+                        spread=[max(base) - min(base), max(new) - min(new)],
+                        **scoring.tally(r["pairs"], r["direction"])))
     return out
 
 

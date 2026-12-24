@@ -52,7 +52,8 @@ def credits():
     repeats = func.sum(case((runs.c.repeat_of.is_not(None), 1), else_=0)).label("repeats")
     return (select(users.c.handle, users.c.role, accepted, repeats)
             .join(runs, runs.c.performer == users.c.id)
-            .where(runs.c.state.in_(PUBLIC_RUNS), users.c.status == "active").group_by(users.c.id))
+            .where(runs.c.state.in_(PUBLIC_RUNS), runs.c.params.is_(None),   # a model run is one click, not work
+                   users.c.status == "active").group_by(users.c.id))
 
 
 @router.get("/users/{handle}")
