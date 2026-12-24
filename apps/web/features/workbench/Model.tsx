@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, fmt, message, type ChallengeDetail, type Run } from "../../lib/api";
 import { useGate } from "../../lib/auth";
 import BowlStreams from "./BowlStreams";
@@ -68,6 +68,10 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
   const preview = PREVIEW[model.template];
   const [tried, setTried] = useState(0);
   const part = partFor(model.template, params);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {   // the page loads its data first, so the browser cannot jump here by itself
+    if (window.location.hash === "#model") panel.current?.scrollIntoView();
+  }, []);
 
   async function save() {
     setStatus({ error: "", busy: true });
@@ -78,7 +82,7 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
     }
   }
   return (
-    <section className="callout model" aria-label="Model">
+    <section ref={panel} className="callout model" aria-label="Model" style={{ scrollMarginTop: 24 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <b>{model.title}</b>
         <span className="tag">{model.engines ? "Simulation" : "Model"} · not measured</span>

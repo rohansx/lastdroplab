@@ -121,3 +121,14 @@ test("a crafted link cannot cast a vote or send a signed-in visitor off the site
   await expect(visitor.page.getByRole("heading", { name: "Challenge board" })).toBeVisible();
   await visitor.context.close();
 });
+
+test("a visitor can play with a model from the homepage without signing in", async ({ page }) => {
+  await page.goto("/");
+  const play = page.getByRole("region", { name: "Play now" });
+  await expect(play.getByRole("link")).toHaveCount(3);
+  await play.getByRole("link", { name: /Shape a splash-free bowl/ }).click();
+  const model = page.getByRole("region", { name: "Model" });
+  await expect(model.getByRole("img", { name: /Bowl from the side/ })).toBeInViewport();   // lands on the toy, not on the method
+  await model.getByRole("button", { name: "Find the best settings" }).click();
+  await expect(model.getByText("All three land gently.")).toBeVisible();
+});

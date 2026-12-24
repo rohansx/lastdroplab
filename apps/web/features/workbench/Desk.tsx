@@ -14,6 +14,7 @@ const icons = [
 /** Isometric projection from the spec: x = 200 + 92(i − j), y = 84 + 53(i + j). */
 const project = (i: number, j: number) => [200 + 92 * (i - j), 84 + 53 * (i + j)];
 
+const WIDE = "(min-width: 601px)";
 let unfolded = false;   // the phone visitor's choice, remembered while they move between stations
 
 /**
@@ -26,12 +27,12 @@ export default function Desk({ active, code, onSelect }: {
   onSelect: (station: Station) => void;
 }) {
   // Below 600 px the desk starts folded so the content is on screen first; wider screens always show it.
-  const [wide, setWide] = useState(true);
+  // It only renders in the browser, after the challenge has loaded, so it can look at the screen before the first paint.
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
   const [open, setOpen] = useState(unfolded);
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 601px)");
+    const media = window.matchMedia(WIDE);
     const update = () => setWide(media.matches);
-    update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);

@@ -15,6 +15,12 @@ type Finding = {
   percent: number | null; unit: string; direction: "lower" | "higher"; repeated_by: string[];
 };
 const DART = scene("paper-dart", 70);
+// Models that run in the browser, so a first-time visitor can play before signing in.
+const PLAY = [
+  { id: "5", title: "Shape a splash-free bowl", hook: "Make three streams of water land gently. A flat tray fails all three." },
+  { id: "71", title: "Stop a chair wobbling", hook: "No folded paper under the leg. Just turn it." },
+  { id: "80", title: "Keep chai hot for longer", hook: "Thick mug or thin? The answer flips if you warm it first." },
+];
 type Stats = { challenges: number; testing: number; replicated: number; runs: number; makers: number };
 
 export default function Home() {
@@ -68,6 +74,19 @@ export default function Home() {
           <div><b>{stats.challenges}</b><small>Open challenges</small></div>
         </div>
       )}
+      <section aria-label="Play now" style={{ marginBottom: 34 }}>
+        <h3 style={{ margin: "0 0 4px" }}>Play with one now</h3>
+        <p className="muted" style={{ marginTop: 0 }}>Drag a slider and watch. No sign-up needed. These are computed models, not real tests.</p>
+        <div className="grid">
+          {PLAY.map((p) => (
+            <Link key={p.id} href={`/c/${p.id}/test#model`} className="card invite" style={{ justifyContent: "flex-start" }}>
+              <b>{p.title}</b>
+              <span>{p.hook}</span>
+              <span className="btn">Try it →</span>
+            </Link>
+          ))}
+        </div>
+      </section>
       {found.length > 0 && (
         <section aria-label="Confirmed findings" style={{ marginBottom: 34 }}>
           <h3 style={{ margin: "0 0 4px" }}>Confirmed by the lab</h3>

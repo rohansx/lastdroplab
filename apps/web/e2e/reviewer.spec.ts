@@ -10,6 +10,7 @@ test("share card: every challenge has a preview image and the tags that point at
   expect(html).toContain('property="og:image"');
   expect(html).toContain("/c/1/opengraph-image");
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
+  expect(await (await request.get("/")).text()).toMatch(/property="og:image" content="[^"]+opengraph-image/);
   expect((await request.get("/c/does-not-exist/opengraph-image")).status()).toBe(200);   // falls back to the site card
 });
 
