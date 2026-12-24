@@ -261,10 +261,14 @@ def test_a_simulation_names_its_engines_and_never_falls_back_to_the_formula(make
     missing = simulate(maker, monkeypatch, "")
     assert missing["state"] == "failed" and "not installed" in missing["error"] and not results(maker)
     (tmp_path / "engine.py").write_text(
-        "import json, sys; json.load(sys.stdin); print(json.dumps(dict(pairs=[[8.28, 6.21]] * 3, detail='Rapier and MuJoCo agree.')))")
+        "import json, sys; json.load(sys.stdin); print(json.dumps(dict(pairs=[[8.28, 6.21]] * 3, detail='Rapier and MuJoCo agree.', "
+        "replay=dict(case='50 mm wheel', frame_ms=25, frames=[[[0, 25, 0], [1, 26, .1]]] * 2))))")
     done = simulate(maker, monkeypatch, f"{sys.executable} {tmp_path / 'engine.py'}")
     run = guest.get(f"{API}/runs/{done['run']}").json()
     assert (run["kind"], round(run["improvement"], 2)) == ("simulation", 2.07) and "Rapier and MuJoCo agree." in run["notes"]
+    replay = guest.get(f"{API}/runs/{done['run']}/replay").json()
+    assert run["has_replay"] and "replay" not in run and replay["params"] == [dict(corner_mm=0), dict(corner_mm=5)]
+    assert replay["frames"][1][1] == [1, 26, 0.1] and guest.get(f"{API}/runs/nope/replay").status_code == 404
     (tmp_path / "engine.py").write_text("""print('{"error": "The two engines disagree."}')""")
     assert simulate(maker, monkeypatch, f"{sys.executable} {tmp_path / 'engine.py'}")["error"] == "The two engines disagree."
 
@@ -281,3 +285,11 @@ def test_known_answers():
     assert [round(v, 2) for v in templates._square_wheel(dict(corner_mm=0))] == [8.28, 10.36, 12.43]
     assert [round(v, 2) for v in templates._speed_bump(dict(width_mm=120))] == [10, 12.47, 17.77]
     assert [round(v, 2) for v in templates._speed_bump(dict(width_mm=300))] == [10, 10, 10]    # long enough to keep the wheel down
+
+
+def test_a_broken_replay_is_dropped():
+    good = dict(case="x", frame_ms=25, frames=[[[0, 1, 2]] * 2] * 2)
+    assert worker.motion(good, "square-wheel/1", {})["frames"] == good["frames"]
+    for bad in (None, {}, dict(good, frames=[[[0, 1, 2]] * 2]), dict(good, frames=[[[0, 1]] * 2] * 2), dict(good, frame_ms=0),
+                dict(good, frames=[[[0, 1, float("nan")]] * 2] * 2), dict(good, frames=[[[0, 1, 2]] * 401] * 2)):
+        assert worker.motion(bad, "square-wheel/1", {}) is None

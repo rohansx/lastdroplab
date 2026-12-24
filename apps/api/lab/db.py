@@ -121,6 +121,7 @@ runs = Table("runs", metadata, _id(),
     Column("conditions", String, nullable=False, default="", server_default=""),       # how it was launched, poured, held
     Column("pairs", JSON, nullable=False),                         # [[baseline, variant], ...] as entered
     Column("params", JSON(none_as_null=True)),                                        # inputs of a server-computed model run; null otherwise
+    Column("replay", JSON(none_as_null=True)),                                        # a simulation's motion; see worker.motion
     Column("pairs_n", Integer, nullable=False, default=0),         # len(pairs), so SQL can apply min_pairs
     Column("baseline", Float, nullable=False), Column("variant", Float, nullable=False),
     Column("improvement", Float, nullable=False), Column("percent", Float),

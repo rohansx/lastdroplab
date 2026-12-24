@@ -12,6 +12,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from datetime import timedelta
+from math import isfinite
 from importlib import import_module
 from typing import Protocol
 
@@ -33,6 +34,7 @@ class Result:
     pairs: list | None = None
     error: str = ""
     detail: str = ""                # which engines ran and how closely they agreed, kept with the result
+    replay: dict | None = None      # the motion behind one reading; see motion()
 
 
 class Provider(Protocol):
@@ -79,8 +81,20 @@ def claim() -> Row | None:
             select(protocols.c.template).where(protocols.c.id == row["protocol"])))
 
 
+def motion(replay: dict | None, template: str, params: dict) -> dict | None:
+    """A replay fit to store: two short tracks of [x, y, turn]. Anything else is dropped, and the result stands without it."""
+    try:
+        tracks = [[[float(n) for n in f] for f in track] for track in replay["frames"]]
+        ok = (len(tracks) == 2 and all(1 < len(t) <= 400 for t in tracks) and 0 < replay["frame_ms"] <= 1000
+              and all(len(f) == 3 and all(isfinite(n) for n in f) for t in tracks for f in t))
+        return dict(template=template, case=str(replay["case"])[:40], frame_ms=float(replay["frame_ms"]), frames=tracks,
+                    params=[templates.TEMPLATES[template]["baseline"], params]) if ok else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def settle(job: Row, state: str, seconds: float, *, pairs: list | None = None, error: str = "", detail: str = "",
-           counts: bool = True) -> bool:
+           replay: dict | None = None, counts: bool = True) -> bool:
     """Close a job once, with its cost and result in one commit. A late or repeated call changes nothing."""
     with engine.begin() as conn:
         won = conn.execute(jobs.update().where(
@@ -95,7 +109,7 @@ def settle(job: Row, state: str, seconds: float, *, pairs: list | None = None, e
             rid = conn.execute(runs.insert().values(
                 challenge=job["challenge"], protocol=job["protocol"], performer=job["user"], kind="simulation",
                 state="accepted", notes=f"{p['template']} server run, {job['mode']}. {detail[:600]}".strip(), pairs=pairs, pairs_n=len(pairs),
-                params=job["params"], **{k: score[k] for k in ("baseline", "variant", "improvement", "percent")}
+                params=job["params"], replay=motion(replay, p["template"], job["params"]), **{k: score[k] for k in ("baseline", "variant", "improvement", "percent")}
             )).inserted_primary_key[0]
             conn.execute(jobs.update().where(jobs.c.id == job["id"]).values(run=rid))
     return True
@@ -139,7 +153,7 @@ def execute(provider: Provider, job: Row, pause: float = 2) -> None:
             settle(job, "failed", result.seconds, error=result.error or "No result came back.")
             return
         try:
-            settle(job, "done", result.seconds, pairs=result.pairs, detail=result.detail)
+            settle(job, "done", result.seconds, pairs=result.pairs, detail=result.detail, replay=result.replay)
         except scoring.Invalid as problem:
             settle(job, "failed", result.seconds, error=str(problem))
     except Exception:

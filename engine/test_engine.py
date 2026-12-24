@@ -22,6 +22,8 @@ class Engines(unittest.TestCase):
         self.assertEqual([len(p) for p in out["pairs"]], [2, 2, 2])
         for word in ("Rapier", "MuJoCo", "Largest gap"):
             self.assertIn(word, out["detail"])
+        self.assertEqual(out["replay"]["case"], "50 mm wheel")
+        self.assertEqual({len(f) for track in out["replay"]["frames"] for f in track}, {3})
 
     def test_disagreement_is_never_a_result(self):
         for bad in ([5.3], [float("nan")]):

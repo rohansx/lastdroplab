@@ -9,7 +9,8 @@ test("a maker sees the cost, starts a simulation and lands on a result that name
   const engine = join(scratch, "engine.py");   // a stand-in: the real engines have their own tests in engine/
   writeFileSync(engine, `import json, sys
 json.load(sys.stdin)
-print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], detail="Stand-in for Rapier and MuJoCo.")))`);
+print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], detail="Stand-in for Rapier and MuJoCo.",
+    replay=dict(case="50 mm wheel", frame_ms=25, frames=[[[n, 25 + n % 9, -n / 20] for n in range(100)]] * 2))))`);
   const python = join(process.cwd(), "../../.venv/bin/python");
   const worker = spawn(python, ["-m", "lab.worker"], {
     cwd: "../api", stdio: "ignore",
@@ -30,6 +31,16 @@ print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], det
     await expect(ranking).toContainText("computed here, not measured");
     await ranking.getByText("Raw trials and notes").click();
     await expect(ranking).toContainText("Stand-in for Rapier and MuJoCo.");
+    const replay = ranking.getByRole("group", { name: "Simulation replay" });   // a fresh result opens on its motion
+    await expect(replay).toContainText("A simulation, not a film of a real test.");
+    await expect(replay.getByRole("img")).toHaveCount(2);
+    const slider = replay.getByRole("slider");
+    await expect(slider).not.toHaveValue("0");
+    await replay.getByRole("button", { name: "Pause" }).click();
+    await slider.fill("40");
+    await expect(slider).toHaveValue("40");
+    await expect(maker.page.getByText("computed, not measured. Build it")).toBeVisible();
+    await expect(ranking.getByRole("button", { name: /beat it/ })).toBeVisible();
     // The same question again is answered from file at once.
     await maker.page.goto("/c/74/test");
     await maker.page.getByRole("button", { name: /Simulate this/ }).click();

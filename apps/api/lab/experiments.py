@@ -341,7 +341,8 @@ def post_model_run(cid: str, data: ModelRun, conn: Db, user: Contributor) -> Row
 
 def shape_runs(conn: Connection, user: Row | None, where: list) -> list[Row]:
     """Runs as the viewer may see them: public once reviewed, otherwise only to the performer and reviewers."""
-    query = (select(runs, users.c.handle, protocols.c.version.label("protocol_version"), protocols.c.unit,
+    light = [c for c in runs.c if c.name != "replay"]    # tens of kilobytes each: sent only when someone presses play
+    query = (select(*light, runs.c.replay.is_not(None).label("has_replay"), users.c.handle, protocols.c.version.label("protocol_version"), protocols.c.unit,
                     protocols.c.min_pairs, protocols.c.evidence_required, protocols.c.direction, protocols.c.statistic,
                     revisions.c.number.label("revision_number"), designs.c.title.label("design_title"),
                     designs.c.id.label("design_id"), designs.c.approach)
@@ -394,3 +395,12 @@ def get_run(rid: str, conn: Db, user: Viewer) -> Row:
     if not found:
         raise HTTPException(404, "Run not found.")   # same answer for missing and private, so nothing leaks
     return found[0]
+
+
+@router.get("/runs/{rid}/replay")
+def get_replay(rid: str, conn: Db, user: Viewer) -> Row:
+    get_run(rid, conn, user)    # same rules on who may see it
+    replay = conn.scalar(select(runs.c.replay).where(runs.c.id == rid))
+    if not replay:
+        raise HTTPException(404, "There is no replay of this run.")
+    return replay

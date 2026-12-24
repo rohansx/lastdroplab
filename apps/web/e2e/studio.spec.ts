@@ -23,7 +23,7 @@ test.describe("studio: model, flight protocol, fork", () => {
     await model.getByRole("button", { name: /Run and save/ }).click();
     await expect(page).toHaveURL(/\/c\/68\/results\?run=/);
     const card = page.locator("[id^=run-]").first();
-    await expect(card).toContainText("Model run · radius mm 42 · computed here, not measured");
+    await expect(card).toContainText("Model run · radius 42 mm · computed here, not measured");
     await expect(card).toContainText("Mean 21 → 25 ° over 3 paired trials");
     await expect(page.getByRole("region", { name: "Simulations ranking" })).toBeVisible();
   });

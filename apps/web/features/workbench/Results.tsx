@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, fmt, gain, message, when, type Ranking, type Run } from "../../lib/api";
+import { api, fmt, gain, inputs, message, when, type Ranking, type Run } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import Replay from "./Replay";
 import { approachLabel } from "./DesignPicker";
 import { ReportButton, Share } from "./Share";
 import type { PanelProps } from "./Workbench";
@@ -26,7 +27,10 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
   const g = gain(run);
   const repeats = all.filter((r) => r.repeat_of === run.id && r.state !== "pending" && r.state !== "rejected");
   const agreed = repeats.filter((r) => r.agrees).length;
-  const share = g.better
+  const [watching, setWatching] = useState(focused);   // a shared link opens on the motion
+  const share = run.params
+    ? `My ${g.better ? `design got ${g.percent ?? g.text}` : "design lost to the baseline"} in simulation on “${title}” at Last Drop Lab. Can you beat it?`
+    : g.better
     ? `I got ${g.percent ?? g.text} on “${title}” at Last Drop Lab. Can you repeat it?`
     : `My test on “${title}” did not beat the baseline. Can you do better?`;
   return (
@@ -47,7 +51,7 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
         {run.design_title
           ? <><b>{run.design_title}</b> revision {run.revision_number} · {approachLabel[run.approach as keyof typeof approachLabel]}</>
           : run.params
-            ? <><b>Model run</b> · {Object.entries(run.params).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(", ")} · computed here, not measured</>
+            ? <><b>Model run</b> · {inputs(run.params)} · computed here, not measured</>
             : <b>Quick comparison</b>}
         <br />
         {run.statistic === "median" ? "Median" : "Mean"} {fmt(run.baseline)} → {fmt(run.variant)} {run.unit} over {run.pairs.length} paired trial{run.pairs.length === 1 ? "" : "s"} ·
@@ -56,6 +60,9 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
         {run.kind === "physical" && <> · {run.failed ? `${run.failed} failed attempt${run.failed === 1 ? "" : "s"}` : "no failed attempts reported"}</>}
         {run.conditions && <><br />Conditions: {run.conditions}</>}
       </p>
+      {run.has_replay && (watching
+        ? <Replay run={run.id} />
+        : <p><button type="button" onClick={() => setWatching(true)}>▶ Watch the simulation</button></p>)}
       <details>
         <summary className="muted">Raw trials and notes</summary>
         <table>
@@ -77,11 +84,11 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
       )}
       {!rank && <p className="muted">{unrankedReason(run)}</p>}
       <div className="row" style={{ marginTop: 10 }}>
-        {canRepeat && run.state === "accepted" && !run.mine && !run.repeat_of && (
+        {canRepeat && !run.params && run.state === "accepted" && !run.mine && !run.repeat_of && (
           <button type="button" onClick={onRepeat}>⟳ Repeat this test</button>
         )}
         {run.state !== "pending" && run.state !== "rejected" && (
-          <Share path={`/c/${run.challenge}/results?run=${run.id}`} text={share} label={run.mine ? "Dare a friend to repeat it" : "Share"} />
+          <Share path={`/c/${run.challenge}/results?run=${run.id}`} text={share} label={!run.mine ? "Share" : run.params ? "Dare a friend to beat it" : "Dare a friend to repeat it"} />
         )}
         {canReview && run.state === "pending" && !run.mine && <Link href="/review" className="btn">Review this run →</Link>}
         {!run.mine && <ReportButton kind="run" target={run.id} />}
@@ -172,10 +179,11 @@ export default function Results({ item, go, focus, reload }: PanelProps) {
       {!posted && focus && byId.get(focus)?.mine && byId.get(focus)!.state === "accepted" && (
         <div className="callout" role="status">
           <b>Your result is live: {gain(byId.get(focus)!).text}.</b>{" "}
-          {byId.get(focus)!.repeat_of ? "Thanks for checking someone else’s work." : "It counts for more once another maker repeats it."}
+          {byId.get(focus)!.params ? "It was computed, not measured. Build it and find out whether real life agrees."
+            : byId.get(focus)!.repeat_of ? "Thanks for checking someone else’s work." : "It counts for more once another maker repeats it."}
           <p style={{ margin: "10px 0 0" }}>
-            <Share path={`/c/${item.id}/results?run=${focus}`} label={byId.get(focus)!.repeat_of ? "Share your repeat" : "Ask someone to repeat it"}
-              text={`I measured ${gain(byId.get(focus)!).text} on “${item.title}” at Last Drop Lab. Can you repeat it?`} />
+            {byId.get(focus)!.params ? <button type="button" onClick={() => go("test")}>Test it for real →</button> : <Share path={`/c/${item.id}/results?run=${focus}`} label={byId.get(focus)!.repeat_of ? "Share your repeat" : "Ask someone to repeat it"}
+              text={`I measured ${gain(byId.get(focus)!).text} on “${item.title}” at Last Drop Lab. Can you repeat it?`} />}
           </p>
         </div>
       )}

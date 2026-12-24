@@ -20,6 +20,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "apps" / "api" / "lab")]   # beside
 import templates  # noqa: E402
 
 BINARY = next((p for p in (HERE / "lab-engine", HERE / "target" / "release" / "lab-engine") if p.exists()), None)
+SHOWN = {"square-wheel/1": "50 mm wheel", "speed-bump/1": "2 m/s"}   # the case whose motion main.rs keeps
 LIMIT = {"mm": (0.2, 0.02), "°": (0.5, 0)}   # largest gap allowed: this much, or this share of the value
 STEP = {"square-wheel/1": 0.0002, "speed-bump/1": 0.0001, "cup-tilt/1": 0.001}
 # Lengths are in decimetres, so gravity is 98.1. Stiff, critically damped contacts: objects sink in by microns.
@@ -123,7 +124,10 @@ def run(template, params):
     detail = (f"Readings from {base['engine']} ({base['step_ms']:g} ms steps). MuJoCo {mujoco.__version__} "
               f"({STEP[template] * 1000:g} ms steps) got {other} {unit}. Largest gap {gap:.2f} {unit}, "
               f"limit {floor:g} {unit}{f' or {share:.0%}' if share else ''}.")
-    return dict(pairs=pairs, detail=detail)
+    out = dict(pairs=pairs, detail=detail)
+    if template in SHOWN:
+        out["replay"] = dict(case=SHOWN[template], frame_ms=new["frame_ms"], frames=[base["frames"], new["frames"]])
+    return out
 
 
 if __name__ == "__main__":

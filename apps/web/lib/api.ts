@@ -64,6 +64,12 @@ export type Run = {
   statistic: "mean" | "median"; wins: number; ties: number; losses: number;
   failed: number; conditions: string;
   params: Record<string, number> | null;   // inputs of a server-computed model run
+  has_replay: boolean;
+};
+export type Replay = {
+  template: string; case: string; frame_ms: number;
+  params: [Record<string, number>, Record<string, number>];      // baseline, then this design
+  frames: [[number, number, number][], [number, number, number][]];   // x mm, y mm, turn in radians
 };
 export type Ranking = { protocol_version: number; kind: Run["kind"]; current: boolean; run_ids: string[] };
 export type Revision = { id: string; number: number; params: Record<string, string | number>; notes: string };
@@ -133,3 +139,7 @@ export function gain(r: Pick<Run, "improvement" | "unit" | "direction" | "percen
   const text = r.improvement === 0 ? word : `${size} ${word}`;
   return { text, better, percent: r.percent === null ? null : pct(r.percent) };
 }
+
+/** A model's inputs in words: { corner_mm: 12 } is "corner 12 mm". */
+export const inputs = (params: Record<string, number>): string =>
+  Object.entries(params).map(([k, v]) => (k.endsWith("_mm") ? `${k.slice(0, -3)} ${v} mm` : `${k} ${v}`).replace(/_/g, " ")).join(", ");
