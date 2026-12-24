@@ -4,8 +4,10 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from lab import auth, mail, oidc
+from lab.db import engine, users
 from lab.main import app
 
 from conftest import API, client
@@ -67,6 +69,24 @@ def test_an_existing_account_is_joined_by_its_confirmed_address(monkeypatch):
     assert squatter.get(API + "/auth/me").json() is None    # and whoever that was is signed out
     _, sent, _ = sign_in(monkeypatch, f"{squatter.handle}@lab.test", sub="somebody-else")
     assert sent == "/login?problem=taken"
+
+
+def test_the_owner_who_signed_up_before_the_provider_becomes_admin(monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(oidc, "ISSUER", "")
+        early = client("early")                             # signed up with a password, never confirmed the address
+    with engine.begin() as conn:                            # a site with no admin yet
+        admins = list(conn.scalars(select(users.c.id).where(users.c.role == "admin")))
+        conn.execute(users.update().where(users.c.id.in_(admins)).values(role="member"))
+    try:
+        monkeypatch.setattr(auth, "ADMIN_EMAIL", f"{early.handle}@lab.test")
+        owner, sent, _ = sign_in(monkeypatch, f"{early.handle}@lab.test")
+        me = owner.get(API + "/auth/me").json()
+        assert (sent, me["id"], me["handle"], me["role"], me["verified"]) == ("/c/1", early.uid, early.handle, "admin", True)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(users.update().where(users.c.id == early.uid).values(role="member"))
+            conn.execute(users.update().where(users.c.id.in_(admins)).values(role="admin"))
 
 
 @pytest.mark.parametrize("wrong, problem", [
