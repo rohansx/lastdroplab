@@ -14,6 +14,15 @@ type Study = {
 // ponytail: a few curated entries in code; move them to a table when editors need to add studies without a release.
 const studies: Study[] = [
   {
+    title: "The splash-free urinal", evidence: "Lab tests and theory",
+    summary: "Water that meets a surface at 30 degrees or less hardly splashes. The authors shaped two urinals so that a stream always lands that gently, and report that splash fell to 1.4% of a common commercial one. The work won a 2026 Ig Nobel Prize.",
+    method: "Water from a printed nozzle onto a tilted glass disc, at three flow rates and from 20 to 90 degrees. They weighed what escaped onto paper towels.",
+    doubt: "Tested with water only, over a limited range of streams. The 1.4% is not every case: at a medium height and flow, one of the two designs cut splash by only 24%. The lab’s own model works out landing angles and does not compute splash.",
+    reuse: "Published open access. Linked and summarised here. The lab uses the 30 degree finding and copies neither urinal shape.",
+    source: { href: "https://doi.org/10.1093/pnasnexus/pgaf087", label: "Thurairajah and others, PNAS Nexus, 2025" },
+    tryIt: { href: "/c/5/test", label: "Shape a bowl" },
+  },
+  {
     title: "Turn the table", evidence: "Mathematical proof",
     summary: "A square table with four equal legs can be made steady on uneven ground by turning it on the spot, by less than a quarter turn. The ground has to be continuous, with slopes of no more than 15 degrees.",
     method: "A proof, not an experiment. Turning by a quarter swaps the two diagonals, so somewhere in between they have to match.",

@@ -124,7 +124,7 @@ It turns on confirmed emails, secure cookies and per-visitor rate limits (Caddy 
 - Rate limits are stored in the database and shared between API processes. Put a reverse proxy in front that overwrites `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $remote_addr`) and set `LDL_TRUST_FORWARDED=1`. Without both, the header is ignored and all visitors share one address for the per-address limits (5 sign-ups an hour, 40 sign-in attempts per 15 minutes for the whole site).
 - `LDL_TESTING` must be unset in production. Only the exact value `1` turns it on; it disables rate limits and exposes sent emails to the test suites.
 - A confirmation link only works while signed in to the account it was sent for. If someone else registered your address, use "Forgot your password?": it signs them out and hands the account to whoever reads the inbox.
-- Only the spoon challenge has a 3D model, and it shows geometry only. The computed models are the cup's slip-or-tip formula the wobbly-chair and cooling-chai formulas, and three simulations: the square wheel, the speed bump and water in a braking tank. Nothing here simulates splashes or flight.
+- Only the spoon challenge has a 3D model, and it shows geometry only. The computed models are the cup's slip-or-tip formula, the wobbly-chair and cooling-chai formulas, the landing angles in the splash-free bowl, and three simulations: the square wheel, the speed bump and water in a braking tank. Nothing here simulates splashes or flight.
 
 ## Licence
 

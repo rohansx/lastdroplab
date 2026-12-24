@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { api, fmt, message, type ChallengeDetail, type Run } from "../../lib/api";
 import { useGate } from "../../lib/auth";
+import BowlStreams from "./BowlStreams";
+import { bowl } from "./bowl";
 import ChaiCup from "./ChaiCup";
 import ChairFloors from "./ChairFloors";
 import { wobble } from "./chair";
@@ -16,14 +18,15 @@ const PREVIEW: Record<string, (p: Inputs) => number[]> = {
   "cup-tilt/1": (p) => [0.35, 0.5, 0.65].map((mu) => (Math.atan(Math.min(mu, p.radius_mm / 75)) * 180) / Math.PI),
   "wobbly-chair/1": wobble,
   "chai-cooling/1": cooling,
+  "splash-bowl/1": bowl,
 };
 const unitOf = (unit: string) => (unit === "°" ? unit : ` ${unit}`);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
- * Try every setting of each input in turn, keep the best (or the smallest of several equally good ones), and go round again
- * until nothing changes, because one input can change what is best for another.
- * ponytail: this can stop at a local best. It finds the true one for every model here; a test checks the chai against all 2,288.
+ * Try every combination of settings when there are few enough, and keep the best (the smallest of several equally good ones).
+ * Otherwise try every setting of each input in turn, and go round again until nothing changes.
+ * ponytail: going in turns can stop at a local best. Only the chair needs it, and there each input affects its own floor alone.
  */
 function optimise(model: ChallengeDetail["model"] & object, predict: (p: Inputs) => number[], higher: boolean, from: Inputs) {
   const costs = new Map<string, number>();
@@ -32,14 +35,21 @@ function optimise(model: ChallengeDetail["model"] & object, predict: (p: Inputs)
     if (!costs.has(key)) costs.set(key, mean(predict(p)) * (higher ? -1 : 1));
     return costs.get(key)!;
   };
+  const better = (a: Inputs, b: Inputs) => (cost(b) < cost(a) - 1e-9 ? b : a);
+  const vary = (p: Inputs, key: string) => {
+    const s = model.inputs[key];
+    return Array.from({ length: Math.round((s.max - s.min) / s.step) + 1 }, (_, i) => ({ ...p, [key]: s.min + i * s.step }));
+  };
+  const keys = Object.keys(model.inputs);
   let best = from;
-  for (let round = 0; round < 10; round++) {
-    const before = JSON.stringify(best);
-    for (const [key, s] of Object.entries(model.inputs)) {
-      const options = Array.from({ length: Math.round((s.max - s.min) / s.step) + 1 }, (_, i) => ({ ...best, [key]: s.min + i * s.step }));
-      best = options.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
+  if (keys.reduce((n, key) => n * vary(from, key).length, 1) <= 5000) {
+    best = keys.reduce((all, key) => all.flatMap((p) => vary(p, key)), [from]).reduce(better);
+  } else {
+    for (let round = 0; round < 10; round++) {
+      const before = JSON.stringify(best);
+      for (const key of keys) best = vary(best, key).reduce(better);
+      if (JSON.stringify(best) === before) break;
     }
-    if (JSON.stringify(best) === before) break;
   }
   return { best, tried: costs.size };
 }
@@ -83,6 +93,7 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
       ))}
       {model.template === "chai-cooling/1" && <ChaiCup params={params} baseline={model.baseline} />}
       {model.template === "wobbly-chair/1" && <ChairFloors params={params} />}
+      {model.template === "splash-bowl/1" && <BowlStreams params={params} />}
       {preview && (
         <p className="big" aria-live="polite">
           {fmt(mean(preview(model.baseline)))}{unitOf(unit)} → {fmt(mean(preview(params)))}{unitOf(unit)}

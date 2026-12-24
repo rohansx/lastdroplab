@@ -90,7 +90,7 @@ test("a thick cup is worse cold and better warmed, the optimiser sees it, and th
   };
   expect(await set("8", "0")).toBeLessThan(await set("1", "0"));
   expect(await set("8", "50")).toBeGreaterThan(await set("1", "50"));
-  await set("4", "0");      // from the baseline, the best wall depends on warming the cup, so one pass is not enough
+  await set("4", "0");      // changing one slider at a time from here would miss the best cup
   await panel.getByRole("button", { name: "Find the best settings" }).click();
   await expect(panel.getByLabel(/Width inside/)).toHaveValue("50");
   await expect(panel.getByLabel(/Wall thickness/)).toHaveValue("8");
@@ -98,5 +98,28 @@ test("a thick cup is worse cold and better warmed, the optimiser sees it, and th
   const promised = await mean();
   await panel.getByRole("button", { name: /Run and save/ }).click();
   await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised} min`);
+  await maker.context.close();
+});
+
+test("the optimiser shapes a bowl that catches water gently, and the server agrees", async ({ browser }) => {
+  const maker = await person(browser, "potter");
+  await maker.page.goto("/c/5/test");
+  const panel = maker.page.getByRole("region", { name: "Model" });
+  const front = panel.getByLabel(/Slope at the front/), back = panel.getByLabel(/Slope at the back/);
+  await front.fill("0");
+  await back.fill("0");
+  await expect(panel.getByRole("img", { name: /Weak stream lands at 75°/ })).toBeVisible();
+  await expect(panel.getByText("too steep")).toHaveCount(3);
+  for (const start of ["0", "70"]) {    // the same best shape from either end; 35° and 70° is the best of all 225
+    await front.fill(start);
+    await back.fill(start);
+    await panel.getByRole("button", { name: "Find the best settings" }).click();
+    await expect(front).toHaveValue("35");
+    await expect(back).toHaveValue("70");
+  }
+  await expect(panel.getByText("All three land gently.")).toBeVisible();
+  const promised = (await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1];
+  await panel.getByRole("button", { name: /Run and save/ }).click();
+  await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised}`);
   await maker.context.close();
 });

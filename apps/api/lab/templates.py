@@ -4,7 +4,7 @@ A challenge offers "Run model" only when its current protocol names a template h
 inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. One with `engines`
 is worked out both ways (see engine/), and its `formula` is the known answer they are tested against.
 """
-from math import atan, cos, degrees, exp, isfinite, pi, radians, sin, sqrt, tanh
+from math import atan, cos, degrees, exp, isfinite, pi, radians, sin, sqrt, tan, tanh
 
 
 class Invalid(ValueError):
@@ -105,6 +105,27 @@ def _tanker(p):
     return [1000 * brake * highest for brake in (0.4, 0.6, 0.8)]
 
 
+
+def _bowl(p, high=250, long=300, deepest=200, speeds=(0.6, 1.0, 1.3)):
+    """Angle, in degrees, between each stream and the surface it hits: 0 grazes, 90 is head-on.
+
+    A stream leaves level, 250 mm above the near edge, and falls freely. The bowl slopes down from there, its slope changing
+    evenly towards an upright back wall 300 mm away. Where it would pass 200 mm deep, it has a flat floor."""
+    hits = []
+    for speed in speeds:
+        k, depth, half = 9810 / (2 * (speed * 1000) ** 2), 0, 0.5          # the stream drops k x² mm; half-millimetre steps
+        for i in range(int(long / half)):
+            lean = radians(p["near_deg"] + (p["far_deg"] - p["near_deg"]) * (i + 0.5) * half / long)
+            lower, x = min(deepest, depth + tan(lean) * half), (i + 1) * half
+            if k * x * x >= high + lower:
+                hits.append(degrees(abs(atan(2 * k * x) - (lean if depth < deepest else 0))))
+                break
+            depth = lower
+        else:
+            hits.append(90 - degrees(atan(2 * k * long)))
+    return hits
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -126,6 +147,14 @@ TEMPLATES = {
         baseline=dict(mouth_mm=80, wall_mm=4, warm_c=0),
         note="200 ml of tea poured at 90 °C into an open, straight-sided ceramic cup, in still rooms at 15, 25 and 35 °C. "
              "It leaves out lids, handles, double walls, draughts, milk skin and sipping."),
+    "splash-bowl/1": dict(
+        title="Shape the bowl", formula=_bowl,
+        inputs=dict(near_deg=dict(label="Slope at the front", unit="°", min=0, max=70, step=5),
+                    far_deg=dict(label="Slope at the back", unit="°", min=0, max=70, step=5)),
+        baseline=dict(near_deg=0, far_deg=0),
+        note="Three water streams leaving level at 0.6, 1.0 and 1.3 m/s, 250 mm above a bowl 300 mm long and at most 200 mm deep. "
+             "It works out only the angle at which each one first lands. It does not compute the splash, and it leaves out "
+             "standing water, drips, side walls and anything solid."),
     "square-wheel/1": dict(
         title="Rolling square", formula=_square_wheel, modes=("quick",), engines="Rapier and MuJoCo",
         inputs=dict(corner_mm=dict(label="Corner rounding", unit="mm", min=0, max=14, step=1)),

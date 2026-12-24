@@ -189,3 +189,27 @@ def test_a_new_seeded_challenge_starts_with_its_model(guest):
     chai = guest.get(f"{API}/challenges/80").json()
     assert (chai["protocol"]["version"], chai["protocol"]["unit"], chai["protocol"]["direction"]) == (2, "min", "higher")
     assert chai["model"]["template"] == "chai-cooling/1"
+
+
+def test_streams_land_in_the_bowl_where_geometry_says():
+    from math import atan, degrees, sqrt, tan, radians
+    f, g = templates._bowl, 9.81
+    flat = f(dict(near_deg=0, far_deg=0))
+    assert flat[:2] == pytest.approx([degrees(atan(sqrt(2 * g * 0.25) / v)) for v in (0.6, 1.0)], abs=0.2)     # onto a flat tray
+    wall = f(dict(near_deg=60, far_deg=60))
+    assert wall[2] == pytest.approx(90 - degrees(atan(g * 0.3 / 1.3 ** 2)), abs=0.01)                          # the back wall
+    for lean in (10, 30):                                                                                    # a straight slope
+        for v, got in zip((0.6, 1.0), f(dict(near_deg=lean, far_deg=lean), deepest=1000)):
+            s = tan(radians(lean))
+            x = v * v / g * (s + sqrt(s * s + 2 * g * 0.25 / v ** 2))
+            if x < 0.3:
+                assert got == pytest.approx(abs(degrees(atan(g * x / v ** 2)) - lean), abs=0.2)
+    shapes = {(a, b): f(dict(near_deg=a, far_deg=b)) for a in range(0, 71, 5) for b in range(0, 71, 5)}
+    assert min(shapes, key=lambda s: sum(shapes[s])) == (35, 70)     # a real design problem: the best front slope is not an extreme
+    assert sum(max(angles) <= 30 for angles in shapes.values()) == 8 and min(shapes[0, 0]) > 30      # winnable, but not by luck
+
+
+def test_the_bowl_challenge_offers_its_model(guest):
+    bowl = guest.get(f"{API}/challenges/5").json()
+    assert (bowl["protocol"]["version"], bowl["protocol"]["unit"], bowl["protocol"]["direction"]) == (2, "°", "lower")
+    assert bowl["model"]["template"] == "splash-bowl/1"

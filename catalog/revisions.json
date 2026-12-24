@@ -67,5 +67,19 @@
       "min_pairs": 3,
       "constraints": "200 ml, open cup, poured at about 90 °C, same room, no lid, no draught. Hot water burns: pour slowly and keep children away."
     }
+  },
+  {
+    "id": 5,
+    "version": 2,
+    "title": "The splash-free bowl",
+    "metric": "Impact angle (°)",
+    "brief": "Water that lands head-on splashes back. Water that lands at a shallow angle slides away. What shape of bowl catches a weak, a medium and a strong stream gently?",
+    "method": "Bend a sheet of thin plastic, or lean two boards, inside a basin. That is your bowl; a flat tray is the baseline. Aim a level stream of cold water at it from a squeeze bottle or hose, 250 mm above the front edge. Photograph it from the side, and measure the angle between the stream and the surface where they meet. Do a weak, a medium and a strong stream on each. To see whether a smaller angle splashes less, lay a dry towel in front, weigh it before and after, and put the grams in your notes.",
+    "protocol": {
+      "direction": "lower",
+      "template": "splash-bowl/1",
+      "min_pairs": 3,
+      "constraints": "Cold, clean water only. Level stream, 250 mm above the front edge. Bowl 300 mm long, no deeper than 200 mm. The earlier towel-weighing test is protocol v1."
+    }
   }
 ]
