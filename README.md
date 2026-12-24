@@ -7,6 +7,10 @@ Small problems. Big experiments. A community site where people post everyday ann
 - `catalog/challenges.json` holds the 79 starter challenges.
 - `reference/Last_Drop_Lab.html` is the original standalone prototype, kept for visual comparison.
 
+## What is next
+
+The next stage is the Experiment Studio and the compute engine, in a new "Field Notes" look. See [docs/plan.md](docs/plan.md) for the plan and [docs/phases.md](docs/phases.md) for the phases. None of it is built yet.
+
 ## Run it locally
 
 Needs Python 3.12+, Node 24 and Docker (for Postgres). Without `DATABASE_URL` the API falls back to a local SQLite file.
