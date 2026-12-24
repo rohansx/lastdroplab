@@ -7,6 +7,7 @@ export type Protocol = {
   id: string; version: number; metric: string; unit: string; direction: "lower" | "higher";
   scale: "ratio" | "interval"; method: string; constraints: string; min_pairs: number;
   tolerance: number | null; evidence_required: boolean; created: string;
+  statistic: "mean" | "median"; template: string;
 };
 export type Challenge = {
   id: string; legacy: number | null; title: string; category: string; metric: string; brief: string;
@@ -17,6 +18,12 @@ export type Challenge = {
 };
 export type ChallengeDetail = Challenge & {
   protocol: Protocol | null; muted: boolean; can: { edit: boolean; review: boolean; participate: boolean };
+  parent: { id: string; title: string } | null;   // the brief this one was forked from
+  model: Model | null;                             // set only when the current method has a reviewed model
+};
+export type Model = {
+  template: string; title: string; note: string; baseline: Record<string, number>;
+  inputs: Record<string, { label: string; unit: string; min: number; max: number; step: number }>;
 };
 export type Page = { items: Challenge[]; total: number; next_cursor: number | null };
 export type Evidence = { id: string; mime: string; name: string; state: string };
@@ -28,6 +35,8 @@ export type Run = {
   revision: string | null; revision_number: number | null; design_title: string | null; design_id: string | null;
   approach: string | null; protocol_version: number; unit: string; direction: "lower" | "higher";
   min_pairs: number; evidence: Evidence[]; ranked: boolean; spread: [number, number]; created: string;
+  statistic: "mean" | "median"; wins: number; ties: number; losses: number;
+  params: Record<string, number> | null;   // inputs of a server-computed model run
 };
 export type Ranking = { protocol_version: number; kind: Run["kind"]; current: boolean; run_ids: string[] };
 export type Revision = { id: string; number: number; params: Record<string, string | number>; notes: string };

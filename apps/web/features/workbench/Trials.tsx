@@ -11,6 +11,10 @@ export function readings(pairs: Pair[]): [number, number][] | null {
 }
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+function median(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
 
 /**
  * Paired trial entry with a live preview. The preview is a convenience: the score that counts is computed
@@ -27,15 +31,18 @@ export default function Trials({ pairs, onChange, protocol }: {
   const values = readings(pairs);
   let preview = null;
   if (values) {
-    const baseline = mean(values.map((p) => p[0]));
-    const variant = mean(values.map((p) => p[1]));
+    const centre = protocol.statistic === "median" ? median : mean;
+    const baseline = centre(values.map((p) => p[0]));
+    const variant = centre(values.map((p) => p[1]));
+    const won = values.filter(([b, v]) => (protocol.direction === "lower" ? v < b : v > b)).length;
     const improvement = protocol.direction === "lower" ? baseline - variant : variant - baseline;
     const percent = protocol.scale === "ratio" && baseline > 0 ? (100 * improvement) / baseline : null;
     const g = gain({ improvement, percent, unit: protocol.unit, direction: protocol.direction });
     preview = (
       <p className="callout" aria-live="polite">
-        Mean {fmt(baseline)} → {fmt(variant)}{unit}. <b>{g.text}</b>
+        {protocol.statistic === "median" ? "Median" : "Mean"} {fmt(baseline)} → {fmt(variant)}{unit}. <b>{g.text}</b>
         {g.percent && <> · {g.percent} {g.better ? "better" : "worse"}</>}
+        {" "}· won {won} of {values.length} pairs
         {values.length < protocol.min_pairs && <> · Add {protocol.min_pairs - values.length} more to be ranked.</>}
       </p>
     );

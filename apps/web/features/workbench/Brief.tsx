@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Signal, VoteButton } from "../../components/Signals";
 import { api, message, pct } from "../../lib/api";
+import { useGate } from "../../lib/auth";
 import { track } from "../../lib/track";
 import { LifecycleTools } from "./ReviewerTools";
 import { ReportButton, Share } from "./Share";
@@ -19,6 +21,13 @@ export default function Brief({ item, go, reload }: PanelProps) {
   function toggleMute() {
     api<{ muted: boolean }>(`/challenges/${item.id}/follow`, "PATCH", { muted: !muted })
       .then((r) => setMuted(r.muted))
+      .catch((e) => setError(message(e)));
+  }
+  const gate = useGate();
+  const router = useRouter();
+  function fork() {
+    api<{ id: string }>(`/challenges/${item.id}/fork`, "POST")
+      .then((r) => router.push(`/submit?draft=${r.id}`))
       .catch((e) => setError(message(e)));
   }
   const at = path.indexOf(item.status);
@@ -57,12 +66,13 @@ export default function Brief({ item, go, reload }: PanelProps) {
           <>
             <dt>Fair test</dt>
             <dd>
-              At least {protocol.min_pairs} paired trials{protocol.evidence_required ? ", with a photo or video as evidence" : ""}.
+              At least {protocol.min_pairs} paired trials, scored on the {protocol.statistic}{protocol.evidence_required ? ", with a photo or video as evidence" : ""}.
               Method v{protocol.version}.
             </dd>
           </>
         )}
         {protocol?.method && (<><dt>How to test</dt><dd>{protocol.method}</dd></>)}
+        {item.parent && (<><dt>Forked from</dt><dd><Link href={`/c/${item.parent.id}`}>{item.parent.title}</Link></dd></>)}
         <dt>Proposed by</dt>
         <dd>{item.author_handle ? <Link href={`/u/${item.author_handle}`}>@{item.author_handle}</Link> : "Last Drop Lab"}</dd>
         {item.sponsor && (
@@ -115,7 +125,10 @@ export default function Brief({ item, go, reload }: PanelProps) {
           <p role="alert">{error}</p>
           <div className="row" style={{ justifyContent: "space-between", marginTop: 18 }}>
             <Share path={`/c/${item.id}`} text={`${item.title}: can you fix it and prove it? Last Drop Lab`} />
-            <ReportButton kind="challenge" target={item.id} />
+            <span className="row">
+              <button type="button" className="mini" title="Copy this brief into a private draft you can change" onClick={() => gate(fork)}>⑂ Fork this brief</button>
+              <ReportButton kind="challenge" target={item.id} />
+            </span>
           </div>
         </>
       )}

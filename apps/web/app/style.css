@@ -178,3 +178,8 @@ footer { margin-top: 42px; border-top: 1px solid var(--line); }
 tr.me td { background: #fff1e8; }   /* your own row on the makers list */
 label.check { text-transform: none; font: 14px Arial; letter-spacing: 0; }
 label.check input { display: inline; width: auto; margin: 0 8px 0 0; }
+
+/* Model runs: a slider with a live preview. The saved score comes from the server. */
+.model input[type=range] { display: block; width: 100%; min-height: 44px; accent-color: var(--orange, #ff5a1f); }
+.model .big small { font-size: 12px; font-weight: normal; }
+h4 { margin: 22px 0 8px; }

@@ -46,9 +46,12 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
       <p>
         {run.design_title
           ? <><b>{run.design_title}</b> revision {run.revision_number} · {approachLabel[run.approach as keyof typeof approachLabel]}</>
-          : <b>Quick comparison</b>}
+          : run.params
+            ? <><b>Model run</b> · {Object.entries(run.params).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(", ")} · computed here, not measured</>
+            : <b>Quick comparison</b>}
         <br />
-        Mean {fmt(run.baseline)} → {fmt(run.variant)} {run.unit} over {run.pairs.length} paired trial{run.pairs.length === 1 ? "" : "s"} ·
+        {run.statistic === "median" ? "Median" : "Mean"} {fmt(run.baseline)} → {fmt(run.variant)} {run.unit} over {run.pairs.length} paired trial{run.pairs.length === 1 ? "" : "s"} ·
+        won {run.wins}, tied {run.ties}, lost {run.losses} ·
         spread {fmt(run.spread[0])} / {fmt(run.spread[1])} · method v{run.protocol_version}
       </p>
       <details>

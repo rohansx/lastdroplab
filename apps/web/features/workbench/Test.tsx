@@ -7,6 +7,7 @@ import { api, gain, message, type Design, type Run } from "../../lib/api";
 import { useAuth, useGate } from "../../lib/auth";
 import { track } from "../../lib/track";
 import DesignPicker from "./DesignPicker";
+import Model from "./Model";
 import { MethodEditor } from "./ReviewerTools";
 import Trials, { readings, type Pair } from "./Trials";
 import type { PanelProps } from "./Workbench";
@@ -127,6 +128,12 @@ export default function Test({ item, go, reload }: PanelProps) {
         <dd>Alternate baseline and your design. {protocol.min_pairs} pairs or more to be ranked.</dd>
       </dl>
       {item.can.review && <MethodEditor item={item} reload={reload} />}
+      {item.model && !original && (
+        <>
+          <Model item={item} onSaved={(run) => go("results", `?run=${run.id}`)} />
+          <h4>Or record your own physical test</h4>
+        </>
+      )}
       {HAS_MODEL.has(item.id) && (
         <>
           {show3d ? (
