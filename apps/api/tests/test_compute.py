@@ -153,6 +153,13 @@ def test_timeout_stops_the_sandbox(maker, monkeypatch):
     assert provider.stopped == [jid] and job(jid)["state"] == "failed" and not results(maker)
 
 
+def test_a_stop_never_costs_more_than_was_held(maker):
+    """A provider that cannot say how long a job ran answers with its longest mode."""
+    jid = begin(maker)
+    worker.stop(Fake(billed=600), worker.claim(), "failed")
+    assert job(jid)["settled"] == job(jid)["cap"] == compute.cap("quick")
+
+
 def test_a_dead_worker_leaves_no_result_and_its_late_callback_changes_nothing(maker):
     jid = begin(maker)
     claimed = worker.claim()

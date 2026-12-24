@@ -121,4 +121,8 @@ Passwords are hashed with scrypt; sessions are stored as hashes and sent in an H
 | `Idempotency-Key` header | Duplicate runs recognised by their evidence and readings | Covers the lost-response case without a new contract |
 | Background job queue | A daily digest command, and checks done in the request | Nothing slow enough to need a queue yet |
 
-Proposed and not built: merging duplicate challenges, a separate appeals queue (a reviewer can restore a hidden comment), licence and rights fields on designs, synchronised 3D comparison of two designs, CAD export, and video case studies.
+**Duplicates.** A reviewer can merge a submitted or published challenge into a public one. Followers move across; votes and results stay with the closed challenge, which links to the one that continues. Reopening undoes the merge, though followers keep following both.
+
+**Design licences.** A maker can choose CC0, CC BY, CC BY-SA or all rights reserved. Until they choose, the design says its licence is not stated. Someone else's design can't be built on when all rights are reserved, and a share-alike design passes its licence on.
+
+Proposed and not built: a separate appeals queue (a reviewer can restore a hidden comment), synchronised 3D comparison of two designs, CAD export, and video case studies.

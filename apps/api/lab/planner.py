@@ -11,6 +11,7 @@ import re
 from functools import cache
 from importlib import import_module
 from pathlib import Path
+from threading import BoundedSemaphore
 from typing import Any, Literal, Protocol
 
 from fastapi import APIRouter
@@ -27,10 +28,11 @@ logger = logging.getLogger("lab.planner")
 router = APIRouter(prefix="/api/v1", tags=["planner"])
 
 MONTHLY_BUDGET = dollars("LDL_PLANNER_MONTHLY_USD")   # zero keeps the AI planner off
+AI_SLOTS = BoundedSemaphore(4)   # a request keeps its database connection while the AI thinks, so only a few may wait
 STARTERS = {s["key"]: s for s in json.loads(
     (Path(__file__).resolve().parents[3] / "catalog" / "starters.json").read_text(encoding="utf8"))}
 PREDICTS = re.compile(r"\b(predict|simulat\w*|calculat\w*|estimat\w*|how far (will|would|can|does))\b", re.I)
-UNSAFE = re.compile(r"https?:|www\.|[<>`{}]|\$\(")       # a plan is plain sentences: no links, markup or code
+UNSAFE = re.compile(r"(?i:https?:)|\w\.[a-z]{2,}|[<>`{}]|\$\(")       # a plan is plain sentences: no links, markup or code
 
 
 class Proposal(BaseModel):
@@ -85,6 +87,7 @@ def built_in(question: str) -> Proposal:
     asked = set(re.findall(r"[a-z]+", question.lower()))
     best = max(STARTERS.values(), key=lambda s: len(asked & set(s["words"])))
     title = question.strip().rstrip("?.! ")[:100]
+    title = title if len(title) >= 3 else "My question"
     category = next((c for c in db.CATEGORIES if c.lower() in asked), "Other")
     if not asked & set(best["words"]):
         return Proposal(starter="other", title=title, category=category, metric="", method="", plan=Plan(), assumptions=[
@@ -111,7 +114,17 @@ def reserve(user_id: str, amount: int) -> str | None:
 
 
 def ask_ai(question: str, user_id: str) -> tuple[Proposal, str] | None:
-    """One try and one correction. None means use the built-in planner."""
+    """None means use the built-in planner."""
+    if not AI_SLOTS.acquire(blocking=False):
+        return None
+    try:
+        return try_twice(question, user_id)
+    finally:
+        AI_SLOTS.release()
+
+
+def try_twice(question: str, user_id: str) -> tuple[Proposal, str] | None:
+    """One try and one correction."""
     problem = ""
     for _ in range(2):
         call = reserve(user_id, ai().cap)

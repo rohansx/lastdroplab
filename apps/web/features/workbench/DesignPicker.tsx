@@ -4,6 +4,11 @@ import { api, message, type Design } from "../../lib/api";
 import { useGate } from "../../lib/auth";
 
 export const approachLabel = { human: "Human idea", ai: "AI-assisted", nature: "Nature-inspired" };
+const licences = {
+  "": "Not decided yet", "CC BY 4.0": "Anyone may use it if they credit me (CC BY 4.0)",
+  "CC BY-SA 4.0": "Same, and changes stay open too (CC BY-SA 4.0)", "CC0 1.0": "No conditions (CC0 1.0)",
+  "All rights reserved": "All rights reserved",
+};
 
 /** Choose which design a run tests, or describe a new one. Params capture the settings that were tested. */
 export default function DesignPicker({ challenge, designs, value, locked, params, onChange, onCreated }: {
@@ -56,12 +61,13 @@ export default function DesignPicker({ challenge, designs, value, locked, params
         <p className="muted">
           <span className="tag">{approachLabel[chosen.approach]}</span> {chosen.description}
           {chosen.credits && <> Credit: {chosen.credits}.</>}
+          {" "}Licence: {chosen.licence || "not stated, so ask before reusing"}.
           {" "}
           {/* Everything a stranger needs to rebuild this exact revision, as one file to save or send. */}
           <a download={`${chosen.title.replace(/[^\w-]+/g, "-")}-build-sheet.json`}
             href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify({
               challenge, design: chosen.title, by: chosen.owner_handle, approach: chosen.approach,
-              description: chosen.description, credits: chosen.credits,
+              description: chosen.description, credits: chosen.credits, licence: chosen.licence || "Not stated",
               revision: chosen.revisions.find((r) => r.id === value),
             }, null, 2))}`}>Download build sheet ↓</a>
         </p>
@@ -88,6 +94,12 @@ export default function DesignPicker({ challenge, designs, value, locked, params
             </select>
           </label>
           <label>Credit a source design or idea (optional)<input name="credits" maxLength={200} /></label>
+          <label>
+            How may others use this design?
+            <select name="licence" className="wide" defaultValue={chosen?.licence === "CC BY-SA 4.0" ? chosen.licence : ""}>
+              {Object.entries(licences).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
           {chosen && <input type="hidden" name="parent_id" value={chosen.id} />}
           <div className="row">
             <button disabled={busy}>Save design</button>

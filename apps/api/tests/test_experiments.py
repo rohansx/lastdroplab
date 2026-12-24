@@ -239,3 +239,16 @@ def test_video_evidence_loses_its_location_metadata(maker, tmp_path):
     assert made.status_code == 201, made.text
     stored = maker.get(f"{API}/assets/{made.json()['id']}").content
     assert stored[4:8] == b"ftyp" and b"Home kitchen" not in stored and b"+51.5007" not in stored
+
+
+def test_a_design_respects_the_licence_of_its_source(maker, other, guest):
+    make = lambda c, **data: c.post(f"{C}/40/designs", json=dict(dict(title="Licensed idea"), **data))
+    assert make(maker, licence="WTFPL").status_code == 422
+    quiet, share, closed = (make(maker, licence=x).json()["id"] for x in ("", "CC BY-SA 4.0", "All rights reserved"))
+    listed = {d["id"]: d["licence"] for d in guest.get(f"{C}/40/designs").json()}
+    assert (listed[quiet], listed[share]) == ("", "CC BY-SA 4.0")
+    assert make(other, parent_id=quiet).status_code == 201
+    assert make(other, parent_id=share, licence="CC BY 4.0").status_code == 422
+    assert make(other, parent_id=share, licence="CC BY-SA 4.0").status_code == 201
+    assert make(other, parent_id=closed).status_code == 403
+    assert make(maker, parent_id=closed).status_code == 201                        # it is their own

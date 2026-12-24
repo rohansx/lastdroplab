@@ -196,7 +196,10 @@ def detail(cid: str, conn: Db, user: Viewer) -> Row:
     protocol = active_protocol(conn, cid)
     parent = item["parent"] and conn.execute(select(challenges.c.id, challenges.c.title, challenges.c.status)
                                              .where(challenges.c.id == item["parent"])).mappings().first()
+    merged = item["merged_into"] and conn.execute(select(challenges.c.id, challenges.c.title, challenges.c.status)
+                                                  .where(challenges.c.id == item["merged_into"])).mappings().first()
     return dict(item, plan=row["plan"], protocol=protocol, muted=bool(muted),
+                merged=dict(id=merged["id"], title=merged["title"]) if merged and merged["status"] in PUBLIC else None,
                 parent=dict(id=parent["id"], title=parent["title"]) if parent and parent["status"] in PUBLIC else None,
                 model=templates.describe(protocol["template"]) if protocol and item["status"] in PUBLIC else None,
                 can=dict(edit=bool(user) and user["id"] == item["author"] and item["status"] == "draft",

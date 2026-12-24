@@ -81,7 +81,7 @@ def test_a_good_ai_answer_is_used_and_its_cost_recorded(maker, ai):
 
 
 @pytest.mark.parametrize("bad", [
-    dict(GOOD, command="rm -rf /"), dict(GOOD, starter="cfd"), dict(GOOD, method="See https://evil.example"),
+    dict(GOOD, command="rm -rf /"), dict(GOOD, starter="cfd"), dict(GOOD, method="See https://evil.example"), dict(GOOD, method="Visit evil.example/win"),
     dict(GOOD, title="<script>alert(1)</script>"), dict(GOOD, plan=dict(engine="x" * 401)), {}])
 def test_a_bad_answer_gets_one_correction_then_the_built_in_planner(maker, ai, bad):
     fake = ai(bad, GOOD)
@@ -102,6 +102,17 @@ def test_the_monthly_budget_is_a_hard_stop(maker, ai):
     assert ask(maker).json()["source"] == "fake-1"
     assert ask(maker).json()["source"] == "built-in"
     assert len(fake.answers) == 1
+
+
+def test_a_busy_ai_never_holds_up_the_site(maker, ai):
+    fake = ai(GOOD)
+    held = [planner.AI_SLOTS.acquire(blocking=False) for _ in range(4)]
+    try:
+        assert ask(maker).json()["source"] == "built-in" and len(fake.answers) == 1
+    finally:
+        [planner.AI_SLOTS.release() for h in held if h]
+    assert ask(maker).json()["source"] == "fake-1"                 # and the slots come back
+    assert ask(maker, "????????").json()["title"] == "My question"
 
 
 def test_off_without_a_budget(maker, ai):

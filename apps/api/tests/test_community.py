@@ -232,3 +232,36 @@ def test_sponsor_is_an_admin_only_disclosed_label_that_never_touches_ranking(adm
     assert {k: v for k, v in after.items() if "sponsor" not in k} == {k: v for k, v in before.items() if "sponsor" not in k}
     assert admin.put(f"{API}/review/challenges/44/sponsor", json=dict(name="")).status_code == 200
     assert guest.get(f"{C}/44").json()["sponsor_url"] == ""
+
+
+def test_a_duplicate_is_merged_and_can_be_brought_back(maker, other, guest, reviewer):
+    def brief(title):
+        cid = maker.post(C, json=dict(title=title, category="Other", brief="Both say the same.", metric="Time (s)")).json()["id"]
+        maker.post(f"{C}/{cid}/submit")
+        return cid
+    decide = lambda cid, **data: reviewer.post(f"{API}/review/challenges/{cid}", json=data)
+    keep, copy, waiting = brief("Wobbly umbrella stand"), brief("Umbrella stand wobbles"), brief("Umbrella stand is wobbly")
+    decide(keep, action="publish"), decide(copy, action="publish")
+    for flag in ("vote", "follow"):
+        other.put(f"{C}/{copy}/{flag}")
+    queued = next(b for b in reviewer.get(API + "/review/queue").json()["briefs"] if b["id"] == waiting)
+    assert {keep, copy} <= {s["id"] for s in queued["similar"]}
+    assert maker.post(f"{API}/review/challenges/{copy}", json=dict(action="merge", into=keep)).status_code == 403
+    assert decide(copy, action="merge", into=copy).status_code == 422
+    assert decide(copy, action="merge", into=waiting).status_code == 404           # the survivor must be public
+
+    assert decide(copy, action="merge", into=keep).json()["status"] == "archived"
+    old, new = guest.get(f"{C}/{copy}").json(), other.get(f"{C}/{keep}").json()
+    assert old["merged"] == dict(id=keep, title="Wobbly umbrella stand") and old["votes"] == 1
+    assert new["following"] and new["votes"] == 0                                  # followers move, votes do not
+    notice = next(i for i in maker.get(API + "/me/inbox").json()["items"] if "was merged into" in i["text"])
+    assert notice["link"] == f"/c/{keep}"
+    assert decide(copy, action="merge", into=keep).status_code == 409
+    assert decide(copy, action="reopen").json()["status"] == "testing"
+    assert guest.get(f"{C}/{copy}").json()["merged"] is None
+
+    # A brief that was never published has no test method, so reopening returns it to the queue.
+    decide(waiting, action="merge", into=keep)
+    assert guest.get(f"{C}/{waiting}").status_code == 404
+    assert decide(waiting, action="reopen").json()["status"] == "submitted"
+    assert guest.get(f"{C}/{waiting}").status_code == 404

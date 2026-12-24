@@ -95,8 +95,8 @@ def stop(provider: Provider, job: Row, state: str, *, error: str = "", counts: b
     except Exception:
         logger.exception("Could not stop job %s", job["id"])
         seconds = None
-    if seconds is not None:
-        settle(job, state, seconds, error=error, counts=counts)
+    if seconds is not None:   # the provider's own hard limit bounds the bill, even when it cannot say what a job used
+        settle(job, state, min(seconds, compute.MODES[job["mode"]][2]), error=error, counts=counts)
         return
     with engine.begin() as conn:
         conn.execute(jobs.update().where(jobs.c.id == job["id"], jobs.c.claim == job["claim"], jobs.c.settled.is_(None))

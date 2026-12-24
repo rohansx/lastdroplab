@@ -7,6 +7,7 @@ import { useAuth } from "../../lib/auth";
 export function LifecycleTools({ item, reload }: { item: ChallengeDetail; reload: () => void }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [into, setInto] = useState("");
   const { user } = useAuth();
   const canReopen = item.status === "replicated" || item.status === "archived";
   function sponsor(e: FormEvent<HTMLFormElement>) {
@@ -15,9 +16,9 @@ export function LifecycleTools({ item, reload }: { item: ChallengeDetail; reload
     api(`/review/challenges/${item.id}/sponsor`, "PUT", Object.fromEntries(new FormData(e.currentTarget)))
       .then(reload).catch((e) => setError(message(e)));
   }
-  const send = (action: "archive" | "reopen") => () => {
+  const send = (action: "archive" | "reopen" | "merge") => () => {
     setError("");
-    api(`/review/challenges/${item.id}`, "POST", { action, note }).then(reload).catch((e) => setError(message(e)));
+    api(`/review/challenges/${item.id}`, "POST", { action, note, into: into.trim().replace(/^.*\/c\//, "").split(/[/?#]/)[0] }).then(reload).catch((e) => setError(message(e)));
   };
   return (
     <details style={{ marginTop: 18 }}>
@@ -31,6 +32,15 @@ export function LifecycleTools({ item, reload }: { item: ChallengeDetail; reload
         {item.status !== "archived" && <button type="button" onClick={send("archive")}>Archive challenge</button>}
         <span role="alert">{error}</span>
       </div>
+      {["submitted", "open", "testing", "replicated"].includes(item.status) && (
+        <div style={{ marginTop: 14 }}>
+          <label>Duplicate of (paste its link)
+            <input value={into} maxLength={200} placeholder="/c/68" onChange={(e) => setInto(e.target.value)} />
+          </label>
+          <p className="muted">Followers move across. Votes and results stay here, and reopening undoes the merge.</p>
+          <button type="button" className="mini" disabled={!into.trim()} onClick={send("merge")}>Merge into that challenge</button>
+        </div>
+      )}
       {user?.role === "admin" && (
         <form onSubmit={sponsor} key={item.sponsor + item.sponsor_url} style={{ marginTop: 14 }}>
           <div className="split">

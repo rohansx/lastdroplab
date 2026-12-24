@@ -21,8 +21,10 @@ test.describe("result, review, repeat, replicated", () => {
     await page.getByRole("button", { name: /Describe a new design/ }).click();
     await page.getByLabel("Name").fill("Rack tilted 30°");
     await page.getByLabel("What did you change?").fill("Raised the back of the rack by 4 cm.");
+    await page.getByLabel("How may others use this design?").selectOption("CC BY 4.0");
     await page.getByRole("button", { name: "Save design" }).click();
     await expect(page.getByLabel("Design under test")).toContainText("Rack tilted 30° · revision 1");
+    await expect(page.getByText("Licence: CC BY 4.0.")).toBeVisible();
 
     await page.getByLabel("Trial 1 baseline").fill("12");
     await page.getByLabel("Trial 1 your design").fill("7");

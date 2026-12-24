@@ -65,7 +65,11 @@ export default function Brief({ item, go, reload }: PanelProps) {
         </div>
       )}
       {item.status === "archived" && (
-        <div className="callout warm"><b>Archived.</b> {item.review_note || "This challenge is closed to new activity."}</div>
+        <div className="callout warm">
+          {item.merged
+            ? <><b>Merged.</b> This continues in <Link href={`/c/${item.merged.id}`}>{item.merged.title} →</Link> {item.review_note}</>
+            : <><b>Archived.</b> {item.review_note || "This challenge is closed to new activity."}</>}
+        </div>
       )}
       <dl className="kv">
         <dt>{protocol?.direction === "higher" ? "Maximise" : "Minimise"}</dt>

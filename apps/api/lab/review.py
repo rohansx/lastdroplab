@@ -3,10 +3,10 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Connection, func, select
+from sqlalchemy import Connection, func, literal, select
 
-from .challenges import AUTHOR, active_protocol
-from .db import (assets, audit, challenges, comments, inbox, insert_ignore, new_id, protocol_defaults, protocols,
+from .challenges import AUTHOR, active_protocol, similar
+from .db import (assets, audit, challenges, comments, follows, inbox, insert_ignore, new_id, protocol_defaults, protocols,
                  reports, runs, sessions, users)
 from .deps import Admin, Db, Reviewer, Row, get_challenge, log, notify, text
 from .experiments import shape_runs
@@ -35,12 +35,13 @@ def queue(conn: Db, user: Reviewer) -> Row:
     pending = shape_runs(conn, user, [runs.c.state == "pending"])
     titles = dict(conn.execute(select(challenges.c.id, challenges.c.title)
                                .where(challenges.c.id.in_([r["challenge"] for r in pending]))).all())
-    return dict(briefs=[dict(b) for b in briefs], reports=flagged,
+    return dict(briefs=[dict(b, similar=similar(conn, b["title"], b["id"])) for b in briefs], reports=flagged,
                 runs=[dict(r, challenge_title=titles.get(r["challenge"], "")) for r in pending])
 
 
 class BriefDecision(BaseModel):
-    action: Literal["publish", "request_changes", "archive", "reopen"]
+    action: Literal["publish", "request_changes", "archive", "reopen", "merge"]
+    into: text(64, 0) = ""       # merge only: the challenge that stays open
     note: text(600, 0) = ""
     statistic: Literal["mean", "median"] = "mean"
     min_pairs: int = Field(default=3, ge=1, le=20)
@@ -73,17 +74,36 @@ def decide_brief(cid: str, data: BriefDecision, conn: Db, user: Reviewer) -> Row
         values, message = dict(status="draft", review_note=data.note), f"Changes requested on “{row['title']}”."
     elif data.action == "archive":
         values, message = dict(status="archived", review_note=data.note), f"“{row['title']}” was archived."
+    elif data.action == "merge":
+        if row["status"] in ("draft", "archived"):
+            raise HTTPException(409, "Only submitted or published challenges can be merged.")
+        if data.into == cid:
+            raise HTTPException(422, "Choose a different challenge to merge into.")
+        target = get_challenge(conn, data.into, public_only=True)
+        move_followers(conn, cid, target["id"])
+        values = dict(status="archived", merged_into=target["id"], review_note=data.note)
+        message = f"“{row['title']}” was merged into “{target['title']}”."
     else:   # reopen after a material dispute
         if row["status"] not in ("replicated", "archived"):
             raise HTTPException(409, "Only replicated or archived challenges can be reopened.")
-        values, message = dict(status="testing", review_note=data.note), f"“{row['title']}” was reopened for testing."
-        if not row["published"]:   # it was taken down; reopening puts it back on the board
+        values, message = (dict(status="testing", review_note=data.note, merged_into=None),
+                           f"“{row['title']}” was reopened for testing.")
+        if not active_protocol(conn, cid):   # it was never published, so it goes back to the queue, not the board
+            values["status"], message = "submitted", f"“{row['title']}” is back in review."
+        elif not row["published"]:   # it was taken down; reopening puts it back on the board
             values["published"] = func.now()
     conn.execute(challenges.update().where(challenges.c.id == cid).values(**values))
-    log(conn, user, f"challenge.{data.action}", cid, data.note)
+    log(conn, user, f"challenge.{data.action}", cid, f"into {data.into}. {data.note}" if data.action == "merge" else data.note)
     tell(conn, row["author"], f"brief:{cid}:{data.action}:{new_id()}", message,   # every decision is its own notice
-         f"/c/{cid}" if values["status"] != "draft" else f"/submit?draft={cid}")
+         f"/submit?draft={cid}" if values["status"] == "draft" else f"/c/{values.get('merged_into') or cid}")
     return dict(id=cid, status=values["status"])
+
+
+def move_followers(conn: Connection, source: str, target: str) -> None:
+    """Followers hear about the surviving challenge. Votes stay behind: nobody voted for the other brief."""
+    already = select(follows.c.user).where(follows.c.challenge == target)
+    conn.execute(follows.insert().from_select(["challenge", "user", "muted"], select(
+        literal(target), follows.c.user, follows.c.muted).where(follows.c.challenge == source, follows.c.user.not_in(already))))
 
 
 class Decision(BaseModel):

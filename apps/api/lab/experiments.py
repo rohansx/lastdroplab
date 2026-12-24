@@ -79,7 +79,18 @@ class Design(Revision):
     description: text(1200, 0) = ""
     approach: Literal["human", "ai", "nature"] = "human"
     credits: text(200, 0) = ""
+    licence: Literal["", "CC0 1.0", "CC BY 4.0", "CC BY-SA 4.0", "All rights reserved"] = ""
     parent_id: str | None = None
+
+
+def check_licence(parent: Row, licence: str, user: Row) -> None:
+    """A design built on someone else's has to respect the terms they chose."""
+    if parent["owner"] == user["id"]:
+        return
+    if parent["licence"] == "All rights reserved":
+        raise HTTPException(403, "This design's maker has kept all rights. Ask them first, or start without a source design.")
+    if parent["licence"] == "CC BY-SA 4.0" and licence != "CC BY-SA 4.0":
+        raise HTTPException(422, "The source design is share-alike, so yours must use CC BY-SA 4.0 too.")
 
 
 @router.get("/challenges/{cid}/designs")
@@ -99,11 +110,14 @@ def list_designs(cid: str, conn: Db, user: Viewer) -> list[Row]:
 def create_design(cid: str, data: Design, conn: Db, user: Contributor) -> Row:
     get_challenge(conn, cid, user, public_only=True)
     limit(user, "design", 10, 3600)
-    if data.parent_id and conn.scalar(select(designs.c.challenge).where(designs.c.id == data.parent_id)) != cid:
-        raise HTTPException(422, "The source design belongs to a different challenge.")
+    if data.parent_id:
+        parent = conn.execute(select(designs).where(designs.c.id == data.parent_id)).mappings().first()
+        if not parent or parent["challenge"] != cid:
+            raise HTTPException(422, "The source design belongs to a different challenge.")
+        check_licence(parent, data.licence, user)
     did = conn.execute(designs.insert().values(
         challenge=cid, owner=user["id"], parent=data.parent_id,
-        **data.model_dump(include={"title", "description", "approach", "credits"}))).inserted_primary_key[0]
+        **data.model_dump(include={"title", "description", "approach", "credits", "licence"}))).inserted_primary_key[0]
     rid = conn.execute(revisions.insert().values(design=did, number=1, params=data.params, notes=data.notes)
                        ).inserted_primary_key[0]
     return dict(id=did, revision_id=rid)

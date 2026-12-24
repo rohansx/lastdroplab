@@ -21,6 +21,7 @@ export type Challenge = {
 export type ChallengeDetail = Challenge & {
   protocol: Protocol | null; muted: boolean; can: { edit: boolean; review: boolean; participate: boolean };
   parent: { id: string; title: string } | null;   // the brief this one was forked from
+  merged: { id: string; title: string } | null;   // set when a reviewer closed this one as a duplicate
   plan: Plan | null;
   model: Model | null;                             // set only when the current method has a reviewed model
 };
@@ -62,7 +63,7 @@ export type Run = {
 export type Ranking = { protocol_version: number; kind: Run["kind"]; current: boolean; run_ids: string[] };
 export type Revision = { id: string; number: number; params: Record<string, string | number>; notes: string };
 export type Design = {
-  id: string; title: string; description: string; approach: "human" | "ai" | "nature"; credits: string;
+  id: string; title: string; description: string; approach: "human" | "ai" | "nature"; credits: string; licence: string;
   parent: string | null; owner_handle: string; mine: boolean; revisions: Revision[];
 };
 export type Comment = {

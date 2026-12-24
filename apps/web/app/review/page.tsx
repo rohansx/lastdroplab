@@ -6,7 +6,7 @@ import { api, fmt, gain, message, when, type Challenge, type Plan, type Run } fr
 import { useAuth } from "../../lib/auth";
 
 type Report = { id: string; kind: string; target: string; reason: string; reporter_handle: string; excerpt: string; challenge: string };
-type Queue = { briefs: (Challenge & { plan: Plan | null })[]; runs: Run[]; reports: Report[] };
+type Queue = { briefs: (Challenge & { plan: Plan | null; similar: { id: string; title: string }[] })[]; runs: Run[]; reports: Report[] };
 type Person = { id: string; handle: string; email: string; role: string; status: string };
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
 type Metrics = {
@@ -116,6 +116,18 @@ export default function Review() {
                 onChange={(e) => setNotes({ ...notes, [`pairs-${b.id}`]: e.target.value })} />
             </label>
             {note(`brief-${b.id}`, "Reason, if you request changes")}
+            {b.similar.length > 0 && (
+              <details style={{ marginBottom: 14 }}>
+                <summary className="label">Possible duplicates ({b.similar.length})</summary>
+                {b.similar.map((s) => (
+                  <p key={s.id} className="row">
+                    <Link href={`/c/${s.id}`}>{s.title}</Link>
+                    <button type="button" className="mini" aria-label={`Merge into ${s.title}`} onClick={decide(`/review/challenges/${b.id}`,
+                      { action: "merge", into: s.id, note: notes[`brief-${b.id}`] ?? "" })}>Merge into this</button>
+                  </p>
+                ))}
+              </details>
+            )}
             <div className="row">
               <button type="button" className="orange" onClick={decide(`/review/challenges/${b.id}`, {
                 action: "publish", metric: notes[`metric-${b.id}`] ?? b.metric, method: notes[`method-${b.id}`] ?? b.method,

@@ -76,6 +76,7 @@ challenges = Table("challenges", metadata, _id(),
     Column("scene", JSON(none_as_null=True)),                                         # a validated Sketch Engine scene, or null
     Column("plan", JSON(none_as_null=True)),                       # optional plan fields, see challenges.Plan
     _fk("parent", "challenges.id"),                                # forked from; votes and results are never inherited
+    _fk("merged_into", "challenges.id"),                           # a duplicate points here; its own results stay put
     Column("published", DateTime(timezone=True)), _at())
 protocols = Table("protocols", metadata, _id(),
     _fk("challenge", "challenges.id", nullable=False, index=True),
@@ -97,7 +98,8 @@ designs = Table("designs", metadata, _id(),
     _fk("parent", "designs.id"),
     Column("title", String, nullable=False), Column("description", String, nullable=False, default=""),
     Column("approach", String, nullable=False, default="human"),   # human | ai | nature
-    Column("credits", String, nullable=False, default=""), _at())
+    Column("credits", String, nullable=False, default=""),
+    Column("licence", String, nullable=False, default="", server_default=""), _at())   # "" means the maker has not said
 revisions = Table("revisions", metadata, _id(),
     _fk("design", "designs.id", nullable=False, index=True),
     Column("number", Integer, nullable=False),

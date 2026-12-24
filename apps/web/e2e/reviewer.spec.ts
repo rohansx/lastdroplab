@@ -61,6 +61,33 @@ test("a reviewer archives and reopens a challenge from its own page", async ({ b
   await editor.context.close();
 });
 
+test("a duplicate is merged from its own page and from the desk", async ({ browser, page: guest }) => {
+  const [editor, maker] = [await reviewer(browser), await person(browser, "double")];
+  await editor.page.goto("/c/33");
+  await editor.page.getByText("Reviewer tools").click();
+  await editor.page.getByLabel(/Duplicate of/).fill("http://127.0.0.1:3100/c/34/test");
+  await editor.page.getByRole("button", { name: "Merge into that challenge" }).click();
+  await expect(editor.page.getByText("Merged.")).toBeVisible();
+  await guest.goto("/c/33");
+  await guest.getByText("This continues in").getByRole("link").click();
+  await expect(guest).toHaveURL(/\/c\/34/);
+  await editor.page.getByRole("button", { name: "Reopen for testing" }).click();
+  await expect(editor.page.getByText("Merged.")).toHaveCount(0);
+
+  const made = await maker.page.request.post("/api/v1/challenges", {
+    data: { title: "My untippable cup idea", category: "Kitchen", brief: "Cups tip over.", metric: "Angle (deg)" } });
+  const { id } = await made.json();
+  await maker.page.request.post(`/api/v1/challenges/${id}/submit`);
+  await editor.page.goto("/review");
+  const card = editor.page.locator(".desk-card", { hasText: "My untippable cup idea" });
+  await card.getByText(/Possible duplicates/).click();
+  await card.getByRole("button", { name: "Merge into The untippable cup" }).click();
+  await expect(card).toHaveCount(0);
+  await maker.page.goto(`/c/${id}`);
+  await expect(maker.page.getByRole("link", { name: /The untippable cup/ })).toBeVisible();
+  await Promise.all([editor, maker].map((p) => p.context.close()));
+});
+
 test("following shows a mute switch that sticks", async ({ browser }) => {
   const fan = await person(browser, "fan");
   await fan.page.goto("/c/30");
