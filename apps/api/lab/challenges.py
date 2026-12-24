@@ -74,9 +74,13 @@ def catalog(conn: Db, user: Viewer, q: str = "", category: str = "", status: str
     return dict(items=items, total=total, next_cursor=cursor + size if cursor + size < total else None)
 
 
+COMMON = set("""a about and any are but can could did does for from get has have how into its make more much not off our out
+over should stop than that the them then there this too was what when where which who why will with without would you your""".split())
+
+
 def similar(conn: Connection, title: str, exclude: str = "") -> list[Row]:
     # ponytail: word-overlap duplicate check; use trigram or embedding search if this misses real duplicates.
-    words = [w for w in re.findall(r"[a-z]{4,}", title.lower()) if w not in ("with", "that", "this", "from")][:5]
+    words = [w for w in re.findall(r"[a-z]{3,}", title.lower()) if w not in COMMON][:6]
     if not words:
         return []
     hits = [func.lower(challenges.c.title).like(f"%{w}%") for w in words]

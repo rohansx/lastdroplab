@@ -156,8 +156,11 @@ reports = Table("reports", metadata, _id(),
     Column("kind", String, nullable=False),                        # comment | run | challenge
     Column("target", String, nullable=False),
     Column("reason", String, nullable=False),
-    Column("state", String, nullable=False, default="open"),       # open | upheld | dismissed
-    _fk("resolver", "users.id"), Column("resolution", String, nullable=False, default=""), _at())
+    Column("state", String, nullable=False, default="open"),       # open | upheld | dismissed | appealed | final | overturned
+    _fk("resolver", "users.id"), Column("resolution", String, nullable=False, default=""),
+    _fk("owner", "users.id"),                                      # whose work this report removed; only they can appeal
+    Column("appeal", String, nullable=False, default="", server_default=""),
+    Column("answer", String, nullable=False, default="", server_default=""), _at())
 audit = Table("audit", metadata, Column("id", Integer, primary_key=True),
     _fk("actor", "users.id"), Column("action", String, nullable=False),
     Column("target", String, nullable=False), Column("detail", String, nullable=False, default=""), _at())

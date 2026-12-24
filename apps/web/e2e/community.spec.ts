@@ -120,6 +120,39 @@ test("threads: comment, reply, edit, helpful, pin, report and hide", async ({ br
   await Promise.all([asha, ravi, editor].map((p) => p.context.close()));
 });
 
+test("a maker whose comment was removed learns why, appeals once, and an admin puts it back", async ({ browser }) => {
+  const [maker, reader, editor, host] = [await person(browser, "appeals"), await person(browser, "reader"),
+    await reviewer(browser), await admin(browser)];
+  const post = (p: typeof maker, path: string, data: object) => p.page.request.post(`/api/v1${path}`, { data });
+  const { id } = await (await post(maker, "/challenges/36/comments", { body: "My template is free to print" })).json();
+  const { receipt } = await (await post(reader, "/reports", { kind: "comment", target: id, reason: "Advert" })).json();
+  await post(editor, `/review/reports/${receipt}`, { action: "uphold", note: "Looks like an advert." });
+
+  await maker.page.goto("/me");
+  await maker.page.getByRole("link", { name: /was taken down.*You can appeal/ }).click();
+  const box = maker.page.locator("#removals");
+  await expect(box.getByText("Looks like an advert.")).toBeVisible();
+  await expect(box.getByText(reader.handle)).toHaveCount(0);
+  await box.getByLabel(/Think this is wrong/).fill("It costs nothing and I made it myself.");
+  await box.getByRole("button", { name: "Send appeal" }).click();
+  await expect(box.getByText("Appeal waiting")).toBeVisible();
+  await expect(box.getByRole("button", { name: "Send appeal" })).toHaveCount(0);
+
+  await host.page.goto("/review");
+  await host.page.getByRole("tab", { name: /Reports/ }).click();
+  const card = host.page.locator(".desk-card", { hasText: "It costs nothing" });
+  await expect(card.getByText(`First decided by @${editor.handle}`)).toBeVisible();
+  await card.getByLabel("Answer to the maker (required)").fill("You are right, sorry.");
+  await card.getByRole("button", { name: "Put it back" }).click();
+  await expect(card).toHaveCount(0);
+  await maker.page.goto("/me");
+  await expect(box.getByText("Put back")).toBeVisible();
+  await expect(box.getByText("You are right, sorry.")).toBeVisible();
+  await maker.page.goto("/c/36/discuss");
+  await expect(maker.page.getByText("My template is free to print")).toBeVisible();
+  await Promise.all([maker, reader, editor, host].map((p) => p.context.close()));
+});
+
 test("roles: members are kept out of review, admins manage people", async ({ browser }) => {
   const maker = await person(browser, "member");
   await maker.page.goto("/review");

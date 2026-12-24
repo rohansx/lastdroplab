@@ -1,5 +1,5 @@
 import pytest
-from conftest import API, client
+from conftest import API, client, post_run
 
 C = API + "/challenges"
 
@@ -116,6 +116,7 @@ def test_reports_hide_comments_without_deleting_replies(maker, other, guest, rev
     assert lone not in thread and thread[bad]["body"] == "" and thread[reply]["body"] == "This is spam"
     assert guest.get(C + "/4").json()["comments"] == 1
     reviewer.post(f"{API}/review/comments/{lone}/restore")
+    assert "overturned" in {m["state"] for m in maker.get(API + "/me/removals").json() if m["excerpt"] == "More spam"}
     assert lone in {c["id"] for c in guest.get(url).json()}
     assert any(a["action"] == "report.upheld" for a in reviewer.get(API + "/review/audit").json())
 
@@ -265,3 +266,61 @@ def test_a_duplicate_is_merged_and_can_be_brought_back(maker, other, guest, revi
     assert guest.get(f"{C}/{waiting}").status_code == 404
     assert decide(waiting, action="reopen").json()["status"] == "submitted"
     assert guest.get(f"{C}/{waiting}").status_code == 404
+
+
+def test_a_maker_is_told_why_work_was_removed_and_can_appeal_once(maker, other, guest, reviewer, admin):
+    def remove(kind, target):
+        rid = other.post(API + "/reports", json=dict(kind=kind, target=target, reason="Looks like an advert.")).json()["receipt"]
+        reviewer.post(f"{API}/review/reports/{rid}", json=dict(action="uphold", note=f"Advertising, {rid[:6]}."))
+        return rid
+    url = C + "/5/comments"
+    said = maker.post(url, json=dict(body="I built this rack and sell plans for it")).json()["id"]
+    first, again = remove("comment", said), remove("comment", said)
+    mine = maker.get(API + "/me/removals").json()
+    assert [m["id"] for m in mine if m["id"] in (first, again)] == [first]          # one removal, one appeal
+    row = next(m for m in mine if m["id"] == first)
+    assert "sell plans" in row["excerpt"] and "Advertising" in row["resolution"]
+    assert not {"reporter", "reporter_handle", "resolver"} & set(row)
+    assert any("You can appeal" in i["text"] for i in maker.get(API + "/me/inbox").json()["items"])
+
+    send = lambda c, rid: c.post(f"{API}/me/removals/{rid}/appeal", json=dict(reason="The plans are free, look again."))
+    assert send(other, first).status_code == 409 and send(maker, first).status_code == 200
+    assert send(maker, first).status_code == 409
+    decide = lambda c, rid, action: c.post(f"{API}/review/appeals/{rid}", json=dict(action=action, note="Fair point."))
+    assert decide(reviewer, first, "restore").status_code == 403                    # an admin decides, not the desk
+    assert reviewer.get(API + "/review/queue").json()["appeals"] == []
+    listed = next(a for a in admin.get(API + "/review/queue").json()["appeals"] if a["id"] == first)
+    assert listed["appeal"].startswith("The plans") and listed["resolver_handle"]
+    assert decide(admin, first, "restore").json()["state"] == "overturned"
+    assert said in {c["id"] for c in guest.get(url).json()}
+    assert decide(admin, first, "keep").status_code == 404
+
+    second = remove("comment", said)                                                # a new decision has its own appeal
+    send(maker, second), decide(admin, second, "keep")
+    assert said not in {c["id"] for c in guest.get(url).json()} and send(maker, second).status_code == 409
+
+    cid = maker.post(C, json=dict(title="Squeaky hinge chorus", category="Home", brief="It sings.", metric="Noise (dB)")).json()["id"]
+    maker.post(f"{C}/{cid}/submit"), reviewer.post(f"{API}/review/challenges/{cid}", json=dict(action="publish"))
+    gone = remove("challenge", cid)
+    assert guest.get(f"{C}/{cid}").status_code == 404
+    send(maker, gone), decide(admin, gone, "restore")
+    assert guest.get(f"{C}/{cid}").json()["status"] == "open"
+
+
+def test_a_restored_run_is_checked_again(maker, other, guest, reviewer, admin):
+    rid = post_run(maker, "46").json()["id"]
+    reviewer.post(f"{API}/review/runs/{rid}", json=dict(action="accept"))
+    report = other.post(API + "/reports", json=dict(kind="run", target=rid, reason="Stolen photo.")).json()["receipt"]
+    reviewer.post(f"{API}/review/reports/{report}", json=dict(action="uphold", note="Not your photo."))
+    assert guest.get(C + "/46").json()["status"] == "open"
+    maker.post(f"{API}/me/removals/{report}/appeal", json=dict(reason="It is my own photo, honestly."))
+    admin.post(f"{API}/review/appeals/{report}", json=dict(action="restore", note="It checks out."))
+    assert rid in {r["id"] for r in reviewer.get(API + "/review/queue").json()["runs"]}
+    reviewer.post(f"{API}/review/runs/{rid}", json=dict(action="accept"))
+    assert guest.get(C + "/46").json()["status"] == "testing"
+
+
+def test_short_words_count_when_looking_for_duplicates(guest):
+    close = guest.get(C + "/similar?title=A cup that will not tip over").json()
+    assert "68" in [c["id"] for c in close]
+    assert guest.get(C + "/similar?title=How can you stop this").json() == []

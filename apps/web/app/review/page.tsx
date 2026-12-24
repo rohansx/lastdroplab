@@ -6,7 +6,8 @@ import { api, fmt, gain, message, when, type Challenge, type Plan, type Run } fr
 import { useAuth } from "../../lib/auth";
 
 type Report = { id: string; kind: string; target: string; reason: string; reporter_handle: string; excerpt: string; challenge: string };
-type Queue = { briefs: (Challenge & { plan: Plan | null; similar: { id: string; title: string }[] })[]; runs: Run[]; reports: Report[] };
+type Queue = { briefs: (Challenge & { plan: Plan | null; similar: { id: string; title: string }[] })[]; runs: Run[]; reports: Report[];
+  appeals: (Report & { owner_handle: string; resolver_handle: string; resolution: string; appeal: string })[] };
 type Person = { id: string; handle: string; email: string; role: string; status: string };
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
 type Metrics = {
@@ -66,7 +67,7 @@ export default function Review() {
     );
   }
   const counts: Record<string, number | undefined> = {
-    Briefs: queue?.briefs.length, Runs: queue?.runs.length, Reports: queue?.reports.length,
+    Briefs: queue?.briefs.length, Runs: queue?.runs.length, Reports: queue ? queue.reports.length + queue.appeals.length : undefined,
   };
   return (
     <div className="page">
@@ -180,6 +181,21 @@ export default function Review() {
           </div>
         )) : <p>No runs are waiting.</p>)}
 
+        {tab === "Reports" && queue?.appeals.map((a) => (
+          <div key={a.id} className="post desk-card">
+            <small>Appeal from @{a.owner_handle} about their {a.kind}. First decided by @{a.resolver_handle}</small>
+            <p>“{a.excerpt}”</p>
+            <p><b>Taken down because:</b> {a.resolution}</p>
+            <p><b>They say:</b> {a.appeal}</p>
+            {note(`appeal-${a.id}`, "Answer to the maker (required)")}
+            <div className="row">
+              <button type="button" className="orange" onClick={decide(`/review/appeals/${a.id}`, { action: "restore", note: notes[`appeal-${a.id}`] ?? "" })}>
+                Put it back
+              </button>
+              <button type="button" onClick={decide(`/review/appeals/${a.id}`, { action: "keep", note: notes[`appeal-${a.id}`] ?? "" })}>Keep it down</button>
+            </div>
+          </div>
+        ))}
         {tab === "Reports" && (queue?.reports.length ? queue.reports.map((r) => (
           <div key={r.id} className="post desk-card">
             <small>{r.kind} reported by @{r.reporter_handle}</small>

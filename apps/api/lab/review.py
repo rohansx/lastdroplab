@@ -3,11 +3,12 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Connection, func, literal, select
+from sqlalchemy import Connection, func, literal, or_, select
 
 from .challenges import AUTHOR, active_protocol, similar
 from .db import (assets, audit, challenges, comments, follows, inbox, insert_ignore, new_id, protocol_defaults, protocols,
                  reports, runs, sessions, users)
+from .discussion import reported
 from .deps import Admin, Db, Reviewer, Row, get_challenge, log, notify, text
 from .experiments import shape_runs
 
@@ -26,16 +27,18 @@ def queue(conn: Db, user: Reviewer) -> Row:
     open_reports = conn.execute(select(reports, users.c.handle.label("reporter_handle"))
                                 .join(users, users.c.id == reports.c.reporter).where(reports.c.state == "open")
                                 .order_by(reports.c.created)).mappings().all()
-    flagged = []
-    for r in open_reports:
-        table = {"comment": comments, "run": runs, "challenge": challenges}[r["kind"]]
-        target = conn.execute(select(table).where(table.c.id == r["target"])).mappings().first() or {}
-        excerpt = target.get("body") or target.get("notes") or target.get("title") or ""
-        flagged.append(dict(r, excerpt=excerpt[:240], challenge=target.get("challenge") or r["target"]))
+    def about(r: Row) -> Row:
+        found = reported(conn, r)
+        return dict(r, excerpt=found.get("excerpt", ""), challenge=found.get("challenge", r["target"]))
+    maker, first = users.alias(), users.alias()   # an admin sees who decided first, so someone else can take the appeal
+    appeals = conn.execute(select(reports, maker.c.handle.label("owner_handle"), first.c.handle.label("resolver_handle"))
+                           .join(maker, maker.c.id == reports.c.owner).join(first, first.c.id == reports.c.resolver)
+                           .where(reports.c.state == "appealed").order_by(reports.c.created)
+                           ).mappings().all() if user["role"] == "admin" else []
     pending = shape_runs(conn, user, [runs.c.state == "pending"])
     titles = dict(conn.execute(select(challenges.c.id, challenges.c.title)
                                .where(challenges.c.id.in_([r["challenge"] for r in pending]))).all())
-    return dict(briefs=[dict(b, similar=similar(conn, b["title"], b["id"])) for b in briefs], reports=flagged,
+    return dict(briefs=[dict(b, similar=similar(conn, b["title"], b["id"])) for b in briefs], reports=[about(r) for r in open_reports], appeals=[about(r) for r in appeals],
                 runs=[dict(r, challenge_title=titles.get(r["challenge"], "")) for r in pending])
 
 
@@ -194,8 +197,11 @@ def decide_report(report_id: str, data: ReportDecision, conn: Db, user: Reviewer
     report = conn.execute(select(reports).where(reports.c.id == report_id)).mappings().first()
     if not report or report["state"] != "open":
         raise HTTPException(404, "No open report with that ID.")
+    owner = None
     if data.action == "uphold":
         kind, target = report["kind"], report["target"]
+        found = reported(conn, report)
+        owner = found["owner"] if found and found["up"] else None   # already down: the earlier decision is the one to appeal
         if kind == "comment":
             conn.execute(comments.update().where(comments.c.id == target).values(state="hidden", pinned=False))
         elif kind == "run":
@@ -209,10 +215,52 @@ def decide_report(report_id: str, data: ReportDecision, conn: Db, user: Reviewer
                          .values(status="archived", published=None, review_note=data.note))
     state = "upheld" if data.action == "uphold" else "dismissed"
     conn.execute(reports.update().where(reports.c.id == report_id)
-                 .values(state=state, resolver=user["id"], resolution=data.note))
+                 .values(state=state, resolver=user["id"], resolution=data.note, owner=owner))
+    tell(conn, owner, f"removed:{report_id}", f"Your {report['kind']} was taken down: {data.note} You can appeal.", "/me#removals")
     log(conn, user, f"report.{state}", f"{report['kind']}:{report['target']}", data.note)
     tell(conn, report["reporter"], f"report:{report_id}", f"Your report was reviewed: {state}.", "/me")
     return dict(id=report_id, state=state)
+
+
+class AppealDecision(BaseModel):
+    action: Literal["restore", "keep"]
+    note: text(600, 3)
+
+
+@router.post("/appeals/{report_id}")
+def decide_appeal(report_id: str, data: AppealDecision, conn: Db, user: Admin) -> Row:
+    report = conn.execute(select(reports).where(reports.c.id == report_id, reports.c.state == "appealed")).mappings().first()
+    if not report:
+        raise HTTPException(404, "No open appeal with that ID.")
+    if report["owner"] == user["id"]:
+        raise HTTPException(403, "Someone else has to decide an appeal about your own work.")
+    if data.action == "restore":
+        put_back(conn, report)
+    state = "overturned" if data.action == "restore" else "final"
+    conn.execute(reports.update().where(reports.c.id == report_id).values(state=state, answer=data.note))
+    log(conn, user, f"appeal.{state}", report_id, data.note)
+    verdict = "accepted" if data.action == "restore" else "turned down"
+    tell(conn, report["owner"], f"appeal:{report_id}", f"Your appeal was {verdict}: {data.note}", "/me#removals")
+    return dict(id=report_id, state=state)
+
+
+def put_back(conn: Connection, report: Row) -> None:
+    """Undo what upholding the report did, unless someone has changed the item since."""
+    kind, target = report["kind"], report["target"]
+    if kind == "comment":
+        conn.execute(comments.update().where(comments.c.id == target, comments.c.state == "hidden").values(state="visible"))
+    elif kind == "run":   # its evidence is checked again, along with the repeats that fell with it
+        back = list(conn.scalars(select(runs.c.id).where(
+            or_(runs.c.id == target, runs.c.repeat_of == target), runs.c.state == "rejected",
+            runs.c.review_note == report["resolution"])))
+        conn.execute(runs.update().where(runs.c.id.in_(back)).values(state="pending", review_note=""))
+        conn.execute(assets.update().where(assets.c.run.in_(back)).values(state="pending"))
+    else:
+        ready = bool(active_protocol(conn, target))   # a brief that never had a test method goes back to review
+        conn.execute(challenges.update().where(challenges.c.id == target, challenges.c.status == "archived",
+                                               challenges.c.published.is_(None))
+                     .values(status="open" if ready else "submitted", published=func.now() if ready else None, review_note=""))
+        restate(conn, target)
 
 
 @router.post("/comments/{comment_id}/restore")
@@ -220,6 +268,9 @@ def restore(comment_id: str, conn: Db, user: Reviewer) -> Row:
     """The appeal path: a hidden comment can be put back with its replies intact."""
     conn.execute(comments.update().where(comments.c.id == comment_id, comments.c.state == "hidden")
                  .values(state="visible"))
+    conn.execute(reports.update().where(reports.c.kind == "comment", reports.c.target == comment_id,
+                                        reports.c.owner.is_not(None), reports.c.state != "overturned")
+                 .values(state="overturned", answer="A reviewer looked again and put it back."))
     log(conn, user, "comment.restore", comment_id)
     return dict(id=comment_id, state="visible")
 

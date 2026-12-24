@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, useRef } from "react";
 import { Line, statusLabel } from "../../components/Board";
+import Removals from "./Removals";
 import RunLine from "../../components/RunLine";
 import { api, message, when, type Challenge, type Note, type Run, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -95,6 +96,8 @@ export default function MyLab() {
             </div>
           )) : <p>Follow a challenge to hear about replies, new results and repeats.</p>}
         </section>
+
+        <Removals />
 
         <section style={{ marginTop: 28 }}>
           <h3>My briefs</h3>

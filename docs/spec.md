@@ -125,4 +125,6 @@ Passwords are hashed with scrypt; sessions are stored as hashes and sent in an H
 
 **Design licences.** A maker can choose CC0, CC BY, CC BY-SA or all rights reserved. Until they choose, the design says its licence is not stated. Someone else's design can't be built on when all rights are reserved, and a share-alike design passes its licence on.
 
-Proposed and not built: a separate appeals queue (a reviewer can restore a hidden comment), synchronised 3D comparison of two designs, CAD export, and video case studies.
+**Appeals.** When a report takes someone's work down, they are told why and can appeal once from their notebook. They are never told who reported it. An admin decides, and sees who made the first decision. A restored run goes back to the review queue so its evidence is checked again.
+
+Proposed and not built: synchronised 3D comparison of two designs, CAD export, and video case studies.

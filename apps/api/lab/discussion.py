@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, func, select
 
 from .db import challenges, comments, insert_ignore, reactions, reports, runs, users
-from .deps import Db, Contributor, Reviewer, Row, Viewer, get_challenge, limit, log, notify, text
+from .deps import Db, Contributor, Member, Reviewer, Row, Viewer, get_challenge, limit, log, notify, text
 
 router = APIRouter(prefix="/api/v1", tags=["discussion"])
 
@@ -122,6 +122,17 @@ def pin(comment_id: str, request: Request, conn: Db, user: Reviewer) -> Row:
     return dict(pinned=on)
 
 
+def reported(conn: Connection, report: Row) -> Row:
+    """What a report is about, in one shape, whatever kind it is. Empty when it no longer exists."""
+    table = {"comment": comments, "run": runs, "challenge": challenges}[report["kind"]]
+    row = conn.execute(select(table).where(table.c.id == report["target"])).mappings().first()
+    if not row:
+        return {}
+    return dict(owner=row.get("author") or row.get("performer"), challenge=row.get("challenge") or row["id"],
+                excerpt=(row.get("body") or row.get("notes") or row.get("title") or "")[:240],
+                up=row["status"] != "archived" if report["kind"] == "challenge" else row["state"] not in ("hidden", "rejected"))
+
+
 class Report(BaseModel):
     kind: Literal["comment", "run", "challenge"]
     target: text(40)
@@ -131,9 +142,30 @@ class Report(BaseModel):
 @router.post("/reports", status_code=201)
 def report(data: Report, conn: Db, user: Contributor) -> Row:
     limit(user, "report", 10, 3600)
-    table = {"comment": comments, "run": runs, "challenge": challenges}[data.kind]
-    if not conn.scalar(select(func.count()).select_from(table).where(table.c.id == data.target)):
+    if not reported(conn, data.model_dump()):
         raise HTTPException(404, "Nothing to report there.")
     rid = conn.execute(reports.insert().values(reporter=user["id"], **data.model_dump())).inserted_primary_key[0]
     return dict(receipt=rid)
 
+
+@router.get("/me/removals")
+def removals(conn: Db, user: Member) -> list[Row]:
+    """Work of mine that a report took down, with the reason. It never says who reported it."""
+    rows = conn.execute(select(reports).where(reports.c.owner == user["id"]).order_by(reports.c.created.desc()).limit(20))
+    return [dict({k: r[k] for k in ("id", "kind", "state", "resolution", "appeal", "answer", "created")},
+                 excerpt=reported(conn, r).get("excerpt", "")) for r in rows.mappings()]
+
+
+class Appeal(BaseModel):
+    reason: text(600, 10)
+
+
+@router.post("/me/removals/{report_id}/appeal")
+def appeal(report_id: str, data: Appeal, conn: Db, user: Member) -> Row:
+    """One appeal for each decision."""
+    done = conn.execute(reports.update().where(reports.c.id == report_id, reports.c.owner == user["id"],
+                                               reports.c.state == "upheld").values(state="appealed", appeal=data.reason))
+    if not done.rowcount:
+        raise HTTPException(409, "This decision cannot be appealed again.")
+    log(conn, user, "appeal.open", report_id)
+    return dict(id=report_id, state="appealed")

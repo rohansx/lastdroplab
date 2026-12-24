@@ -59,4 +59,4 @@ docs/
 
 | Path | Phase | Responsibility |
 |---|---|---|
-| private repository | 6, 7 | The E2B provider and Claude planner (written); image builds and reconciliation (to do) |
+| private repository | 6, 7 | The E2B provider, its image builds and the Claude planner (working); reconciliation (to do) |

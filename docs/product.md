@@ -50,4 +50,4 @@ The north star is the number of challenges with an independently repeated result
 
 ## Not yet
 
-No physical result has been established by the lab itself: the readings in the demo data are made up to show the interface. Flight distance is not predicted, because nobody has measured the coefficients. Video case studies and CAD export are not built. Paid compute and the AI planner are written but switched off. See [phases.md](phases.md).
+No physical result has been established by the lab itself: the readings in the demo data are made up to show the interface. Flight distance is not predicted, because nobody has measured the coefficients. Video case studies and CAD export are not built. Paid compute and the AI planner work, but are off unless a site sets a budget for them. See [phases.md](phases.md).

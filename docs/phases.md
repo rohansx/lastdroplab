@@ -10,8 +10,8 @@ Each phase ends with something a person can use, and with tests. The reasoning i
 | 3. Cup model, the first adapter | Built |
 | 4. Research shelf | Built |
 | 5. Compute rules, offline | Built, switched off |
-| 6. Paid compute pilot | Adapter written, never run for real |
-| 7. Planner | Free version built; AI version written, switched off |
+| 6. Paid compute pilot | Working for real; not offered to members yet |
+| 7. Planner | Working, with a free version and an AI version |
 | 8. First cohort | Not started |
 
 ## Phase 0: Community platform
@@ -49,17 +49,17 @@ Tests cover: a dead worker leaves no result, a late or repeated callback changes
 
 ## Phase 6: Paid compute pilot
 
-The provider is written in the private repository and tested against a stand-in. It has never started a real sandbox. Sandboxes get no internet access and no secrets, and the provider kills them at the time limit even if the worker is gone.
+Working. The provider in the private repository has run real jobs in both modes, and one went the whole way from a quote to a published result. Sandboxes had no internet access and held no keys, and none was left running.
 
-**Done when:** the credit's terms are confirmed, one pinned image is built, no sandbox is left running, and recorded usage matches the provider's bill.
+**Still to do:** compare a day of recorded costs with the provider's own bill, and find a model heavy enough to need it. The one model we have runs free in the API, so members are not offered server runs yet.
 
 ## Phase 7: Planner
 
-Built: one sentence on the create form becomes an editable test with its guesses listed. The built-in planner is free and picks from three reviewed starting points. When a question asks for a prediction and no tested model exists, the lab says so and offers a way to measure it instead.
+Working. One sentence on the create form becomes an editable test with its guesses listed. The built-in planner is free and picks from three reviewed starting points. When a question asks for a prediction and no tested model exists, the lab says so and offers a way to measure it instead.
 
-An AI planner can be plugged in under a monthly budget. Its answer passes the same checks or is thrown away. The Claude adapter is in the private repository, tested against a stand-in; it has never called the real service.
+An AI planner can be plugged in under a monthly budget. Its answer passes the same checks or is thrown away, and the free planner answers instead. The Claude version, in the private repository, was tried on ten varied questions, including an unsafe one and one in Hindi. All ten passed the checks first time.
 
-**Still to do:** choose a monthly limit, then judge real answers on a set of everyday questions before turning it on.
+**Still to do:** a larger graded set of questions, scored by a person, before opening it to everyone.
 
 ## Phase 8: First cohort
 
