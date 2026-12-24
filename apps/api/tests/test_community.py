@@ -6,7 +6,7 @@ C = API + "/challenges"
 
 def test_catalogue_seeds_79_with_stable_ids_and_pagination(guest):
     page = guest.get(C).json()
-    assert page["total"] >= 79 and len(page["items"]) == 20 and page["next_cursor"] == 20
+    assert page["total"] >= 80 and len(page["items"]) == 20 and page["next_cursor"] == 20
     assert [i["id"] for i in page["items"][:8]] == ["1", "6", "26", "68", "70", "74", "2", "3"]   # illustrated first, then by number
     assert guest.get(C, params=dict(size=51)).status_code == 422
     assert guest.get(C + "/1").json()["protocol"]["unit"] == "g"

@@ -203,6 +203,12 @@ label.check input { display: inline; width: auto; margin: 0 8px 0 0; }
 
 /* Model runs: a slider with a live preview. The saved score comes from the server. */
 .model input[type=range] { display: block; width: 100%; min-height: 44px; }
+.chai { display: grid; grid-template-columns: 1fr 2.4fr; gap: 14px; align-items: end; margin: 10px 0; }
+.chai figure { margin: 0; font-size: 13px; }
+.chai figure > svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chai figcaption svg { display: inline-block; width: 22px; vertical-align: middle; }
+.chai figcaption { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 44px; }   /* keeps its height while a reading shows */
+.chai figcaption .muted { flex-basis: 100%; margin: 0; }
 .floors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
 .floors figure { margin: 0; text-align: center; font-size: 13px; }
 .floors svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--card); }

@@ -64,7 +64,7 @@ sessions = Table("sessions", metadata,
     _fk("user", "users.id", nullable=False, index=True),
     Column("expires", DateTime(timezone=True), nullable=False))
 challenges = Table("challenges", metadata, _id(),
-    Column("legacy", Integer, unique=True),                        # 1..79 for the seeded catalogue
+    Column("legacy", Integer, unique=True),                        # set for the seeded catalogue only
     _fk("author", "users.id"),
     Column("title", String, nullable=False), Column("category", String, nullable=False),
     Column("metric", String, nullable=False), Column("brief", String, nullable=False),
@@ -247,7 +247,8 @@ def bootstrap():
                 id=cid, legacy=row["id"], status="open", published=func.now(),
                 **{k: row[k] for k in ("title", "category", "metric", "brief", "method")}))
             conn.execute(protocols.insert().values(
-                challenge=cid, version=1, **protocol_defaults(row["metric"], row["method"] or row["brief"])))
+                challenge=cid, version=1,
+                **{**protocol_defaults(row["metric"], row["method"] or row["brief"]), **row.get("protocol", {})}))
         scenes = json.loads(source.with_name("scenes.json").read_text(encoding="utf8"))
         for cid in set(conn.scalars(select(challenges.c.id).where(challenges.c.id.in_(scenes), challenges.c.scene.is_(None)))):
             conn.execute(challenges.update().where(challenges.c.id == cid).values(scene=scenes[cid]))

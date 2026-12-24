@@ -4,7 +4,7 @@ A challenge offers "Run model" only when its current protocol names a template h
 inside the API lists the compute modes it is qualified for as `modes=("quick",)`; see compute.py. One with `engines`
 is simulated by both of them (see engine/), and its `formula` is the known answer they are tested against.
 """
-from math import atan, cos, degrees, isfinite, pi, radians, sin, sqrt
+from math import atan, cos, degrees, exp, isfinite, pi, radians, sin, sqrt
 
 
 class Invalid(ValueError):
@@ -61,6 +61,34 @@ def _wobbly_chair(p):
             for floor, key in zip(FLOORS, ("turn_a_deg", "turn_b_deg", "turn_c_deg"))]
 
 
+def _cooling(mouth, wall, warm, room, step=5, ml=200, pour=90, until=60):
+    """Minutes for 200 ml of tea poured at 90 °C to reach 60 °C in an open ceramic cup standing on a table.
+
+    Tea and cup share one temperature from the start, so a cold, heavy cup takes its heat out of the tea at once. After
+    that it loses heat from the side (convection, radiation) and the top (both of those, and evaporation). SI units."""
+    r, w, k = mouth / 2000, wall / 1000, 273.15
+    top = pi * r * r
+    deep = ml / 1e6 / top
+    side = 2 * pi * (r + w) * deep
+    clay = pi * ((r + w) ** 2 - r * r) * deep + pi * (r + w) ** 2 * w
+    tea_heat, cup_heat = ml / 1e6 * 970 * 4190, clay * 2300 * 850                         # J/K
+    vapour = lambda t: 610.94 * exp(17.625 * t / (t + 243.04)) * 0.018015 / (8.314 * (t + k))    # saturated, kg/m3
+    t, seconds = (pour * tea_heat + (room + warm) * cup_heat) / (tea_heat + cup_heat), 0
+    while t > until:
+        gap = t - room
+        glow = 0.9 * 5.67e-8 * ((t + k) ** 4 - (room + k) ** 4)
+        off_side, off_top = 1.42 * (gap / deep) ** 0.25, 1.32 * (gap / (2 * r)) ** 0.25   # W/m2K, still air
+        steam = off_top / (1.1 * 1007 * 0.85 ** (2 / 3)) * (vapour(t) - 0.5 * vapour(room)) * 2.36e6      # half-humid room
+        drop = (side * (off_side * gap + glow) + top * (off_top * gap + glow + steam)) * step / (tea_heat + cup_heat)
+        seconds += step * min(1, (t - until) / drop)
+        t -= drop
+    return seconds / 60
+
+
+def _chai(p):
+    return [_cooling(p["mouth_mm"], p["wall_mm"], p["warm_c"], room) for room in (15, 25, 35)]
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -74,6 +102,14 @@ TEMPLATES = {
         baseline=dict(turn_a_deg=0, turn_b_deg=0, turn_c_deg=0),
         note="A rigid square chair with four equal legs, on three made-up floors that are uneven but smooth. "
              "It says nothing about steps, tile edges, soft ground or a chair with one short leg."),
+    "chai-cooling/1": dict(
+        title="Cooling chai", formula=_chai,
+        inputs=dict(mouth_mm=dict(label="Width inside", unit="mm", min=50, max=100, step=2),
+                    wall_mm=dict(label="Wall thickness", unit="mm", min=1, max=8, step=1),
+                    warm_c=dict(label="Warm the cup first, above room temperature", unit="°C", min=0, max=50, step=5)),
+        baseline=dict(mouth_mm=80, wall_mm=4, warm_c=0),
+        note="200 ml of tea poured at 90 °C into an open, straight-sided ceramic cup, in still rooms at 15, 25 and 35 °C. "
+             "It leaves out lids, handles, double walls, draughts, milk skin and sipping."),
     "square-wheel/1": dict(
         title="Rolling square", formula=_square_wheel, modes=("quick",), engines="Rapier and MuJoCo",
         inputs=dict(corner_mm=dict(label="Corner rounding", unit="mm", min=0, max=14, step=1)),

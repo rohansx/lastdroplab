@@ -23,6 +23,15 @@ const studies: Study[] = [
     tryIt: { href: "/c/71/test", label: "Turn the chair" },
   },
   {
+    title: "How a mug of hot water cools", evidence: "One measured cup",
+    summary: "Someone poured 14 cubic inches of just-boiled water into a 3-inch mug and wrote down its temperature every five minutes. It fell from 87 °C to 48 °C between minutes 5 and 40.",
+    method: "The lab’s cooling model uses textbook formulas for convection, radiation and evaporation, with nothing adjusted to fit. It stays within 1.5 °C of all seven later readings.",
+    doubt: "It is one mug, from coursework, with no wall thickness or humidity given. It does not test the model’s main claim, that a thick cup needs warming first. Nobody here has measured that yet.",
+    reuse: "No licence is stated, so the lab links to it. The seven readings appear in our tests as facts.",
+    source: { href: "https://jwilson.coe.uga.edu/emt668/EMAT6680.2002.Fall/Ledford/ledford12/cooled%20_data.html", label: "Ledford, University of Georgia" },
+    tryIt: { href: "/c/80/test", label: "Design a cup" },
+  },
+  {
     title: "Slip or tip?", evidence: "Formula",
     summary: "On a surface that slowly tilts, a cup slides when the slope beats friction and tips when its weight passes the edge of its base. A wider base stops helping once the cup slides first.",
     method: "A textbook statics result. The lab's model averages the angle of first motion over three assumed friction values.",

@@ -159,3 +159,33 @@ def test_every_smooth_floor_has_a_turn_that_stops_the_wobble():
     assert all(v > 2 for v in at(0)) and at(90) == pytest.approx(at(0))     # a quarter turn only swaps the diagonals
     for floor in range(3):
         assert min(at(deg)[floor] for deg in range(91)) < 0.1
+
+
+def test_a_thick_cup_keeps_chai_hot_only_once_it_is_warm():
+    cool = templates._cooling
+    assert cool(80, 8, 0, 25) < cool(80, 1, 0, 25) and cool(80, 8, 50, 25) > cool(80, 1, 50, 25)
+    assert cool(80, 4, 0, 15) < cool(80, 4, 0, 25) < cool(80, 4, 0, 35)                 # a warmer room, a slower cup
+    assert cool(80, 4, 0, 25) == pytest.approx(cool(80, 4, 0, 25, step=0.1), rel=0.01)   # the step size is fine enough
+    spec = templates.TEMPLATES["chai-cooling/1"]["inputs"]
+    every = [dict(mouth_mm=m, wall_mm=w, warm_c=c) for m in range(50, 101, 2) for w in range(1, 9) for c in range(0, 51, 5)]
+    assert len(every) == 2288 and set(spec) == set(every[0])
+    # The browser's search has to land here too: e2e/simulation.spec.ts checks that it does.
+    assert max(every, key=lambda p: sum(cool(*p.values(), room, 20) for room in (15, 25, 35))) == dict(mouth_mm=50, wall_mm=8, warm_c=50)
+
+
+def test_chai_cooling_follows_a_published_set_of_mug_readings():
+    # Ledford, University of Georgia: 14.1 cubic inches of water in a 3 inch mug, room 70 F. Read from minute 5, once the
+    # mug itself is hot. Its wall is not given, so any ordinary one has to do. Nothing in the model was fitted to this.
+    celsius = lambda f: (f - 32) / 1.8
+    room, start = celsius(70), celsius(188)
+    for wall in (3, 4, 5):
+        for minutes, fahrenheit in ((5, 169), (10, 153), (15, 144), (20, 135), (25, 127), (30, 123), (35, 118)):
+            reading = celsius(fahrenheit)
+            reach = lambda t: templates._cooling(76.2, wall, start - room, room, 1, ml=231, pour=start, until=t)
+            assert reach(reading + 1.5) < minutes < reach(reading - 1.5)      # within 1.5 C at every reading
+
+
+def test_a_new_seeded_challenge_starts_with_its_model(guest):
+    chai = guest.get(f"{API}/challenges/80").json()
+    assert (chai["protocol"]["version"], chai["protocol"]["unit"], chai["protocol"]["direction"]) == (1, "min", "higher")
+    assert chai["model"]["template"] == "chai-cooling/1"

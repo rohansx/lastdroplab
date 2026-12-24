@@ -630,5 +630,15 @@
     "metric": "Blind spots (%)",
     "brief": "Mist two visor vent designs on a bench and count obscured grid squares.",
     "method": ""
+  },
+  {
+    "id": 80,
+    "title": "The chai that stays hot",
+    "category": "Kitchen",
+    "metric": "Time to cool to 60 °C (min)",
+    "brief": "Same chai, different cup. Does a thick mug really keep it hot for longer?",
+    "method": "Pour 200 ml of near-boiling water, or milk-free tea, into the cup and start a timer. Keep a thermometer in the middle and record how long it takes to fall to 60 °C. Alternate the baseline cup and yours in the same room, with no lid and no draught.",
+    "protocol": {"direction": "higher", "template": "chai-cooling/1", "min_pairs": 3,
+                 "constraints": "200 ml, open cup, poured at about 90 °C. Hot water burns: pour slowly and keep children away."}
   }
 ]

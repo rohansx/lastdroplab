@@ -4,7 +4,7 @@ Small problems. Big experiments. A community site where people post everyday ann
 
 - `apps/web` is the Next.js client (React 19, plain CSS).
 - `apps/api` is the FastAPI service (SQLAlchemy Core, Postgres or SQLite).
-- `catalog/challenges.json` holds the 79 starter challenges.
+- `catalog/challenges.json` holds the 80 starter challenges.
 - `reference/` holds the design prototypes, the Sketch Engine guide and the logo files.
 
 ## Documentation

@@ -2,8 +2,10 @@
 import { useState } from "react";
 import { api, fmt, message, type ChallengeDetail, type Run } from "../../lib/api";
 import { useGate } from "../../lib/auth";
+import ChaiCup from "./ChaiCup";
 import ChairFloors from "./ChairFloors";
 import { wobble } from "./chair";
+import { cooling } from "./cooling";
 import ServerRun from "./ServerRun";
 import { download, scad, shapeFor, stl } from "./cad";
 
@@ -13,23 +15,33 @@ type Inputs = Record<string, number>;
 const PREVIEW: Record<string, (p: Inputs) => number[]> = {
   "cup-tilt/1": (p) => [0.35, 0.5, 0.65].map((mu) => (Math.atan(Math.min(mu, p.radius_mm / 75)) * 180) / Math.PI),
   "wobbly-chair/1": wobble,
+  "chai-cooling/1": cooling,
 };
 const unitOf = (unit: string) => (unit === "°" ? unit : ` ${unit}`);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
- * Try every setting of each input in turn and keep the best, or the smallest of several equally good ones.
- * ponytail: exact only while inputs do not affect each other, as in every model here. Search them together when one does.
+ * Try every setting of each input in turn, keep the best (or the smallest of several equally good ones), and go round again
+ * until nothing changes, because one input can change what is best for another.
+ * ponytail: this can stop at a local best. It finds the true one for every model here; a test checks the chai against all 2,288.
  */
 function optimise(model: ChallengeDetail["model"] & object, predict: (p: Inputs) => number[], higher: boolean, from: Inputs) {
-  const cost = (p: Inputs) => mean(predict(p)) * (higher ? -1 : 1);
-  let best = from, tried = 0;
-  for (const [key, s] of Object.entries(model.inputs)) {
-    const options = Array.from({ length: Math.round((s.max - s.min) / s.step) + 1 }, (_, i) => ({ ...best, [key]: s.min + i * s.step }));
-    tried += options.length;
-    best = options.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
+  const costs = new Map<string, number>();
+  const cost = (p: Inputs) => {
+    const key = JSON.stringify(p);
+    if (!costs.has(key)) costs.set(key, mean(predict(p)) * (higher ? -1 : 1));
+    return costs.get(key)!;
+  };
+  let best = from;
+  for (let round = 0; round < 10; round++) {
+    const before = JSON.stringify(best);
+    for (const [key, s] of Object.entries(model.inputs)) {
+      const options = Array.from({ length: Math.round((s.max - s.min) / s.step) + 1 }, (_, i) => ({ ...best, [key]: s.min + i * s.step }));
+      best = options.reduce((a, b) => (cost(b) < cost(a) - 1e-9 ? b : a));
+    }
+    if (JSON.stringify(best) === before) break;
   }
-  return { best, tried };
+  return { best, tried: costs.size };
 }
 
 /** Sliders for a challenge's reviewed model. Saving posts the inputs; the server computes and stores the result. */
@@ -38,7 +50,10 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
   const unit = item.protocol?.unit ?? "";
   const gate = useGate();
   const [params, setParams] = useState<Inputs>(() =>
-    Object.fromEntries(Object.entries(model.inputs).map(([k, s]) => [k, Math.min(s.max, model.baseline[k] + 12 * s.step)])));
+    Object.fromEntries(Object.entries(model.inputs).map(([k, s]) => {
+      const base = model.baseline[k], nudged = base + 12 * s.step;   // start somewhere visibly different from the baseline
+      return [k, nudged <= s.max ? nudged : base + Math.floor((s.max - base) / 2 / s.step) * s.step];
+    })));
   const [status, setStatus] = useState({ error: "", busy: false });
   const preview = PREVIEW[model.template];
   const [tried, setTried] = useState(0);
@@ -67,11 +82,12 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
             onChange={(e) => { setTried(0); setParams({ ...params, [key]: Number(e.target.value) }); }} />
         </label>
       ))}
+      {model.template === "chai-cooling/1" && <ChaiCup params={params} baseline={model.baseline} />}
       {model.template === "wobbly-chair/1" && <ChairFloors params={params} />}
       {preview && (
         <p className="big" aria-live="polite">
           {fmt(mean(preview(model.baseline)))}{unitOf(unit)} → {fmt(mean(preview(params)))}{unitOf(unit)}
-          <small className="muted"> preview</small>
+          <small className="muted"> preview, average of {preview(params).length} cases</small>
         </p>
       )}
       {preview && (

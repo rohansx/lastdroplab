@@ -57,11 +57,35 @@ test("the optimiser finds a turn that steadies the chair on every floor, and the
   const panel = maker.page.getByRole("region", { name: "Model" });
   await expect(panel.getByRole("img", { name: /rocks/ })).not.toHaveCount(0);
   await panel.getByRole("button", { name: "Find the best settings" }).click();
-  await expect(panel).toContainText("Tried 273 settings");
+  await expect(panel).toContainText(/Tried \d{3} settings/);
   await expect(panel.getByRole("img", { name: /steady/ })).toHaveCount(3);
   const promised = (await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1];
   await panel.getByRole("button", { name: /Run and save/ }).click();
   await expect(maker.page).toHaveURL(/\/c\/71\/results\?run=/);
   await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised} mm`);
+  await maker.context.close();
+});
+
+test("a thick cup is worse cold and better warmed, the optimiser sees it, and the server agrees", async ({ browser }) => {
+  const maker = await person(browser, "sipper");
+  await maker.page.goto("/c/80/test");
+  const panel = maker.page.getByRole("region", { name: "Model" });
+  const mean = async () => Number((await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1]);
+  const set = async (wall: string, warm: string) => {
+    await panel.getByLabel(/Width inside/).fill("80");
+    await panel.getByLabel(/Wall thickness/).fill(wall);
+    await panel.getByLabel(/Warm the cup/).fill(warm);
+    return mean();
+  };
+  expect(await set("8", "0")).toBeLessThan(await set("1", "0"));
+  expect(await set("8", "50")).toBeGreaterThan(await set("1", "50"));
+  await set("4", "0");      // from the baseline, the best wall depends on warming the cup, so one pass is not enough
+  await panel.getByRole("button", { name: "Find the best settings" }).click();
+  await expect(panel.getByLabel(/Width inside/)).toHaveValue("50");
+  await expect(panel.getByLabel(/Wall thickness/)).toHaveValue("8");
+  await expect(panel.getByLabel(/Warm the cup/)).toHaveValue("50");
+  const promised = await mean();
+  await panel.getByRole("button", { name: /Run and save/ }).click();
+  await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised} min`);
   await maker.context.close();
 });

@@ -33,13 +33,13 @@ test("board: search, category, sort and list view live in the URL and survive Ba
   await expect(page.locator(".line").first()).toContainText(title);
 });
 
-test("all 79 seeded challenges have stable URLs", async ({ request }) => {
-  for (const id of [1, 9, 40, 79]) {
+test("all 80 seeded challenges have stable URLs", async ({ request }) => {
+  for (const id of [1, 9, 40, 80]) {
     const response = await request.get(`/c/${id}`);
     expect(response.status()).toBe(200);
   }
   const page = await (await request.get("/api/v1/challenges?size=50&cursor=50")).json();
-  expect(page.total).toBeGreaterThanOrEqual(79);
+  expect(page.total).toBeGreaterThanOrEqual(80);
 });
 
 test("workbench: tabs, desk tiles and URLs select the same station, with keyboard and Back", async ({ page }) => {
