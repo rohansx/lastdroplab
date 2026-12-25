@@ -41,6 +41,21 @@ test("a wish in plain words moves the settings and the engine runs them", async 
   await maker.context.close();
 });
 
+test("the idea buttons stay where they are while the page finishes loading", async ({ page }) => {
+  let answer = () => {};
+  const asked = new Promise<void>((go) => { answer = go; });
+  await page.route("**/api/v1/starters", async (route) => { await asked; await route.fulfill({ json: { ai: true, items: [] } }); });
+  await page.goto("/c/38/test");
+  const idea = page.getByRole("button", { name: "A gentle curl" });
+  await expect(page.locator(".answer")).toBeVisible({ timeout: 30_000 });
+  const before = await idea.boundingBox();
+  const answered = page.waitForResponse("**/api/v1/starters");
+  answer();
+  await answered;
+  await page.waitForTimeout(300);
+  expect((await idea.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+});
+
 test("a challenge without an engine says so and shows how to test it at home", async ({ page }) => {
   await page.goto("/c/26/test");
   await expect(page.getByText("Do it the usual way.")).toBeVisible();
