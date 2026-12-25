@@ -9,7 +9,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const item = await fetchChallenge(id), model = item?.model;
   const target = model && dared(model, new URL(request.url).searchParams.get("try"));
   const result = target && score(model.template, target, item?.protocol?.unit ?? "");
-  if (!item || !model || !result) return Response.redirect(new URL(`/c/${encodeURIComponent(id)}/opengraph-image`, request.url));
+  if (!item || !model || !result) {
+    // Relative, because behind the proxy this server does not know its public address.
+    return new Response(null, { status: 307, headers: { Location: `/c/${encodeURIComponent(id)}/opengraph-image` } });
+  }
   return shareCard({
     kicker: "Model estimate / not measured", title: PLAIN[model.template]?.ask ?? item.title,
     text: Object.entries(model.inputs).map(([k, s]) => `${s.label}: ${target[k]}${unitOf(s.unit)}`).join(". "),
