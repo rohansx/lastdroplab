@@ -33,6 +33,24 @@ test("board: search, category, sort and list view live in the URL and survive Ba
   await expect(page.locator(".line").first()).toContainText(title);
 });
 
+test("a slow first page does not take back what Show more added", async ({ page }) => {
+  let firstPages = 0;
+  await page.route(/\/api\/v1\/challenges\?.*cursor=0&size=21/, async (route) => {
+    if (firstPages++) await new Promise((done) => setTimeout(done, 3000));   // the page asks again on load; that answer comes late
+    await route.continue().catch(() => {});
+  });
+  await page.goto("/");
+  const cards = page.locator("#board .card");
+  await expect(cards).toHaveCount(21);
+  const late = firstPages > 1 ? page.waitForResponse(/cursor=0&size=21/) : null;
+  await page.getByRole("button", { name: /Show more/ }).click();
+  await expect(cards).toHaveCount(42);
+  expect(late, "this test needs the second request").not.toBeNull();
+  await late;
+  await page.waitForTimeout(300);
+  await expect(cards).toHaveCount(42);
+});
+
 test("all 80 seeded challenges have stable URLs", async ({ request }) => {
   for (const id of [1, 9, 40, 80]) {
     const response = await request.get(`/c/${id}`);

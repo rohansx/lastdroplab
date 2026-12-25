@@ -95,6 +95,7 @@ export default function Board() {
     try {
       const size = cursor ? 21 : Math.max(21, cache.get(key)?.items.length ?? 0);
       const next = await api<Page>(`/challenges?${key}&cursor=${cursor}&size=${Math.min(size, 50)}`);
+      if (!cursor && (cache.get(key)?.items.length ?? 0) > size) return;   // "Show more" finished first: keep the longer list
       const merged = cursor ? { ...next, items: [...(cache.get(key)?.items ?? []), ...next.items] } : next;
       cache.set(key, merged);
       if (latest.current === key) setPage(merged);   // a slow answer to an older filter must not replace a newer one
