@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { BUMP, CUP_HIGH, FEET, LEG, TYRE, WHEELS, ground, road, type Frame, type Inputs, type Track } from "./physics";
 import { TURNS } from "../workbench/chair";
 import { BOTTLE, DOOR, ROW } from "../workbench/home";
+import { SLICE } from "../workbench/pizza";
 import { PLAIN } from "./plain";
 import { run } from "./engine";
 
@@ -20,9 +21,60 @@ const VIEW: Record<string, { from: [number, number, number]; at: [number, number
   "cup-tilt/1": { from: [0, 17, 58], at: [0, 5.5, 0], apart: 0, fov: 30 },
   "wobbly-chair/1": { from: [18, 78, 235], at: [0, 30, 0], apart: 0, fov: 30 },
   "bottle-roll/1": { from: [38, 62, 165], at: [52, -3, 0], apart: 30, fov: 30, wide: 1.8 },
+  "pizza-flop/1": { from: [24, 15, 52], at: [8, -5, 0], apart: 17, fov: 30, wide: 1.5 },
   "door-slam/1": { from: [30, 230, 620], at: [0, 95, 0], apart: 0, fov: 30 },
 };
 const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46, "door-slam/1": 75 };   // these stand side by side instead
+
+const ROWS = 120, ACROSS = 64, HOLES = [[0.19, -0.5], [0.24, 0.42], [0.42, -0.1], [0.64, 0.1]];   // pepperoni: how far along, how far across
+/** A slice of pizza, bent along its length as worked out and curled across. */
+function Pizza({ curl, bends, clock, mine }: { curl: number; bends: number[][]; clock: RefObject<number>; mine: boolean }) {
+  const long = SLICE.long * 100, wide = SLICE.wide * 100, half = (curl * Math.PI) / 360;
+  const { sheet, rim } = useMemo(() => {
+    const g = new THREE.PlaneGeometry(1, 1, ACROSS, ROWS), colours = new Float32Array(g.attributes.position.count * 3), c = new THREE.Color();
+    for (let i = 0, n = 0; i <= ROWS; i++) for (let j = 0; j <= ACROSS; j++, n++) {
+      const s = i / ROWS, across = (j / ACROSS) * 2 - 1, z = (across * wide * (1 - s)) / 2;
+      const meat = HOLES.some(([a, b]) => Math.hypot((s - a) * long, z - (b * wide * (1 - a)) / 2) < 1.25);
+      c.set(s < 0.07 ? "#c98b46" : meat ? "#b8432f" : "#f2c14e").toArray(colours, n * 3);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+    return { sheet: g, rim: new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array((2 * ROWS + ACROSS + 2) * 3), 3)) };
+  }, [long, wide]);
+  const drawn = useRef<number[]>(null);
+  useEffect(() => () => { sheet.dispose(); rim.dispose(); }, [sheet, rim]);
+  useFrame(() => {
+    const slopes = bends[Math.min(Math.floor(clock.current), bends.length - 1)], at = sheet.attributes.position, edge = rim.attributes.position;
+    if (drawn.current === slopes) return;        // settled or paused: nothing to redraw
+    drawn.current = slopes;
+    let x = 0, y = 0;
+    for (let i = 0, n = 0; i <= ROWS; i++) {
+      if (i) {
+        const mid = (slopes[i - 1] + slopes[i]) / 2;
+        x += (Math.cos(mid) * long) / ROWS;
+        y -= (Math.sin(mid) * long) / ROWS;
+      }
+      const w = wide * (1 - i / ROWS), r = half ? wide / (2 * half) : 0;
+      for (let j = 0; j <= ACROSS; j++, n++) {
+        const u = (j / ACROSS - 0.5) * w, up = r ? r * (1 - Math.cos(u / r)) : 0, z = r ? r * Math.sin(u / r) : u;
+        at.setXYZ(n, x + Math.sin(slopes[i]) * up, y + Math.cos(slopes[i]) * up, z);
+      }
+    }
+    at.needsUpdate = true;
+    sheet.computeVertexNormals();
+    const put = (to: number, from: number) => edge.setXYZ(to, at.getX(from), at.getY(from), at.getZ(from));
+    for (let i = 0; i <= ROWS; i++) put(i, (ROWS - i) * (ACROSS + 1));                      // tip to crust, across, and back to the tip
+    for (let j = 1; j <= ACROSS; j++) put(ROWS + j, j);
+    for (let i = 1; i <= ROWS; i++) put(ROWS + ACROSS + i, i * (ACROSS + 1) + ACROSS);
+    put(2 * ROWS + ACROSS + 1, ROWS * (ACROSS + 1));
+    edge.needsUpdate = true;
+  });
+  return (
+    <group>
+      <mesh geometry={sheet} frustumCulled={false}><meshStandardMaterial vertexColors side={THREE.DoubleSide} /></mesh>
+      <lineLoop geometry={rim} frustumCulled={false}><lineBasicMaterial color={mine ? BLUE : INK} /></lineLoop>
+    </group>
+  );
+}
 
 /** How long a row of bottles is, and where to stand to see all of it, with room for the last one to fall. */
 const long = (p: Inputs) => ((ROW.many - 1) * (p.gap_mm + p.depth_mm)) / 10;
@@ -181,7 +233,8 @@ function Lane({ template, params, which, track, mine, clock }: {
         {template === "bottle-row/1" && <mesh position={[long(params) / 2 + 6, -0.6, 0]}><boxGeometry args={[long(params) + 42, 1.2, 16]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>}
         {track.others && <group ref={rest}>{track.others.map((_, i) => <group key={i}><Thing template={template} params={params} which={which} mine={mine} /></group>)}</group>}
         {chair && <ChairFloor which={which} />}
-        <group ref={thing}><Thing template={template} params={params} which={which} mine={mine} /></group>
+        {track.bends ? <Pizza curl={params.curl_deg} bends={track.bends} clock={clock} mine={mine} />
+          : <group ref={thing}><Thing template={template} params={params} which={which} mine={mine} /></group>}
         {(rolls || template === "speed-bump/1") && <Line points={path} color={mine ? BLUE : INK} lineWidth={1.6} />}
       </group>
     </group>
@@ -272,7 +325,7 @@ export default function Stage({ template, params, baseline, unit, higher }: {
           {" "}Usual {say(usual)}, yours {say(yours)}.
         </p>
       )}
-      <p className="muted">Worked out live in your browser by Rapier, a real physics engine. {plain.note} Drag to look around.</p>
+      <p className="muted">{plain.by ?? "Worked out live in your browser by Rapier, a real physics engine."} {plain.note} Drag to look around.</p>
     </div>
   );
 }

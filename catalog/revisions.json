@@ -123,5 +123,19 @@
       "min_pairs": 3,
       "constraints": "Eight full plastic bottles about 200 mm tall, same swing for both rows. The earlier single-bottle test is protocol v1."
     }
+  },
+  {
+    "id": 38,
+    "version": 2,
+    "title": "Pizza flop",
+    "metric": "Tip sag (mm)",
+    "brief": "Pick up a slice and the tip dives for your shirt. How much do you have to curl the crust before it holds itself up?",
+    "method": "Take two matching plain slices that have cooled enough to hold. Hold one flat and level by its crust, beside an upright ruler, over a plate. Photograph it from the side and measure down from the underside of the middle of the crust to the tip. Curl the crust of the other so that both ends of it stand about 1 cm above its middle, which is 40° on the slider (3 cm is 120°), and measure from the same place. Take turns, and stop using a slice once it has stretched.",
+    "protocol": {
+      "direction": "lower",
+      "template": "pizza-flop/1",
+      "min_pairs": 3,
+      "constraints": "Matching slices about 18 cm long and 12 cm wide, held only by the crust. The earlier test, which did not say how to hold them, is protocol v1."
+    }
   }
 ]

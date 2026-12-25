@@ -10,6 +10,7 @@ export type Plain = {
   less?: string; more?: string;      // "Gentler" when the reading drops, "Rougher" when it rises
   reading?: string;                  // what the number is
   note?: string;                     // how the picture differs from life
+  by?: string;                       // what works it out, when that is not Rapier
 };
 
 const turns = (a: number, b: number, c: number): Inputs => ({ turn_a_deg: a, turn_b_deg: b, turn_c_deg: c });
@@ -43,6 +44,13 @@ export const PLAIN: Record<string, Plain> = {
     ideas: [{ label: "A tall stack of coins", params: { weight_g: 90 } }, { label: "A few coins", params: { weight_g: 20 } }],
     cases: ["Slight slope", "Steeper", "Steepest"], start: 1, less: "Stays closer", more: "Rolls further", reading: "rolling",
     note: "Two seconds, at real speed. The orange coins are taped to the flat base, off centre.",
+  },
+  "pizza-flop/1": {
+    ask: "Why does your pizza slice flop, and how do you stop it?", hint: "I hate cheese on my shirt",
+    ideas: [{ label: "A gentle curl", params: { curl_deg: 40 } }, { label: "A proper fold", params: { curl_deg: 120 } }],
+    cases: ["Firm slice", "Normal", "Floppy"], start: 1, less: "Stiffer", more: "Floppier", reading: "droop",
+    by: "Worked out live in your browser with the equation for a bending beam.",
+    note: "The picture lets the weight on slowly, and the toppings are only drawn on.",
   },
   "bottle-row/1": {
     ask: "How do you stop one shampoo bottle knocking over the rest?", hint: "My shower shelf is tiny",

@@ -153,6 +153,51 @@ def _door(p, wide=0.8, g=9.81):
     return [100 * sqrt(3 * g * wide * sin(radians(lean)) * (1 - cos(radians(p["open_deg"])))) for lean in (1, 2, 3)]
 
 
+# Weight over stiffness, per cubic metre. Chosen, not measured: held flat, an 18 cm slice of each droops by 7.6, 11.6 and 14.6 cm.
+DOUGHS = (2000, 4000, 8000)
+
+
+def _droop(curl_deg, dough, long=0.18, wide=0.12, thick=0.005, n=180):
+    """Slope, in radians, every 1/n of the way from the crust to the tip of a slice held level by its crust.
+
+    A beam that bends as far as it likes, under its own weight. Its width shrinks to nothing at the tip. Curling the crust into
+    an arc bends the slice into a cylinder, which stiffens it by the spread of its height: 1 + 12 var / thick^2. The slope at the tip
+    is found by halving, until the crust comes out level."""
+    half, step = radians(curl_deg) / 2, long / n
+    def stiff(z):                                   # z runs from 0 at the tip to 1 at the crust
+        a = half * z
+        if a < 1e-3:
+            return 1
+        var = (wide * z / (2 * a)) ** 2 * (0.5 + sin(2 * a) / (4 * a) - (sin(a) / a) ** 2)
+        return 1 + 12 * var / thick ** 2
+    def bend(moment, z):                            # moment is per unit width of the crust
+        return dough * moment / (z * stiff(z))
+    low, high, slopes = 0, pi / 2, []
+    for _ in range(40):
+        slope, moment, slopes = (low + high) / 2, 0, [(low + high) / 2]
+        for i in range(n):                          # midpoint rule, from the tip back to the crust
+            z, zm = i / n, (i + 0.5) / n
+            ms = slope - (bend(moment, z) * step / 2 if i else 0)
+            mm = moment + long * z * z / 2 * cos(slope) * step / 2
+            slope -= bend(mm, zm) * step
+            moment += long * zm * zm / 2 * cos(ms) * step
+            slopes.append(slope)
+        if slope > 0:
+            high = slopes[0]
+        else:
+            low = slopes[0]
+    return slopes[::-1]
+
+
+def _pizza(p):
+    """How far, in mm, the tip hangs below the crust, for a firm, a normal and a floppy slice."""
+    out = []
+    for dough in DOUGHS:
+        s = _droop(p["curl_deg"], dough)
+        out.append(180 * sum(sin((a + b) / 2) for a, b in zip(s, s[1:])) / (len(s) - 1))
+    return out
+
+
 # Bottles left lying or leaning in a row of eight, worked out ahead in Rapier: one line per depth, then for each gap of 10, 30 ... 210 mm
 # one digit per tap. Remade by e2e/physics.spec.ts. MuJoCo (engine/row-check.py) gives the same in 52 of the 55 settings.
 ROW = {
@@ -210,6 +255,13 @@ TEMPLATES = {
         baseline=dict(open_deg=90),
         note="A door 80 cm wide that swings shut because its hinges lean by 1, 2 or 3 degrees. It leaves out wind, hinge friction, "
              "the cushion of air and the latch."),
+    "pizza-flop/1": dict(
+        title="Drooping slice", formula=_pizza,
+        inputs=dict(curl_deg=dict(label="How much you curl the crust", unit="°", min=0, max=120, step=10)),
+        baseline=dict(curl_deg=0),
+        note="A plain slice 18 cm long, 12 cm wide at the crust and 5 mm thick, held level by its crust and curled into an even arc. "
+             "The firm, normal and floppy slices are defined by how far they droop when flat: 7.6, 11.6 and 14.6 cm. It leaves out "
+             "sliding cheese, heavy toppings, a crease, and the curl opening up under the weight."),
     "bottle-row/1": dict(
         title="Row of bottles", formula=_row,
         inputs=dict(gap_mm=dict(label="Gap between bottles", unit="mm", min=10, max=210, step=20),

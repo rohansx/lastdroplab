@@ -54,6 +54,7 @@ Fixtures the tests hold to:
 | `cup-tilt/1` | At once, by formula | First motion at `atan(min(friction, radius / 75 mm))`, over friction 0.35, 0.50 and 0.65 |
 | `splash-bowl/1` | At once, by formula | Angle at which level streams of 0.6, 1.0 and 1.3 m/s land in a bowl 300 mm long and up to 200 mm deep, sloped 0 to 70° at the front and back |
 | `bottle-roll/1` | At once, by formula | Furthest an empty 300 g bottle rolls in 2 s on slopes of 2, 4 and 6°, with 0 to 100 g of coins on its base 22 mm off centre |
+| `pizza-flop/1` | At once, by formula | Droop of the tip of an 18 cm slice held by its crust, curled 0 to 120°, as a beam with large bending. Three slices, defined by how far they droop when flat |
 | `bottle-row/1` | At once, from a table | How many of eight bottles fall when the first is tapped, gaps 10 to 210 mm, depths 30 to 70 mm. Worked out ahead in Rapier; MuJoCo agrees in 52 of 55 settings |
 | `door-slam/1` | At once, by formula | Speed of the free edge of an 80 cm door falling shut from 30 to 90° open, hinges leaning 1, 2 and 3° |
 | `square-wheel/1` | On a server, simulated | Axle travel of slowly rolled 40, 50 and 60 mm wheels with 0 to 14 mm corner rounding |

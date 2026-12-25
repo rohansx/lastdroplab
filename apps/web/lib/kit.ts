@@ -37,7 +37,7 @@ const KIT: Record<string, string> = {
   "35": "spoons, 20 grains of rice",
   "36": "two bowls, cereal, milk, kitchen scale, timer",
   "37": "ladle, bowls, batter, paper",
-  "38": "pizza slices, camera, squared paper",
+  "38": "matching pizza slices, ruler, camera",
   "39": "two bottles, water, timer",
   "40": "earphones, box, timer",
   "41": "two fitted sheets, weighted cushion",

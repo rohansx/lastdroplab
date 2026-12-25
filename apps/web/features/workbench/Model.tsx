@@ -22,7 +22,7 @@ const Landing = dynamic(() => import("../lab3d/Landing"), { ssr: false, loading:
 
 const CASES: Partial<Record<string, string>> = {   // what the headline number averages over
   "chai-cooling/1": "three room temperatures", "wobbly-chair/1": "three floors", "splash-bowl/1": "three streams", "cup-tilt/1": "three tables",
-  "bottle-roll/1": "three slopes", "door-slam/1": "three crooked doors", "bottle-row/1": "three taps",
+  "bottle-roll/1": "three slopes", "door-slam/1": "three crooked doors", "bottle-row/1": "three taps", "pizza-flop/1": "three slices",
 };
 
 /** Sliders for a challenge's reviewed model. Saving posts the inputs; the server computes and stores the result. */

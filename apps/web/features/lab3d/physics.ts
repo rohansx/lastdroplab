@@ -4,6 +4,7 @@
  * Lengths are centimetres inside the engine; readings are in the challenge's own unit.
  */
 import { FLOORS, TURNS, height } from "../workbench/chair";
+import { DOUGHS, droop, sag } from "../workbench/pizza";
 import { BOTTLE, DOOR, LEANS, ROW, SLOPES, TAPS } from "../workbench/home";
 
 type Rapier = typeof import("@dimforge/rapier3d-compat").default;
@@ -12,8 +13,8 @@ type Body = ReturnType<World["createRigidBody"]>;
 export type Inputs = Record<string, number>;
 /** x, y, z and a quaternion for the moving thing, then how far the whole table is tilted, in degrees. */
 export type Frame = [number, number, number, number, number, number, number, number];
-/** `others` holds the same for any further moving things, such as the rest of a row. */
-export type Track = { value: number; frames: Frame[]; others?: Frame[][] };
+/** `others` holds the same for any further moving things, such as the rest of a row. `bends` holds, for each frame, the slope along something soft. */
+export type Track = { value: number; frames: Frame[]; others?: Frame[][]; bends?: number[][] };
 
 const G = 981;
 export const WHEELS = [4, 5, 6], SPEEDS = [100, 150, 200], FRICTIONS = [0.35, 0.5, 0.65];
@@ -235,9 +236,19 @@ const RUNS: Record<string, (R: Rapier, w: World, p: Inputs, which: number) => Tr
   "speed-bump/1": bump, "square-wheel/1": square, "cup-tilt/1": cup, "wobbly-chair/1": chair,
   "bottle-roll/1": roll, "door-slam/1": slam, "bottle-row/1": row,
 };
-export const playable = (template: string) => template in RUNS;
+/** Not rigid, so not Rapier: the slice as a bending beam, with its weight let on bit by bit. Only the last shape is the answer. */
+function slice(p: Inputs, which: number): Track {
+  const bends = Array.from({ length: 70 }, (_, i) => {
+    const on = Math.min(1, i / 55);
+    return droop(p.curl_deg, DOUGHS[which] * on * on * (3 - 2 * on), 120);
+  });
+  return { value: sag(droop(p.curl_deg, DOUGHS[which])), frames: bends.map((): Frame => [0, 0, 0, 0, 0, 0, 1, 0]), bends };
+}
+
+export const playable = (template: string) => template in RUNS || template === "pizza-flop/1";
 
 export async function simulate(template: string, params: Inputs, which: number): Promise<Track> {
+  if (template === "pizza-flop/1") return slice(params, which);
   const R = await load();
   const w = world(R, 0.001);
   try {

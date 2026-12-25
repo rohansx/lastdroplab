@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { simulate, type Inputs } from "../features/lab3d/physics";
 import { FLOORS, TURNS, gap } from "../features/workbench/chair";
 import { bottle, door, fallen } from "../features/workbench/home";
+import { SLICE, droop, pizza, sag } from "../features/workbench/pizza";
 
 // The browser's engine against answers worked out another way. No page is opened. 2% or 0.2 mm, as on the server.
 async function check(template: string, params: Inputs, known: number[], slack = 0.2) {
@@ -51,6 +52,14 @@ test("the browser engine shuts a crooked door at the speed energy conservation g
 test("the browser engine rocks a chair by the gap under its free foot", async () => {
   for (const turn of [0, 20, 45, 70]) {
     await check("wobbly-chair/1", Object.fromEntries(TURNS.map((t) => [t, turn])), FLOORS.map((f) => Math.abs(gap(f, turn))));
+  }
+});
+
+test("a slice of pizza droops as the server says, and as the textbook says when it hardly bends", async () => {
+  expect(sag(droop(0, 10))).toBeCloseTo((1000 * 10 * SLICE.long ** 4) / 24, 3);       // small droop of a triangle under its own weight
+  for (const [curl_deg, known] of [[0, [75.7, 116.1, 145.6]], [40, [31.8, 59.1, 96.1]], [120, [8.3, 16.4, 31.9]]] as const) {
+    pizza({ curl_deg }).forEach((v, i) => expect(v).toBeCloseTo(known[i], 0));
+    await check("pizza-flop/1", { curl_deg }, [...known]);
   }
 });
 

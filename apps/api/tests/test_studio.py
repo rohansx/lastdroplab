@@ -1,4 +1,6 @@
 """Studio: forks keep their parent, protocols choose their statistic, and the cup model is scored on the server."""
+from math import cos, pi, radians, sin
+
 import pytest
 
 from lab import scoring, templates
@@ -24,10 +26,34 @@ def test_cup_model_fixture():
 
 
 def test_household_models_are_scored_on_the_server(maker):
-    for cid, params, before, after in (("17", dict(gap_mm=10, depth_mm=40), 8, 0), ("50", dict(weight_g=90), 68.4, 3.52), ("42", dict(open_deg=45), 88.58, 47.94)):
+    for cid, params, before, after in (("38", dict(curl_deg=120), 112.48, 18.87), ("17", dict(gap_mm=10, depth_mm=40), 8, 0), ("50", dict(weight_g=90), 68.4, 3.52), ("42", dict(open_deg=45), 88.58, 47.94)):
         r = maker.post(API + f"/challenges/{cid}/model-runs", json=dict(params=params))
         assert r.status_code == 201, r.text
         assert (r.json()["baseline"], r.json()["variant"]) == (pytest.approx(before, abs=.05), pytest.approx(after, abs=.05))
+
+
+@pytest.mark.parametrize("curl", (0, 40, 120))
+def test_a_drooping_slice_has_the_least_energy_a_shape_can_have(curl):
+    """The solver works from forces. A slice at rest must also be where bending energy plus height is lowest, whatever the nudge."""
+    n, long, dough = 180, .18, 4000
+    slopes = templates._droop(curl, dough)
+    def stiff(wide):                              # added up strip by strip across the arc, not from the solver's formula
+        r = .12 / radians(curl) if curl else 1e6
+        heights = [r * (1 - cos(wide * .12 * ((k + .5) / 400 - .5) / r)) for k in range(400)]
+        middle = sum(heights) / 400
+        return 1 + 12 * sum((h - middle) ** 2 for h in heights) / 400 / .005 ** 2
+    def energy(s):
+        y = total = 0
+        for i, (a, b) in enumerate(zip(s, s[1:])):
+            wide = 1 - (i + .5) / n
+            y -= sin((a + b) / 2) * long / n
+            total += wide * stiffness[i] * ((b - a) * n / long) ** 2 / (2 * dough) + wide * (y + sin((a + b) / 2) * long / n / 2)
+        return total
+    stiffness = [stiff(1 - (i + .5) / n) for i in range(n)]
+    rest = energy(slopes)
+    for wave in (.5, 1, 1.5, 2.5):
+        for size in (-.02, .02):
+            assert energy([v + size * sin(wave * pi * i / n) for i, v in enumerate(slopes)]) > rest
 
 
 def test_flight_challenge_has_a_new_protocol_and_keeps_the_old_one(maker, guest):

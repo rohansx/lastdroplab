@@ -3,6 +3,7 @@ import { bowl } from "./bowl";
 import { wobble } from "./chair";
 import { cooling } from "./cooling";
 import { bottle, door, fallen } from "./home";
+import { pizza } from "./pizza";
 
 export type Inputs = Record<string, number>;
 type Predict = (p: Inputs) => number[];
@@ -16,6 +17,7 @@ export const PREVIEW: Partial<Record<string, Predict>> = {
   "bottle-roll/1": bottle,
   "door-slam/1": door,
   "bottle-row/1": fallen,
+  "pizza-flop/1": pizza,
 };
 export const unitOf = (unit: string): string => (unit === "°" ? unit : ` ${unit}`);
 export const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
