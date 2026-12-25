@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import TapFigure, { ANGLES } from "../../components/TapFigure";
@@ -15,6 +16,9 @@ import type { PanelProps } from "./Workbench";
 // The 3D viewer is heavy, so it is only fetched when someone asks to inspect the model.
 const Viewer = dynamic(() => import("./Viewer"), { ssr: false, loading: () => <p className="muted">Loading 3D model…</p> });
 const HAS_MODEL = new Set(["1"]);   // ponytail: one hand-built scene; make this a challenge field with the second model.
+
+// How a filled-in table looks. Never a result, and never put into the form.
+const EXAMPLE = { lower: [[6, 3], [5, 3], [7, 4]], higher: [[3, 6], [3, 5], [4, 7]] };
 
 type Draft = { pairs: Pair[]; notes: string; failed: string; conditions: string; kind: Run["kind"]; revision: string; angle: number };
 const blank: Draft = { pairs: [["", ""], ["", ""], ["", ""]], notes: "", failed: "0", conditions: "", kind: "physical", revision: "", angle: 18 };
@@ -111,31 +115,26 @@ export default function Test({ item, go, reload }: PanelProps) {
       setBusy(false);
     }
   }
-  return (
+  const playing = Boolean(item.model && !original);
+  const real = (
     <>
-      <h3>{protocol.metric}</h3>
-      {original && (
-        <div className="callout warm">
-          <b>Independent repeat of @{original.performer}’s run.</b> They measured {gain(original).text}
-          {original.design_title && <> with “{original.design_title}” revision {original.revision_number}</>}.
-          Rebuild the same design, follow the same method and report what you get, even if it disagrees.
-        </div>
-      )}
-      <dl className="kv">
-        <dt>Method v{protocol.version}</dt>
-        <dd>{protocol.method}</dd>
-        {protocol.constraints && (<><dt>Keep fixed</dt><dd>{protocol.constraints}</dd></>)}
-        <dt>Trials</dt>
-        <dd>Alternate baseline and your design. {protocol.min_pairs} pairs or more to be ranked.</dd>
-      </dl>
-      {item.can.review && <MethodEditor item={item} reload={reload} />}
-      {item.model && !original && (
-        <>
-          <p><a href="#real-test">Did it for real? Record your readings ↓</a></p>
-          <Model item={item} onSaved={(run) => go("results", `?run=${run}`)} />
-          <h4 id="real-test">Or record your own physical test</h4>
-        </>
-      )}
+      <ol className="how">
+        <li><b>Do it the usual way.</b> Write down the number: {protocol.metric.toLowerCase()}.</li>
+        <li><b>Change one thing</b> and do it again, just the same.</li>
+        <li><b>Take turns</b> between the two, {protocol.min_pairs} times each. That is a fair test.</li>
+      </ol>
+      <p><b>What to do:</b> {protocol.method} <span className="tag">Method v{protocol.version}</span></p>
+      {protocol.constraints && <p><b>Keep the same:</b> {protocol.constraints}</p>}
+      <details>
+        <summary>Show me a filled-in example</summary>
+        <table>
+          <thead><tr><th>Try</th><th>Usual way</th><th>Your way</th></tr></thead>
+          <tbody>{EXAMPLE[protocol.direction].map(([u, y], i) => <tr key={i}><td>{i + 1}</td><td>{u}</td><td>{y}</td></tr>)}</tbody>
+        </table>
+        <p className="muted">
+          Made-up numbers, only to show how the table works. Here “your way” wins every time, because a {protocol.direction} number is better.
+        </p>
+      </details>
       {HAS_MODEL.has(item.id) && (
         <>
           {show3d ? (
@@ -152,26 +151,38 @@ export default function Test({ item, go, reload }: PanelProps) {
           </div>
         </>
       )}
-      <DesignPicker challenge={item.id} designs={designs} value={draft.revision} locked={Boolean(original)} params={params}
-        onChange={(revision) => patch({ revision })}
-        onCreated={(revision) => { patch({ revision }); loadDesigns(); }} />
+      <details open={Boolean(draft.revision) || undefined}>
+        <summary>Testing a design you want to name and share?</summary>
+        <DesignPicker challenge={item.id} designs={designs} value={draft.revision} locked={Boolean(original)} params={params}
+          onChange={(revision) => patch({ revision })}
+          onCreated={(revision) => { patch({ revision }); loadDesigns(); }} />
+      </details>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); gate(submit); }}>
         <Trials pairs={draft.pairs} onChange={(pairs) => patch({ pairs })} protocol={protocol} />
-        <label style={{ marginTop: 16 }}>
-          What kind of result is this?
-          <select className="wide" value={draft.kind} disabled={Boolean(original)}
-            onChange={(e) => patch({ kind: e.target.value as Run["kind"] })}>
-            {kinds.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-          </select>
-        </label>
         <label>
-          Evidence {needsEvidence ? "(needed to be ranked)" : "(optional)"}
+          Photo or video of your setup {needsEvidence ? "" : "(optional)"}
           <input type="file" multiple accept="image/jpeg,image/png,video/mp4,.glb"
             onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 6))} />
         </label>
         <p className="muted">
           Photos up to 8 MB, MP4 up to 50 MB. Location data is stripped. Files stay private until a reviewer accepts the run.
         </p>
+        <label>
+          Notes
+          <textarea required maxLength={1200} value={draft.notes} onChange={(e) => patch({ notes: e.target.value })}
+            placeholder={draft.kind === "simulation"
+              ? "Solver and version, mesh, boundary conditions, convergence."
+              : "What changed? Include your setup, instrument and anything that went wrong."} />
+        </label>
+        <details>
+          <summary>More about this test (optional)</summary>
+        <label>
+          What kind of result is this?
+          <select className="wide" value={draft.kind} disabled={Boolean(original)}
+            onChange={(e) => patch({ kind: e.target.value as Run["kind"] })}>
+            {kinds.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </label>
         {draft.kind === "physical" && (
           <>
             <label>
@@ -187,13 +198,7 @@ export default function Test({ item, go, reload }: PanelProps) {
             </label>
           </>
         )}
-        <label>
-          Notes
-          <textarea required maxLength={1200} value={draft.notes} onChange={(e) => patch({ notes: e.target.value })}
-            placeholder={draft.kind === "simulation"
-              ? "Solver and version, mesh, boundary conditions, convergence."
-              : "What changed? Include your setup, instrument and anything that went wrong."} />
-        </label>
+        </details>
         <p role="alert">{error}</p>
         <div className="row">
           <button className="orange" disabled={busy}>{busy ? "Posting…" : original ? "Post repeat ↗" : "Post result ↗"}</button>
@@ -201,6 +206,39 @@ export default function Test({ item, go, reload }: PanelProps) {
           {error && <span className="muted">Your readings are saved on this device.</span>}
         </div>
       </form>
+    </>
+  );
+  return (
+    <>
+      {original && (
+        <div className="callout warm">
+          <b>Independent repeat of @{original.performer}’s run.</b> They measured {gain(original).text}
+          {original.design_title && <> with “{original.design_title}” revision {original.revision_number}</>}.
+          Rebuild the same design, follow the same method and report what you get, even if it disagrees.
+        </div>
+      )}
+      {playing ? (
+        <>
+          <Model item={item} onSaved={(run) => go("results", `?run=${run}`)} />
+          <details id="real-test" className="callout" open={window.location.hash === "#real-test" || undefined}>
+            <summary>I tried it for real. Record my numbers</summary>
+            {real}
+          </details>
+        </>
+      ) : (
+        <>
+          <h3>Try it at home</h3>
+          {!original && (
+            <p className="callout">
+              <b>No 3D engine for this one yet.</b> See one working on <Link href="/c/14/test">the speed bump</Link>,{" "}
+              <Link href="/c/68/test">the untippable cup</Link>, <Link href="/c/71/test">the wobbly chair</Link> or{" "}
+              <Link href="/c/74/test">the square wheel</Link>.
+            </p>
+          )}
+          {real}
+        </>
+      )}
+      {item.can.review && <MethodEditor item={item} reload={reload} />}
     </>
   );
 }

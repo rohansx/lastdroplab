@@ -55,7 +55,7 @@ export default function ServerRun({ item, params, onSaved }: {
   if (!model.available) return <p className="muted">Simulations are switched off on this site. You can still record a physical test.</p>;
   return (
     <>
-      <p className="muted">Worked out twice, with {model.engines}. You get a result only if they agree. It ranks with simulations, never with real tests.</p>
+      <p className="muted">Want it on the board? The lab runs it again on its own computers, with {model.engines}, and keeps it only if both agree. It ranks with simulations, never with real tests.</p>
       <p role="alert">{error}</p>
       {running ? (
         <div className="row" role="status">
@@ -71,7 +71,7 @@ export default function ServerRun({ item, params, onSaved }: {
           <button type="button" className="orange" disabled={busy} onClick={start}>Start simulation →</button>
         </>
       ) : (
-        <button type="button" className="orange" disabled={busy} onClick={() => gate(ask)}>{busy ? "Checking…" : "Simulate this →"}</button>
+        <button type="button" className="orange" disabled={busy} onClick={() => gate(ask)}>{busy ? "Checking…" : "Get an official result →"}</button>
       )}
     </>
   );

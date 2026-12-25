@@ -1,0 +1,60 @@
+import { expect, test, type Page } from "@playwright/test";
+import { person } from "./helpers";
+
+const reading = async (page: Page) => Number(await page.locator(".answer").getAttribute("data-reading"));
+
+test("a visitor opens a challenge and the 3D engine is already running, with the answer in plain words", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  // The number shown is the engine's own, and it matches the answer worked out by hand.
+  for (const [id, idea, want, words] of [
+    ["14", "Long and gentle", 10, "Gentler: 7."], ["74", "Almost round", 4.6, "Smoother:"],
+    ["68", "Wide base", 26.6, "Steadier:"], ["71", "Turn it a lot", 0.25, "Steadier: 3.8 mm less rocking."],
+  ] as const) {
+    await page.goto(`/c/${id}/test`);
+    await expect(page.locator(".answer")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".stage canvas")).toBeVisible();
+    await page.getByRole("button", { name: idea }).click();
+    await expect(page.locator(".answer")).toContainText(words, { timeout: 20_000 });
+    await expect.poll(async () => Math.abs((await reading(page)) - want), { timeout: 20_000 }).toBeLessThan(0.5);   // the last answer stays up while the engine works
+  }
+  expect(problems).toEqual([]);
+});
+
+test("a wish in plain words moves the settings and the engine runs them", async ({ browser }) => {
+  const maker = await person(browser, "wisher");
+  await maker.page.route("**/api/v1/starters", (route) => route.fulfill({ json: { ai: true, items: [] } }));
+  await maker.page.route("**/api/v1/challenges/14/tune", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ wish: "gentle for grandma" });
+    return route.fulfill({ json: { params: { width_mm: 300 }, why: "A long bump lifts the wheel slowly.", source: "test" } });
+  });
+  await maker.page.goto("/c/14/test");
+  await maker.page.getByLabel("Tell Claude what you want").fill("gentle for grandma");
+  await maker.page.getByRole("button", { name: /Try it/ }).click();
+  await expect(maker.page.getByText("A long bump lifts the wheel slowly.")).toBeVisible();
+  await expect(maker.page.getByRole("slider")).toHaveValue("300");
+  await expect(maker.page.locator(".answer")).toContainText("Gentler", { timeout: 20_000 });
+  await maker.context.close();
+});
+
+test("a challenge without an engine says so and shows how to test it at home", async ({ page }) => {
+  await page.goto("/c/26/test");
+  await expect(page.getByText("Do it the usual way.")).toBeVisible();
+  await expect(page.getByLabel("Trial 1 baseline")).toHaveValue("");          // the example is never put into the form
+  await page.getByText("Show me a filled-in example").click();
+  await expect(page.getByText("Made-up numbers")).toBeVisible();
+  await page.getByRole("link", { name: "the speed bump" }).click();
+  await expect(page.locator(".answer")).toBeVisible({ timeout: 30_000 });
+});
+
+test("screens for review", async ({ page }) => {
+  test.skip(!process.env.SHOTS);
+  for (const [id, wide] of [["14", 1280], ["74", 1280], ["68", 1280], ["71", 1280], ["26", 1280], ["80", 1280], ["57", 1280], ["14", 375], ["71", 375]] as const) {
+    await page.route("**/api/v1/starters", (route) => route.fulfill({ json: { ai: true, items: [] } }));
+    await page.setViewportSize({ width: wide, height: 900 });
+    await page.goto(`/c/${id}/test`);
+    if (!["26", "80", "57"].includes(id)) await expect(page.locator(".answer")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: `shots/${id}-${wide}.png`, fullPage: true });
+  }
+});

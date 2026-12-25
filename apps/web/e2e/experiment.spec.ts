@@ -18,6 +18,7 @@ test.describe("result, review, repeat, replicated", () => {
   test("a maker describes a design and posts the golden fixture", async () => {
     const page = asha.page;
     await page.goto(`/c/${challenge}/test`);
+    await page.getByText("Testing a design you want to name").click();
     await page.getByRole("button", { name: /Describe a new design/ }).click();
     await page.getByLabel("Name").fill("Rack tilted 30°");
     await page.getByLabel("What did you change?").fill("Raised the back of the rack by 4 cm.");

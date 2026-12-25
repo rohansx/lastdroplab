@@ -53,7 +53,7 @@ test("reduced motion stops the looping spray", async ({ browser }) => {
 test("360 px: a play card lands on the model, not past it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("region", { name: "Play now" }).getByRole("link", { name: /Stop a chair/ }).click();
-  const title = page.getByRole("region", { name: "Model" }).getByText("Turn the chair", { exact: true });
+  const title = page.getByRole("region", { name: "Model" }).getByRole("heading", { name: /wobbly chair just by turning/ });
   await expect(title).toBeInViewport();
   await page.waitForTimeout(1500);   // the page used to shift after it had scrolled
   await expect(title).toBeInViewport();

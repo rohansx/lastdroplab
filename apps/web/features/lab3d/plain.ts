@@ -1,0 +1,54 @@
+/** What each model is about, in everyday words. The numbers always come from the engine or the formula, never from here. */
+type Inputs = Record<string, number>;
+type Idea = { label: string; params: Inputs };
+export type Plain = {
+  ask: string;                       // the question the page opens with
+  hint: string;                      // an example wish
+  ideas: Idea[];                     // one tap each
+  cases?: string[];                  // what the engine can show
+  start?: number;                    // the case shown first
+  less?: string; more?: string;      // "Gentler" when the reading drops, "Rougher" when it rises
+  reading?: string;                  // what the number is
+  note?: string;                     // how the picture differs from life
+};
+
+const turns = (a: number, b: number, c: number): Inputs => ({ turn_a_deg: a, turn_b_deg: b, turn_c_deg: c });
+
+export const PLAIN: Record<string, Plain> = {
+  "speed-bump/1": {
+    ask: "Which speed bump throws you up the least?", hint: "Make it gentle for grandma in the back seat",
+    ideas: [{ label: "Long and gentle", params: { width_mm: 300 } }, { label: "A bit longer", params: { width_mm: 180 } }],
+    cases: ["Slow", "Faster", "Fast"], start: 2, less: "Gentler", more: "Rougher", reading: "bounce",
+    note: "Slow motion, with a toy-sized wheel.",
+  },
+  "square-wheel/1": {
+    ask: "How round does a square wheel need to be?", hint: "I want a smoother ride, but still a square",
+    ideas: [{ label: "Soft corners", params: { corner_mm: 5 } }, { label: "Almost round", params: { corner_mm: 14 } }],
+    cases: ["Small wheel", "Medium", "Large"], start: 1, less: "Smoother", more: "Bumpier", reading: "up-and-down",
+  },
+  "cup-tilt/1": {
+    ask: "How far can a table tilt before the cup goes?", hint: "Make a cup my toddler cannot knock over",
+    ideas: [{ label: "Wide base", params: { radius_mm: 42 } }, { label: "Thin and tall", params: { radius_mm: 20 } }],
+    cases: ["Slippery table", "Normal", "Grippy"], start: 1, less: "Goes sooner", more: "Steadier", reading: "tilt",
+    note: "The table tilts slowly. It is sped up here until the cup moves.",
+  },
+  "wobbly-chair/1": {
+    ask: "Can you stop a wobbly chair just by turning it?", hint: "Stop it rocking on every floor",
+    ideas: [{ label: "Turn it a lot", params: turns(60, 60, 60) }, { label: "Turn it a little", params: turns(20, 20, 20) }],
+    cases: ["Floor A", "Floor B", "Floor C"], start: 0, less: "Steadier", more: "Wobblier", reading: "rocking",
+    note: "Heights are drawn 8 times larger so you can see them. The engine used the real ones.",
+  },
+  "chai-cooling/1": {
+    ask: "Which cup keeps chai hot the longest?", hint: "I drink very slowly",
+    ideas: [{ label: "Warm the cup first", params: { mouth_mm: 80, wall_mm: 4, warm_c: 50 } },
+      { label: "Narrow cup", params: { mouth_mm: 60, wall_mm: 4, warm_c: 0 } }],
+  },
+  "splash-bowl/1": {
+    ask: "What bowl shape stops splashing?", hint: "Every stream should land softly",
+    ideas: [{ label: "Gentle slope", params: { near_deg: 20, far_deg: 40 } }, { label: "Steep all the way", params: { near_deg: 60, far_deg: 70 } }],
+  },
+  "tanker/1": {
+    ask: "How do you stop the water surging when a tanker brakes?", hint: "Calm the water down",
+    ideas: [{ label: "One wall inside", params: { dividers: 1 } }, { label: "Four walls", params: { dividers: 4 } }],
+  },
+};

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { evidence, person, reviewer, type Person } from "./helpers";
+import { evidence, person, reviewer, type Person, unfold } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -19,8 +19,8 @@ test.describe("studio: model, flight protocol, fork", () => {
     const model = page.getByRole("region", { name: "Model" });
     await expect(model).toContainText("Model · not measured");
     await model.getByRole("slider").fill("42");
-    await expect(model).toContainText("21° → 25° preview");
-    await model.getByRole("button", { name: /Run and save/ }).click();
+    await expect(model).toContainText("21° → 25° usual");
+    await model.getByRole("button", { name: /Save my result/ }).click();
     await expect(page).toHaveURL(/\/c\/68\/results\?run=/);
     const card = page.locator("[id^=run-]").first();
     await expect(card).toContainText("Model run · radius 42 mm · computed here, not measured");
@@ -39,6 +39,7 @@ test.describe("studio: model, flight protocol, fork", () => {
     await page.goto(`/c/${challenge}/test`);
     const model = page.getByRole("region", { name: "Model" });
     await model.getByRole("slider").fill(slide);
+    await model.getByText("Build it and test it for real").click();
     const save = async (name: RegExp) => {
       const [saved] = await Promise.all([page.waitForEvent("download"), model.getByRole("button", { name }).click()]);
       return { name: saved.suggestedFilename(), data: readFileSync(await saved.path()) };
@@ -66,14 +67,14 @@ test.describe("studio: model, flight protocol, fork", () => {
     const page = ravi.page;
     await page.goto("/c/68/test");
     await page.getByRole("region", { name: "Model" }).getByRole("slider").fill("42");
-    await page.getByRole("button", { name: /Run and save/ }).click();
+    await page.getByRole("button", { name: /Save my result/ }).click();
     await expect(page).toHaveURL(/results\?run=/);
     await expect(page.getByText("Mean 21 → 25 °")).toHaveCount(2);
   });
 
   test("challenges without a reviewed model offer no Run", async ({ page }) => {
     await page.goto("/c/1/test");
-    await expect(page.getByRole("heading", { name: "Water escaped (g)" })).toBeVisible();
+    await expect(page.getByText("Write down the number: water escaped (g).")).toBeVisible();
     await expect(page.getByRole("region", { name: "Model" })).toHaveCount(0);
   });
 
@@ -83,8 +84,8 @@ test.describe("studio: model, flight protocol, fork", () => {
     await expect(page.getByRole("heading", { name: "One sheet, longest flight" })).toBeVisible();
     await expect(page.getByText("At least 5 paired trials, scored on the median")).toBeVisible();
     await page.goto("/c/70/test");
-    await page.getByRole("button", { name: /Add a trial/ }).click();
-    await page.getByRole("button", { name: /Add a trial/ }).click();
+    await page.getByRole("button", { name: /Add another try/ }).click();
+    await page.getByRole("button", { name: /Add another try/ }).click();
     const flights = [[4.8, 5.3], [5.0, 5.4], [5.2, 4.7], [4.9, 5.6], [5.1, 5.1]];
     for (const [i, [b, v]] of flights.entries()) {
       await page.getByLabel(`Trial ${i + 1} baseline`).fill(String(b));
@@ -166,6 +167,7 @@ test.describe("studio: model, flight protocol, fork", () => {
 
     await other.goto(url + "/test");
     await expect(other.getByText("One envelope, no tape")).toBeVisible();
+    await unfold(other, /More about this test/);
     await other.getByLabel("Failed attempts").fill("2");
     await other.getByLabel(/Test conditions/).fill("Hand launch, still air");
     for (const [i, [b, v]] of [[3, 4], [3, 5], [4, 5]].entries()) {

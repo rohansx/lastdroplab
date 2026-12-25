@@ -71,6 +71,7 @@ export default function Workbench({ id, station }: { id: string; station: Statio
   if (!item) return <p className="page muted">Loading workbench…</p>;
 
   const counts: Partial<Record<Station, number>> = { results: item.runs, discuss: item.comments };
+  const wide = station === "test" && Boolean(item.model);   // the 3D view needs the room, and the tabs already say where you are
   const Panel = { brief: Brief, test: Test, results: Results, discuss: Discuss }[station];
   return (
     <div className="page">
@@ -91,8 +92,8 @@ export default function Workbench({ id, station }: { id: string; station: Statio
             </button>
           ))}
         </div>
-        <div className="work">
-          <Desk active={station} code={num(item)} onSelect={go} />
+        <div className={wide ? "work wide" : "work"}>
+          {!wide && <Desk active={station} code={num(item)} onSelect={go} />}
           <div role="tabpanel" id="station-panel" aria-labelledby={`tab-${station}`} key={station}>
             <Panel item={item} go={go} reload={load} focus={query.get(station === "discuss" ? "comment" : "run")} />
           </div>

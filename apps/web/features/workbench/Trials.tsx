@@ -51,7 +51,7 @@ export default function Trials({ pairs, onChange, protocol }: {
     <>
       <table>
         <thead>
-          <tr><th aria-label="Trial">#</th><th>Baseline{unit}</th><th>Your design{unit}</th><th /></tr>
+          <tr><th>Try</th><th>Usual way{unit}</th><th>Your way{unit}</th><th /></tr>
         </thead>
         <tbody>
           {pairs.map(([b, v], i) => (
@@ -76,7 +76,7 @@ export default function Trials({ pairs, onChange, protocol }: {
         </tbody>
       </table>
       {pairs.length < 20 && (
-        <button type="button" className="mini" onClick={() => onChange([...pairs, ["", ""]])}>＋ Add a trial</button>
+        <button type="button" className="mini" onClick={() => onChange([...pairs, ["", ""]])}>＋ Add another try</button>
       )}
       {preview}
     </>

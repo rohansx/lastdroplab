@@ -1,12 +1,15 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, fmt, message, type ChallengeDetail, type Run } from "../../lib/api";
 import { useGate } from "../../lib/auth";
+import { playable } from "../lab3d/physics";
+import { PLAIN } from "../lab3d/plain";
+import Wish from "../lab3d/Wish";
 import BowlStreams from "./BowlStreams";
 import { bowl } from "./bowl";
 import ChaiCup from "./ChaiCup";
-import ChairFloors from "./ChairFloors";
 import { wobble } from "./chair";
 import { cooling } from "./cooling";
 import ServerRun from "./ServerRun";
@@ -14,6 +17,7 @@ import { Share } from "./Share";
 import { download, partFor, stl } from "./cad";
 
 type Inputs = Record<string, number>;
+const Stage = dynamic(() => import("../lab3d/Stage"), { ssr: false, loading: () => <div className="viewer" /> });
 
 // ponytail: a copy of each server formula, for the live preview only. The saved score is always the server's.
 const PREVIEW: Partial<Record<string, (p: Inputs) => number[]>> = {
@@ -69,9 +73,11 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
   const model = item.model!;
   const unit = item.protocol?.unit ?? "";
   const gate = useGate();
+  const plays = playable(model.template);
   // The friend's score is worked out here from their settings, so a link cannot claim a score its design does not get.
   const target = dared(model, useSearchParams().get("try"));
   const [params, setParams] = useState<Inputs>(() => target ? { ...model.baseline } :   // a dare starts from the bottom
+    PLAIN[model.template] ? PLAIN[model.template].ideas[0].params :      // open on something worth seeing beside the usual one
     Object.fromEntries(Object.entries(model.inputs).map(([k, s]) => {
       const base = model.baseline[k], nudged = base + 12 * s.step;   // start somewhere visibly different from the baseline
       return [k, nudged <= s.max ? nudged : base + Math.floor((s.max - base) / 2 / s.step) * s.step];
@@ -96,10 +102,18 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
       setStatus({ error: message(e), busy: false });
     }
   }
+  const drawing = model.template === "chai-cooling/1" ? <ChaiCup params={params} baseline={model.baseline} />
+    : model.template === "splash-bowl/1" ? <BowlStreams params={params} /> : null;
+  const total = preview && (
+    <p className="big" aria-live="polite">
+        {fmt(mean(preview(model.baseline)))}{unitOf(unit)} → {fmt(mean(preview(params)))}{unitOf(unit)}
+        <small className="muted"> usual → yours, average of all {preview(params).length}</small>
+      </p>
+  );
   return (
     <section ref={panel} className="callout model" aria-label="Model" style={{ scrollMarginTop: 24 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <b>{model.title}</b>
+        <h3 style={{ margin: 0 }}>{PLAIN[model.template]?.ask ?? model.title}</h3>
         <span className="tag">{model.engines ? "Simulation" : "Model"} · not measured</span>
       </div>
       {target && preview && (
@@ -109,23 +123,23 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
             : `A friend got ${score(target)}. Can you go ${higher ? "higher" : "lower"}?`}</b>
         </p>
       )}
+      <div className={plays || drawing ? "play" : undefined}>
+      <div>
+      {plays && <Stage template={model.template} params={params} baseline={model.baseline} unit={unit} higher={higher} />}
+      {drawing}
+      {preview && !plays && total}
+      </div>
+      <div>
+      {PLAIN[model.template] && <Wish challenge={item.id} template={model.template} onPick={(p) => { setTried(0); setParams(p); }} />}
       {Object.entries(model.inputs).map(([key, spec]) => (
         <label key={key}>
           {spec.label}: <b>{params[key]}{unitOf(spec.unit)}</b>
-          <span className="muted"> · baseline {model.baseline[key]}{unitOf(spec.unit)}</span>
+          <span className="muted"> · usual {model.baseline[key]}{unitOf(spec.unit)}</span>
           <input type="range" min={spec.min} max={spec.max} step={spec.step} value={params[key]}
             onChange={(e) => { setTried(0); setParams({ ...params, [key]: Number(e.target.value) }); }} />
         </label>
       ))}
-      {model.template === "chai-cooling/1" && <ChaiCup params={params} baseline={model.baseline} />}
-      {model.template === "wobbly-chair/1" && <ChairFloors params={params} />}
-      {model.template === "splash-bowl/1" && <BowlStreams params={params} />}
-      {preview && (
-        <p className="big" aria-live="polite">
-          {fmt(mean(preview(model.baseline)))}{unitOf(unit)} → {fmt(mean(preview(params)))}{unitOf(unit)}
-          <small className="muted"> preview, average of {preview(params).length} cases</small>
-        </p>
-      )}
+      {preview && plays && total}
       {preview && (
         <div className="row">
           <button type="button" onClick={() => {
@@ -142,24 +156,26 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
             text={`I got ${score(params)} on “${item.title}” in a computed model at Last Drop Lab. Can you beat it?`} />
         </div>
       )}
-      <p className="muted">{model.note}</p>
+      <details><summary>What this leaves out</summary><p className="muted">{model.note}</p></details>
       {model.modes.length > 0 ? <ServerRun item={item} params={params} onSaved={onSaved} /> : (
         <>
           <p role="alert">{status.error}</p>
           <button type="button" className="orange" disabled={status.busy} onClick={() => gate(save)}>
-            {status.busy ? "Running…" : "Run and save →"}
+            {status.busy ? "Saving…" : "Save my result →"}
           </button>
         </>
       )}
+      </div>
+      </div>
       {part && (
-        <div style={{ marginTop: 14 }}>
-          <b>Test it for real</b>
+        <details style={{ marginTop: 14 }}>
+          <summary>Build it and test it for real</summary>
           <p className="muted">{part.help}</p>
           <div className="row">
             <button type="button" className="mini" onClick={() => download(`${part.file}.stl`, stl(part.solid()), "model/stl")}>Download to print (STL)</button>
             <button type="button" className="mini" onClick={() => download(`${part.file}.scad`, `// Last Drop Lab, millimetres.\n${part.scad}`, "text/plain")}>Download to edit (OpenSCAD)</button>
           </div>
-        </div>
+        </details>
       )}
     </section>
   );

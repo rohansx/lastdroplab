@@ -68,6 +68,14 @@ A simulated model is worked out in two ways that share only the inputs. For soli
 - The refusal to predict is decided by the lab's code, never by the AI.
 - The spending record holds the member, month, model and cost, not the question. The form says when a question will be sent to an AI service.
 
+### What a visitor sees
+
+A test page opens on the question, with the usual design and yours already moving side by side in 3D. The speed bump (14), square wheel (74), cup (68) and chair (71) run in Rapier in the visitor's own browser (`features/lab3d/physics.ts`), in a worker so the page stays smooth. Each is checked against an answer worked out by hand, within 0.2 mm or 2%, or 0.5° for the cup. This motion is a preview: a saved score is still worked out by the server.
+
+"Tell Claude what you want" turns a sentence into settings: `POST /api/v1/challenges/{id}/tune`. Claude picks from settings the model has already scored, and the server refuses any value a slider could not show. It needs an account and allows 40 wishes a day. The idea buttons beside it need neither.
+
+Challenges with no model say so, and show the home test in three steps with a made-up example that is never put into the form.
+
 ## Server runs
 
 For models too heavy for the API. Off unless both budget settings are above zero, and offered only for templates that name the modes they are qualified for. Both simulations use Quick; nothing needs Standard yet.

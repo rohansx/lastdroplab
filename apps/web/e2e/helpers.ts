@@ -69,10 +69,17 @@ export function clip(): typeof evidence {
 
 export const GOLDEN: [number, number][] = [[12, 7], [10, 8], [11, 6]];
 
+/** Open a folded part of the page, if it is there and still closed. */
+export async function unfold(page: Page, name: RegExp) {
+  const fold = page.locator("details", { has: page.locator("summary", { hasText: name }) }).last();
+  if (await fold.count() && !(await fold.evaluate((d: HTMLDetailsElement) => d.open))) await fold.locator("> summary").click();
+}
+
 /** Enter paired readings on the Test station and post them. */
 export async function postRun(page: Page, challenge: string, pairs = GOLDEN, query = "", proof: typeof evidence = evidence) {
   await page.goto(`/c/${challenge}/test${query}`);
-  await expect(page.getByLabel("Trial 1 baseline")).toBeVisible();
+  await expect(page.getByLabel("Trial 1 baseline")).toBeAttached();
+  await unfold(page, /I tried it for real/);
   for (const [i, [baseline, variant]] of pairs.entries()) {
     await page.getByLabel(`Trial ${i + 1} baseline`).fill(String(baseline));
     await page.getByLabel(`Trial ${i + 1} your design`).fill(String(variant));

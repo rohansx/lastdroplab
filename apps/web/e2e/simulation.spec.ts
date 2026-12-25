@@ -23,7 +23,7 @@ print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], det
     await expect(panel).toContainText("Simulation · not measured");
     await expect(panel).toContainText("Rapier and MuJoCo");
     await expect(panel).toContainText("It leaves out speed");
-    await panel.getByRole("button", { name: /Simulate this/ }).click();
+    await panel.getByRole("button", { name: /Get an official result/ }).click();
     await expect(panel).toContainText("at most $0.0044");
     await panel.getByRole("button", { name: /Start simulation/ }).click();
     await expect(maker.page).toHaveURL(/\/c\/74\/results\?run=/, { timeout: 30_000 });
@@ -43,12 +43,12 @@ print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], det
     await expect(ranking.getByRole("button", { name: /beat it/ })).toBeVisible();
     // The same question again is answered from file at once.
     await maker.page.goto("/c/74/test");
-    await maker.page.getByRole("button", { name: /Simulate this/ }).click();
+    await maker.page.getByRole("button", { name: /Get an official result/ }).click();
     await expect(maker.page).toHaveURL(/\/c\/74\/results\?run=/);
     // Water plays back as a surface in every compartment, not as a wheel.
     await maker.page.goto("/c/57/test");
-    await expect(panel).toContainText("Worked out twice, with Salva and wave theory.");
-    await panel.getByRole("button", { name: /Simulate this/ }).click();
+    await expect(panel).toContainText("with Salva and wave theory");
+    await panel.getByRole("button", { name: /Get an official result/ }).click();
     await panel.getByRole("button", { name: /Start simulation/ }).click();
     await expect(maker.page).toHaveURL(/\/c\/57\/results\?run=/, { timeout: 30_000 });
     await expect(replay).toContainText("as Salva computed it");
@@ -64,12 +64,11 @@ test("the optimiser finds a turn that steadies the chair on every floor, and the
   const maker = await person(browser, "sitter");
   await maker.page.goto("/c/71/test");
   const panel = maker.page.getByRole("region", { name: "Model" });
-  await expect(panel.getByRole("img", { name: /rocks/ })).not.toHaveCount(0);
   await panel.getByRole("button", { name: "Find the best settings" }).click();
   await expect(panel).toContainText(/Tried \d{3} settings/);
-  await expect(panel.getByRole("img", { name: /steady/ })).toHaveCount(3);
   const promised = (await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1];
-  await panel.getByRole("button", { name: /Run and save/ }).click();
+  expect(Number(promised)).toBeLessThan(0.1);                   // steady on all three floors
+  await panel.getByRole("button", { name: /Save my result/ }).click();
   await expect(maker.page).toHaveURL(/\/c\/71\/results\?run=/);
   await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised} mm`);
   await maker.context.close();
@@ -79,8 +78,8 @@ test("a thick cup is worse cold and better warmed, the optimiser sees it, and th
   const maker = await person(browser, "sipper");
   await maker.page.goto("/c/80/test");
   const panel = maker.page.getByRole("region", { name: "Model" });
-  await maker.page.getByRole("link", { name: /Record your readings/ }).click();   // a real tester gets past the model in one tap
-  await expect(maker.page.getByRole("heading", { name: "Or record your own physical test" })).toBeInViewport();
+  await maker.page.getByText("I tried it for real").click();     // a real tester gets past the model in one tap
+  await expect(maker.page.getByLabel("Trial 1 baseline")).toBeVisible();
   const mean = async () => Number((await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1]);
   const set = async (wall: string, warm: string) => {
     await panel.getByLabel(/Width inside/).fill("80");
@@ -96,7 +95,7 @@ test("a thick cup is worse cold and better warmed, the optimiser sees it, and th
   await expect(panel.getByLabel(/Wall thickness/)).toHaveValue("8");
   await expect(panel.getByLabel(/Warm the cup/)).toHaveValue("50");
   const promised = await mean();
-  await panel.getByRole("button", { name: /Run and save/ }).click();
+  await panel.getByRole("button", { name: /Save my result/ }).click();
   await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised} min`);
   await maker.context.close();
 });
@@ -119,7 +118,7 @@ test("the optimiser shapes a bowl that catches water gently, and the server agre
   }
   await expect(panel.getByText("All three land gently.")).toBeVisible();
   const promised = (await panel.locator(".big").innerText()).match(/→ ([\d.]+)/)![1];
-  await panel.getByRole("button", { name: /Run and save/ }).click();
+  await panel.getByRole("button", { name: /Save my result/ }).click();
   await expect(maker.page.getByRole("region", { name: "Simulations ranking" })).toContainText(`→ ${promised}`);
   await maker.context.close();
 });

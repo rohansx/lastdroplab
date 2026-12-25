@@ -35,5 +35,4 @@ Two products share one experiment record. **Last Drop Lab** is the community: pe
 - A flight range predictor, until measured throws and calibrated coefficients exist.
 - GPU compute, prepaid balances or bring-your-own compute.
 - Heavier solvers (SU2, OpenFOAM, SPlisHSPlasH, Chrono, CalculiX, FEniCSx). Each waits for an experiment that needs it.
-- Physics in the browser (WASM), until a preview needs it.
 - Redistributing the Poseidon's Kiss solver or media. No reuse licence was found; the study is linked and credited only.

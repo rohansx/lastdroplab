@@ -209,9 +209,6 @@ label.check input { display: inline; width: auto; margin: 0 8px 0 0; }
 .chai figcaption svg { display: inline-block; width: 22px; vertical-align: middle; }
 .chai figcaption { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 44px; }   /* keeps its height while a reading shows */
 .chai figcaption .muted { flex-basis: 100%; margin: 0; }
-.floors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
-.floors figure { margin: 0; text-align: center; font-size: 13px; }
-.floors svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--card); }
 .replay { border: 1px solid var(--line); background: var(--card); padding: 12px 14px; margin: 12px 0; }
 .replay figure { margin: 0 0 8px; }
 .replay svg { display: block; width: 100%; height: auto; }
@@ -233,3 +230,32 @@ h4 { margin: 22px 0 8px; }
   .ab { display: flex; }
 }
 
+
+/* The 3D stage: see it first, say what you want, read the answer. */
+.work.wide { grid-template-columns: 1fr; }
+.callout.model { border: 0; padding: 0; margin: 0 0 22px; }
+.play { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 12px; }
+@media (max-width: 900px) { .play { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.play .wish { margin-top: 0; }
+.stage .viewer { height: clamp(260px, 46vh, 460px); margin-bottom: 10px; touch-action: pan-y; }
+.stage[aria-busy="true"] canvas { opacity: .55; }
+.stage canvas { transition: opacity .2s; }
+.stage .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; }
+.stage .key { position: absolute; left: 14px; top: 12px; z-index: 1; display: flex; gap: 14px; font-size: 14px; font-weight: 600; pointer-events: none; }
+.stage .key span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 2px solid var(--ink); border-radius: 3px; background: var(--card); }
+.stage .key .mine { color: var(--blue); }
+.stage .key .mine::before { border-color: var(--blue); background: #c9d5fa; }
+.answer { font-size: 18px; margin: 12px 0 4px; color: var(--ink); }
+.answer b { font: 26px Georgia, serif; letter-spacing: -.6px; display: block; }
+.answer .good { color: #1f6b34; }
+.answer .bad { color: #a23a01; }
+.wish { background: var(--soft); padding: 16px; margin: 14px 0; border-radius: 6px; }
+.wish label { font: 600 16px Arial; letter-spacing: 0; text-transform: none; }
+.wish form { margin-bottom: 12px; }
+.wish input { flex: 1; min-width: 220px; margin: 7px 0; }
+.wish .pill { background: var(--card); }
+.wish p { margin: 10px 0 0; color: var(--ink); }
+.how { padding-left: 22px; }
+.how li { margin: 6px 0; }
+summary { cursor: pointer; padding: 10px 0; font-weight: 600; font-size: 14px; }
+@media (max-width: 600px) { .stage .viewer { height: 240px; } }

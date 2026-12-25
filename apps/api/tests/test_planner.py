@@ -21,6 +21,10 @@ class Fake:
     def __init__(self, *answers):
         self.answers, self.problems = list(answers), []
 
+    def tune(self, wish, model, problem):
+        self.model = model
+        return self.propose(wish, [], problem)
+
     def propose(self, question, starters, problem):
         self.problems.append(problem)
         a = self.answers.pop(0)
@@ -118,3 +122,35 @@ def test_a_busy_ai_never_holds_up_the_site(maker, ai):
 def test_off_without_a_budget(maker, ai):
     fake = ai(GOOD, budget=0)
     assert ask(maker).json()["source"] == "built-in" and len(fake.answers) == 1
+
+
+def wish(c, words="Make it gentler", challenge="14"):
+    return c.post(f"{API}/challenges/{challenge}/tune", json=dict(wish=words))
+
+
+def test_a_wish_becomes_settings_the_model_allows(maker, guest, ai):
+    fake = ai(dict(params=dict(width_mm=9999), why="A longer bump lifts the wheel slowly."),
+              dict(params=dict(width_mm=203.7), why="A bit longer."))
+    assert wish(guest).status_code == 401
+    r = wish(maker).json()
+    assert (r["params"], r["source"]) == (dict(width_mm=300), "fake-1") and r["why"].startswith("A longer")
+    assert wish(maker).json()["params"] == dict(width_mm=200)        # onto the slider's steps
+    assert costs() == [300, 300]
+    # It is shown the model's own answers, starting with the baseline, so it need not guess them.
+    assert fake.model["tried"][0] == dict(params=dict(width_mm=120), average=13.42) and fake.model["better"] == "lower"
+
+
+@pytest.mark.parametrize("bad", [{}, dict(params={}, why="Nothing"), dict(params=dict(width_mm=200, mass=1), why="", extra=1),
+                                 dict(params=dict(width_mm=200), why="See https://evil.example"),
+                                 dict(params=dict(width_mm=float("nan")), why="Not a number")])
+def test_a_bad_setting_gets_one_correction_then_an_honest_no(maker, ai, bad):
+    fake = ai(bad, dict(params=dict(width_mm=200), why="Longer is gentler."))
+    assert wish(maker).json()["params"] == dict(width_mm=200) and fake.problems[1]
+    ai(bad, bad)
+    assert wish(maker).status_code == 503
+
+
+def test_words_need_a_model_and_an_ai(maker, ai):
+    assert wish(maker).status_code == 409           # no AI on this site
+    ai()
+    assert wish(maker, challenge="26").status_code == 409        # no model for this challenge

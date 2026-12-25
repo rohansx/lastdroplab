@@ -50,7 +50,7 @@ test("a brief goes from draft to review to the public board", async ({ browser, 
   await guest.goto("/?sort=newest");
   await expect(guest.locator("#board .card").first()).toContainText(title);
   await guest.goto(`/c/${id}/test`);
-  await expect(guest.getByRole("heading", { name: "Leak (g)" })).toBeVisible();
+  await expect(guest.getByText("Write down the number: leak (g).")).toBeVisible();
   await expect(guest.getByLabel("Trial 1 baseline")).toBeVisible();
   // Authors cannot upvote their own brief.
   await page.goto(`/c/${id}`);

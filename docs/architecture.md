@@ -20,6 +20,7 @@ FastAPI is the only writer. Credentials, permissions and scores stay there. Next
 apps/web/
   app/                  pages, link-preview images, style.css
   components/           Shell, Board, Signals (vote, follow, save), RunLine, TapFigure
+  features/lab3d/       3D test page: browser physics (Rapier), the scene, wishes in plain words
   features/workbench/   the four stations, desk, model panel, 3D viewer, reviewer tools
   features/sketch/      scene.ts (types, registry, validation), templates.tsx (drawings), SketchFigure.tsx
   lib/                  typed API client, auth, server-side fetches

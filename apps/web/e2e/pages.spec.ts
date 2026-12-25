@@ -30,6 +30,7 @@ test("submitting a near-duplicate offers the existing challenge first", async ({
 test("a design keeps numbered revisions, and only its owner can add one", async ({ browser }) => {
   const [owner, visitor] = [await person(browser, "owner"), await person(browser, "visitor")];
   await owner.page.goto("/c/35/test");
+  await owner.page.getByText("Testing a design you want to name").click();
   await owner.page.getByRole("button", { name: /Describe a new design/ }).click();
   await owner.page.getByLabel("Name").fill("Stepped rim");
   await owner.page.getByRole("button", { name: "Save design" }).click();
@@ -49,6 +50,7 @@ test("a design keeps numbered revisions, and only its owner can add one", async 
   await expect(picker.locator("option", { hasText: "Stepped rim · revision 1" })).toHaveCount(1);   // the old one stays
 
   await visitor.page.goto("/c/35/test");
+  await visitor.page.getByText("Testing a design you want to name").click();
   await visitor.page.getByLabel("Design under test").selectOption({ label: "Stepped rim · revision 2" });
   await expect(visitor.page.getByRole("button", { name: /new revision/ })).toHaveCount(0);
   await Promise.all([owner, visitor].map((p) => p.context.close()));
