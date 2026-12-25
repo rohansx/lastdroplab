@@ -67,6 +67,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <div className="row">
           <Link href="/how">How it works</Link>
           <Link href="/makers">Makers</Link>
+          <Link href="/privacy">Privacy</Link>
         </div>
       </footer>
     </AuthProvider>

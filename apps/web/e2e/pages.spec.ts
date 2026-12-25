@@ -9,6 +9,13 @@ test("how it works explains the rules and leads back to the board", async ({ pag
   await expect(page.getByRole("heading", { name: /Challenge board/ })).toBeVisible();
 });
 
+test("privacy is one tap from any page", async ({ page }) => {
+  await page.goto("/how");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
+  await expect(page.getByText("Your email is never shown to other people.")).toBeVisible();
+});
+
 test("submitting a near-duplicate offers the existing challenge first", async ({ browser }) => {
   const maker = await person(browser, "dupe");
   await maker.page.goto("/submit");
