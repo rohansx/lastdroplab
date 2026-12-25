@@ -44,6 +44,13 @@ export const PLAIN: Record<string, Plain> = {
     cases: ["Slight slope", "Steeper", "Steepest"], start: 1, less: "Stays closer", more: "Rolls further", reading: "rolling",
     note: "Two seconds, at real speed. The orange coins are taped to the flat base, off centre.",
   },
+  "bottle-row/1": {
+    ask: "How do you stop one shampoo bottle knocking over the rest?", hint: "My shower shelf is tiny",
+    ideas: [{ label: "Push them together", params: { gap_mm: 10, depth_mm: 40 } }, { label: "Spread them right out", params: { gap_mm: 210, depth_mm: 40 } },
+      { label: "Buy fatter bottles", params: { gap_mm: 70, depth_mm: 60 } }],
+    cases: ["Soft tap", "Normal tap", "Hard tap"], start: 1, less: "Safer", more: "Worse", reading: "knocked over",
+    note: "Real speed. Each bottle is 20 cm tall.",
+  },
   "door-slam/1": {
     ask: "How do you stop a door slamming by itself?", hint: "The baby is asleep next door",
     ideas: [{ label: "Leave it half open", params: { open_deg: 45 } }, { label: "Just ajar", params: { open_deg: 30 } }],

@@ -4,13 +4,14 @@ import { person } from "./helpers";
 const reading = async (page: Page) => Number(await page.locator(".answer").getAttribute("data-reading"));
 
 test("a visitor opens a challenge and the 3D engine is already running, with the answer in plain words", async ({ page }) => {
-  test.slow();          // six engines, one after another
+  test.slow();          // every engine, one after another
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
   // The number shown is the engine's own, and it matches the answer worked out by hand.
   for (const [id, idea, want, words] of [
     ["14", "Long and gentle", 10, "Gentler: 7."], ["74", "Almost round", 4.6, "Smoother:"],
     ["68", "Wide base", 26.6, "Steadier:"], ["71", "Turn it a lot", 0.25, "Steadier: 3.8 mm less rocking."],
+    ["17", "Push them together", 0, "Safer: 8 fewer bottles knocked over."],
     ["50", "A tall stack of coins", 3.2, "Stays closer: 65."], ["42", "Leave it half open", 49.1, "Slower: 41.6 cm/s less speed at the edge."],
   ] as const) {
     await page.goto(`/c/${id}/test`);
@@ -52,7 +53,7 @@ test("a challenge without an engine says so and shows how to test it at home", a
 test("screens for review", async ({ page }) => {
   test.skip(!process.env.SHOTS);
   test.setTimeout(120_000);
-  for (const [id, wide] of [["14", 1280], ["74", 1280], ["68", 1280], ["71", 1280], ["26", 1280], ["80", 1280], ["57", 1280], ["50", 1280], ["42", 1280], ["50", 375], ["42", 375], ["14", 375], ["71", 375]] as const) {
+  for (const [id, wide] of [["14", 1280], ["74", 1280], ["68", 1280], ["71", 1280], ["26", 1280], ["80", 1280], ["57", 1280], ["17", 1280], ["50", 1280], ["42", 1280], ["17", 375], ["50", 375], ["42", 375], ["14", 375], ["71", 375]] as const) {
     await page.route("**/api/v1/starters", (route) => route.fulfill({ json: { ai: true, items: [] } }));
     await page.setViewportSize({ width: wide, height: 900 });
     await page.goto(`/c/${id}/test`);

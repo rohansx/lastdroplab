@@ -153,6 +153,22 @@ def _door(p, wide=0.8, g=9.81):
     return [100 * sqrt(3 * g * wide * sin(radians(lean)) * (1 - cos(radians(p["open_deg"])))) for lean in (1, 2, 3)]
 
 
+# Bottles left lying or leaning in a row of eight, worked out ahead in Rapier: one line per depth, then for each gap of 10, 30 ... 210 mm
+# one digit per tap. Remade by e2e/physics.spec.ts. MuJoCo (engine/row-check.py) gives the same in 52 of the 55 settings.
+ROW = {
+    30: "011888888888888888888888888888111",
+    40: "000028188888888888888888888888111",
+    50: "000001008088088088088088088011011",
+    60: "000000000008088088088088088011011",
+    70: "000000000000012028088088012011011",
+}
+
+
+def _row(p):
+    at = 3 * round((p["gap_mm"] - 10) / 20)
+    return [int(n) for n in ROW[p["depth_mm"]][at:at + 3]]
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -194,6 +210,15 @@ TEMPLATES = {
         baseline=dict(open_deg=90),
         note="A door 80 cm wide that swings shut because its hinges lean by 1, 2 or 3 degrees. It leaves out wind, hinge friction, "
              "the cushion of air and the latch."),
+    "bottle-row/1": dict(
+        title="Row of bottles", formula=_row,
+        inputs=dict(gap_mm=dict(label="Gap between bottles", unit="mm", min=10, max=210, step=20),
+                    depth_mm=dict(label="Bottle depth, along the row", unit="mm", min=30, max=70, step=10)),
+        baseline=dict(gap_mm=70, depth_mm=40),
+        note="Eight full, stiff, box-shaped bottles 200 mm tall that do not bounce, on a shelf with friction 0.4. A tap sets the top of the first one moving "
+             "at 40, 60 or 80 cm/s. Worked out ahead in Rapier. A second engine, MuJoCo, gives the same count in 52 of the 55 settings. "
+             "The other 3 have wide gaps of 170 or 190 mm, so take those as rough. Thin and deep bottles start at the same speed here, though a real tap would move a heavier one less. "
+             "It leaves out half-empty bottles, round ones and wet shelves."),
     "square-wheel/1": dict(
         title="Rolling square", formula=_square_wheel, modes=("quick",), engines="Rapier and MuJoCo",
         inputs=dict(corner_mm=dict(label="Corner rounding", unit="mm", min=0, max=14, step=1)),

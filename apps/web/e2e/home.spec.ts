@@ -97,8 +97,8 @@ test("the board can show only what is playable", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Playable now/ }).click();
   await expect(page).toHaveURL(/playable=true/);
-  await expect(page.locator("#board .card")).toHaveCount(10);
-  await expect(page.locator("#board .card").filter({ hasText: "Play it here" })).toHaveCount(10);
+  await expect(page.locator("#board .card")).toHaveCount(11);
+  await expect(page.locator("#board .card").filter({ hasText: "Play it here" })).toHaveCount(11);
 });
 
 test("a visitor sees an example and what review means before being asked to sign in", async ({ page }) => {

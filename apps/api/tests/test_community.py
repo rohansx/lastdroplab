@@ -332,7 +332,7 @@ def test_short_words_count_when_looking_for_duplicates(guest):
 def test_the_board_can_list_only_what_has_a_model(guest):
     page = guest.get(C + "?playable=true&size=50").json()
     assert page["total"] == len(page["items"]) and all(c["playable"] for c in page["items"])
-    assert {"5", "10", "14", "42", "50", "57", "68", "71", "74", "80"} <= {c["id"] for c in page["items"]}
+    assert {"5", "10", "14", "17", "42", "50", "57", "68", "71", "74", "80"} <= {c["id"] for c in page["items"]}
     assert all(guest.get(f"{C}/{c['id']}").json()["model"] for c in page["items"] if c["id"] != "10")   # water to watch, not to score
     plane = guest.get(f"{C}/70").json()
     assert not plane["playable"] and plane["min_pairs"] == 5

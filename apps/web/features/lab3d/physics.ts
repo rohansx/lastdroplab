@@ -4,7 +4,7 @@
  * Lengths are centimetres inside the engine; readings are in the challenge's own unit.
  */
 import { FLOORS, TURNS, height } from "../workbench/chair";
-import { BOTTLE, DOOR, LEANS, SLOPES } from "../workbench/home";
+import { BOTTLE, DOOR, LEANS, ROW, SLOPES, TAPS } from "../workbench/home";
 
 type Rapier = typeof import("@dimforge/rapier3d-compat").default;
 type World = InstanceType<Rapier["World"]>;
@@ -12,7 +12,8 @@ type Body = ReturnType<World["createRigidBody"]>;
 export type Inputs = Record<string, number>;
 /** x, y, z and a quaternion for the moving thing, then how far the whole table is tilted, in degrees. */
 export type Frame = [number, number, number, number, number, number, number, number];
-export type Track = { value: number; frames: Frame[] };
+/** `others` holds the same for any further moving things, such as the rest of a row. */
+export type Track = { value: number; frames: Frame[]; others?: Frame[][] };
 
 const G = 981;
 export const WHEELS = [4, 5, 6], SPEEDS = [100, 150, 200], FRICTIONS = [0.35, 0.5, 0.65];
@@ -209,9 +210,30 @@ function slam(R: Rapier, w: World, p: Inputs, which: number): Track {
   return { value, frames };
 }
 
+function row(R: Rapier, w: World, p: Inputs, which: number): Track {
+  const { high, wide, many, grip } = ROW, deep = p.depth_mm / 10, apart = deep + p.gap_mm / 10, step = 0.0005;
+  w.timestep = step;
+  floor(R, w, grip);
+  const bodies = Array.from({ length: many }, (_, i) => {
+    const body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(i * apart, high / 2, 0).setCanSleep(false).enabledTranslations(true, true, false));
+    w.createCollider(R.ColliderDesc.cuboid(deep / 2, high / 2, wide / 2).setFriction(grip).setRestitution(0), body);
+    return body;
+  });
+  const turn = TAPS[which] / high;             // the tap leaves the first bottle turning about its far bottom edge
+  bodies[0].setAngvel({ x: 0, y: 0, z: -turn }, true);
+  bodies[0].setLinvel({ x: (turn * high) / 2, y: (turn * deep) / 2, z: 0 }, true);
+  const tracks: Frame[][] = bodies.map((b) => [frame(b)]);
+  for (let n = 1; n <= 3.5 / step; n++) {
+    w.step();
+    if (n % 33 === 0) bodies.forEach((b, i) => tracks[i].push(frame(b)));
+  }
+  const value = bodies.filter((b) => { const q = b.rotation(); return 1 - 2 * (q.x * q.x + q.z * q.z) < Math.cos((3 * Math.PI) / 180); }).length;
+  return { value, frames: tracks[0], others: tracks.slice(1) };
+}
+
 const RUNS: Record<string, (R: Rapier, w: World, p: Inputs, which: number) => Track> = {
   "speed-bump/1": bump, "square-wheel/1": square, "cup-tilt/1": cup, "wobbly-chair/1": chair,
-  "bottle-roll/1": roll, "door-slam/1": slam,
+  "bottle-roll/1": roll, "door-slam/1": slam, "bottle-row/1": row,
 };
 export const playable = (template: string) => template in RUNS;
 

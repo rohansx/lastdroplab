@@ -109,5 +109,19 @@
       "min_pairs": 3,
       "constraints": "Same door for every try, let go from rest, windows closed. The earlier cardboard door test is protocol v1."
     }
+  },
+  {
+    "id": 17,
+    "version": 2,
+    "title": "Shampoo dominoes",
+    "metric": "Knocked over (bottles)",
+    "brief": "Nudge one shampoo bottle and the whole shelf goes down. How far apart should they stand so that it doesn’t?",
+    "method": "Stand eight full bottles of the same kind, each about 4 cm deep along the row, in a straight line on a flat, dry floor, 7 cm apart. Hang a small weight on a string so that it swings into the top of the first bottle, along the row, and always let it go from the same height. Count the bottles that end up fallen or leaning. Do it again with your own gap, or with deeper bottles. Repeat with a softer and a harder swing. Use plastic bottles with the lids shut.",
+    "protocol": {
+      "direction": "lower",
+      "template": "bottle-row/1",
+      "min_pairs": 3,
+      "constraints": "Eight full plastic bottles about 200 mm tall, same swing for both rows. The earlier single-bottle test is protocol v1."
+    }
   }
 ]

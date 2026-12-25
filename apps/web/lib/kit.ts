@@ -16,7 +16,7 @@ const KIT: Record<string, string> = {
   "14": "toy car, smooth bump, camera, squared paper",
   "15": "identical toothpaste tubes, kitchen scale",
   "16": "two soaps, water, towel",
-  "17": "shampoo bottles, a weight on a string",
+  "17": "eight full shampoo bottles, a weight on a string, ruler",
   "18": "mirror, cool mist maker, timer",
   "19": "slippers, tray of water, kitchen scale, timer",
   "20": "plastic samples, spray bottle, timer",

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { BUMP, CUP_HIGH, FEET, LEG, TYRE, WHEELS, ground, road, type Frame, type Inputs, type Track } from "./physics";
 import { TURNS } from "../workbench/chair";
-import { BOTTLE, DOOR } from "../workbench/home";
+import { BOTTLE, DOOR, ROW } from "../workbench/home";
 import { PLAIN } from "./plain";
 import { run } from "./engine";
 
@@ -23,6 +23,13 @@ const VIEW: Record<string, { from: [number, number, number]; at: [number, number
   "door-slam/1": { from: [30, 230, 620], at: [0, 95, 0], apart: 0, fov: 30 },
 };
 const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46, "door-slam/1": 75 };   // these stand side by side instead
+
+/** How long a row of bottles is, and where to stand to see all of it, with room for the last one to fall. */
+const long = (p: Inputs) => ((ROW.many - 1) * (p.gap_mm + p.depth_mm)) / 10;
+function rowView(length: number): (typeof VIEW)[string] {
+  const far = (length + 45) * 1.25;
+  return { from: [length * 0.3, far * 0.5, far], at: [length / 2 + 6, 6, 0], apart: 46, fov: 30 };
+}
 
 function outline(points: [number, number][]): THREE.Shape {
   const shape = new THREE.Shape();
@@ -87,6 +94,15 @@ function Thing({ template, params, which, mine }: { template: string; params: In
       </group>
     );
   }
+  if (template === "bottle-row/1") {
+    const deep = params.depth_mm / 10, cap = 2.6, body = ROW.high - cap;
+    return (
+      <group>
+        <mesh position={[0, -cap / 2, 0]}><boxGeometry args={[deep, body, ROW.wide]} /><Skin mine={mine} /><Edges color={line} /></mesh>
+        <mesh position={[0, body / 2, 0]}><cylinderGeometry args={[1.1, 1.1, cap, 24]} /><meshStandardMaterial color={ORANGE} /><Edges color={line} threshold={30} /></mesh>
+      </group>
+    );
+  }
   if (template === "door-slam/1") {
     const wide = DOOR.wide * 100;
     return (
@@ -136,15 +152,20 @@ function Lane({ template, params, which, track, mine, clock }: {
 }) {
   const thing = useRef<THREE.Group>(null), table = useRef<THREE.Group>(null);
   const chair = template === "wobbly-chair/1", rolls = template === "square-wheel/1";
+  const rest = useRef<THREE.Group>(null);
   const from = rolls ? track.frames[0][0] : 0;
   useFrame(() => {
     const f: Frame = track.frames[Math.min(Math.floor(clock.current), track.frames.length - 1)], k = chair ? TALLER : 1;
     thing.current?.position.set(f[0] - from, chair ? (f[1] - 0.4) * k : f[1], f[2]);   // 0.4 cm: the round end of a foot
     thing.current?.quaternion.set(f[3] * k, f[4] * k, f[5] * k, f[6]).normalize();
+    rest.current?.children.forEach((one, i) => {
+      const o = track.others?.[i], g = o?.[Math.min(Math.floor(clock.current), o.length - 1)];
+      if (g) { one.position.set(g[0], g[1], g[2]); one.quaternion.set(g[3], g[4], g[5], g[6]); }
+    });
     if (table.current) table.current.rotation.z = (-f[7] * Math.PI) / 180;
   });
   const path = useMemo(() => track.frames.map((f): [number, number, number] => [f[0] - from, f[1], 1.6]), [track, from]);
-  const side = SIDE[template] ?? 0, apart = VIEW[template].apart;
+  const side = SIDE[template] ?? 0, apart = template === "bottle-row/1" ? rowView(0).apart : VIEW[template].apart;
   return (
     <group position={side ? [(mine ? side : -side) - (template === "door-slam/1" ? 40 : 0), 0, 0] : [0, 0, mine ? apart / 2 : -apart / 2]}>
       <group ref={table}>
@@ -157,6 +178,8 @@ function Lane({ template, params, which, track, mine, clock }: {
           {([[-5, 101, 6, 206], [85, 101, 6, 206], [40, 207, 96, 6]] as const).map(([x, y, w, h]) => (
             <mesh key={x + y} position={[x, y, -2]}><boxGeometry args={[w, h, 8]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>))}
         </>}
+        {template === "bottle-row/1" && <mesh position={[long(params) / 2 + 6, -0.6, 0]}><boxGeometry args={[long(params) + 42, 1.2, 16]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>}
+        {track.others && <group ref={rest}>{track.others.map((_, i) => <group key={i}><Thing template={template} params={params} which={which} mine={mine} /></group>)}</group>}
         {chair && <ChairFloor which={which} />}
         <group ref={thing}><Thing template={template} params={params} which={which} mine={mine} /></group>
         {(rolls || template === "speed-bump/1") && <Line points={path} color={mine ? BLUE : INK} lineWidth={1.6} />}
@@ -187,9 +210,11 @@ function Clock({ clock, length, playing }: { clock: RefObject<number>; length: n
 export default function Stage({ template, params, baseline, unit, higher }: {
   template: string; params: Inputs; baseline: Inputs; unit: string; higher: boolean;
 }) {
-  const plain = PLAIN[template], view = VIEW[template];
+  const plain = PLAIN[template];
   const [which, setWhich] = useState(plain.start ?? 0);
   const [pair, setPair] = useState<{ tracks: [Track, Track]; params: Inputs; which: number } | null>(null);
+  const span = template === "bottle-row/1" ? Math.max(long(baseline), long(pair?.params ?? params)) : 0;
+  const view = useMemo(() => VIEW[template] ?? rowView(span), [template, span]);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(true);
   const [playing, setPlaying] = useState(true);
@@ -212,7 +237,8 @@ export default function Stage({ template, params, baseline, unit, higher }: {
 
   const [usual, yours] = pair?.tracks.map((t) => t.value) ?? [0, 0];
   const change = yours - usual, same = Math.abs(change) < (unit === "°" ? 0.3 : 0.2);
-  const say = (v: number) => `${Math.abs(v).toFixed(1).replace(/\.0$/, "")}${unit === "°" ? "°" : ` ${unit}`}`;
+  const bottles = unit === "bottles";
+  const say = (v: number, more = "") => bottles ? `${Math.abs(v)}${more} bottle${Math.abs(v) === 1 ? "" : "s"}` : `${Math.abs(v).toFixed(1).replace(/\.0$/, "")}${unit === "°" ? "°" : ` ${unit}`}`;
   const word = change < 0 ? plain.less : plain.more, good = change > 0 === higher;
   const length = pair ? Math.max(...pair.tracks.map((t) => t.frames.length)) : 0;
   return (
@@ -242,7 +268,7 @@ export default function Stage({ template, params, baseline, unit, higher }: {
       </div>
       {pair && (
         <p className="answer" role="status" data-reading={yours.toFixed(2)}>
-          <b className={same ? "" : good ? "good" : "bad"}>{same ? "No real difference." : `${word}: ${say(change)} ${change < 0 ? "less" : "more"} ${plain.reading}.`}</b>
+          <b className={same ? "" : good ? "good" : "bad"}>{same ? "No real difference." : bottles ? `${word}: ${say(change, change < 0 ? " fewer" : " more")} ${plain.reading}.` : `${word}: ${say(change)} ${change < 0 ? "less" : "more"} ${plain.reading}.`}</b>
           {" "}Usual {say(usual)}, yours {say(yours)}.
         </p>
       )}
