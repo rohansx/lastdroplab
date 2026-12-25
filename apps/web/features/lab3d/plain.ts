@@ -52,3 +52,7 @@ export const PLAIN: Record<string, Plain> = {
     ideas: [{ label: "One wall inside", params: { dividers: 1 } }, { label: "Four walls", params: { dividers: 4 } }],
   },
 };
+
+export const TOILET = "What shape of toilet doesn’t splash back?";
+/** The question a playable challenge opens with. The toilet has no scored model, so it has no entry above. */
+export const askOf = (template?: string): string => (template ? PLAIN[template]?.ask : undefined) ?? TOILET;

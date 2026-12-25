@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, useRef, type ReactNode } from "react";
 import { api, groups, message, num, pct, type Challenge, type Page } from "../lib/api";
 import { useAuth, useRefresh } from "../lib/auth";
+import { kitFor } from "../lib/kit";
 import SketchFigure from "../features/sketch/SketchFigure";
 import { validate } from "../features/sketch/scene";
 import { VoteButton } from "./Signals";
@@ -32,6 +33,7 @@ export function Card({ item, note }: { item: Challenge; note?: ReactNode }) {
         <h3><Link href={`/c/${item.id}`}>{item.title}</Link></h3>
         <span className="muted">{item.metric || "Measurement to be defined"}</span>
         <span className="muted">{item.playable ? <><b>▶ Play it here</b> or try at home</> : "Try at home"}{item.min_pairs && ` · ${2 * item.min_pairs} tries`}</span>
+        {kitFor(item.id) && <span className="muted">You need: {kitFor(item.id)}</span>}
         {note && <p className="dare">{note}</p>}
         <div className="row">
           <VoteButton id={item.id} voted={item.voted} votes={item.votes} />

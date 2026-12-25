@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import TapFigure, { ANGLES } from "../../components/TapFigure";
 import { api, gain, message, type Design, type Run } from "../../lib/api";
 import { useAuth, useGate } from "../../lib/auth";
+import { kitFor } from "../../lib/kit";
 import { track } from "../../lib/track";
 import { studiesFor } from "../research/studies";
 import DesignPicker from "./DesignPicker";
@@ -129,6 +130,7 @@ export default function Test({ item, go, reload }: PanelProps) {
         <li><b>Change one thing</b> and do it again, just the same.</li>
         <li><b>Take turns</b> between the two, {protocol.min_pairs} times each. That is a fair test.</li>
       </ol>
+      {kitFor(item.id) && <p><b>You need:</b> {kitFor(item.id)}.</p>}
       <p><b>What to do:</b> {protocol.method} <span className="tag">Method v{protocol.version}</span></p>
       {protocol.constraints && <p><b>Keep the same:</b> {protocol.constraints}</p>}
       <details>

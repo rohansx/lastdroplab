@@ -50,6 +50,16 @@ test("the tanker brakes in the browser, and its link carries the dividers", asyn
   await expect(page.getByRole("button", { name: /Send this to a friend/ })).toBeVisible();
 });
 
+test("a link sent to a friend is previewed as the question, and a plain link as the challenge", async ({ request }) => {
+  const title = async (path: string) => (await (await request.get(path)).text()).match(/property="og:title" content="([^"]*)"/)?.[1];
+  expect(await title("/c/10/test?set=100")).toBe("What shape of toilet doesn’t splash back?");
+  expect(await title("/c/14/test?set=300")).toBe("Which speed bump throws you up the least?");
+  expect(await title("/c/14")).toBe("The gentle speed bump");
+  const [toilet, bump] = await Promise.all(["10", "14"].map((id) => request.get(`/c/${id}/card?play=1`)));
+  expect(toilet.headers()["content-type"]).toBe("image/png");
+  expect((await toilet.body()).equals(await bump.body())).toBe(false);
+});
+
 test("a toilet link opens on the width that was sent, and nonsense is ignored", async ({ page }) => {
   await page.goto("/c/10/test?set=100");
   await expect(page.getByRole("button", { name: "Wider", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -81,6 +91,8 @@ test("the bowl shows its stream landing in simulated water", async ({ page }) =>
 
 test("water screens for review", async ({ page }) => {
   test.skip(!process.env.SHOTS, "only when asked");
+  await page.goto("/c/10/card?play=1");
+  await page.screenshot({ path: "shots/play-card.png" });
   for (const [name, width, height] of [["wide", 1280, 800], ["phone", 390, 844]] as const) {
     await page.setViewportSize({ width, height });
     for (const [id, img] of [["10", /your bowl/], ["5", /Close-up/], ["57", /tank with 1/]] as const) {

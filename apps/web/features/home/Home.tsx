@@ -23,13 +23,14 @@ const AT_HOME = [
 ];
 // Models anyone can play before signing in: the question, what you change and what it changes.
 const PLAY = [
+  { id: "10", title: "What shape of toilet doesn’t splash back?", hook: "Widen the bowl. Watch the water jump." },
   { id: "80", title: "Does a wider cup cool faster?", hook: "Change the cup. Watch the minutes above 60 °C." },
   { id: "71", title: "Can you stop the wobble without folding a napkin?", hook: "Turn the chair. Less lift is better." },
   { id: "5", title: "Can you make three streams land at a gentler angle?", hook: "Bend the bowl. Watch the landing angle. Splash still needs a towel test." },
-  { id: "10", title: "What shape of toilet doesn’t splash back?", hook: "Widen the bowl. Watch the water jump." },
   { id: "14", title: "Which speed bump throws you up the least?", hook: "Stretch the bump. Watch a wheel fly off it in 3D." },
   { id: "68", title: "How far can a table tilt before the cup goes?", hook: "Widen the base. Watch the cup slip or tip in 3D." },
   { id: "74", title: "How round does a square wheel need to be?", hook: "Round the corners. Watch it bump along in 3D." },
+  { id: "57", title: "How do you stop the water surging when a tanker brakes?", hook: "Add walls inside. Watch the water calm down." },
 ];
 type Stats = { challenges: number; testing: number; replicated: number; runs: number; makers: number };
 
@@ -59,7 +60,7 @@ export default function Home({ hero, heroId }: { hero: ChallengeDetail | null; h
       <section aria-label="Play now" style={{ marginBottom: 34 }}>
         <h3 style={{ margin: "0 0 4px" }}>Play now</h3>
         <p className="muted" style={{ marginTop: 0 }}>No sign-up needed. These are computed models, not real tests.</p>
-        <div className="grid">
+        <div className="grid four">
           {PLAY.map((p) => (
             <Link key={p.id} href={`/c/${p.id}/test#model`} className="card invite" style={{ justifyContent: "flex-start" }}>
               <b>{p.title}</b>

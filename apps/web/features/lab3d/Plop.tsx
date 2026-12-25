@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Share } from "../workbench/Share";
 import { pour } from "./engine";
 import Slice from "./Slice";
+import { TOILET } from "./plain";
 import { DROPS_EACH, WIDTHS, against } from "./splash";
 import { DROP, bowlSide } from "./water";
 import type { Pour } from "./worker";
 
-const ASK = "What shape of toilet doesn’t splash back?";
 const USUAL = 70, HIGH = 0.38;
 const NAMES = ["Very narrow", "Usual", "Wider", "Wide", "Very wide"];
 const sceneOf = (width: number) => ({ wide: DROP.wide, high: HIGH, wall: (y: number) => bowlSide(width / 1000, y), radius: DROP.ball, drop: 0.003 });
@@ -36,7 +36,7 @@ export default function Plop({ challenge }: { challenge: string }) {
   return (
     <section className="callout model" aria-label="Model">
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-        <h3 style={{ margin: 0 }}>{ASK}</h3>
+        <h3 style={{ margin: 0 }}>{TOILET}</h3>
         <span className="tag">Simulation · not measured</span>
       </div>
       <div className="stage" aria-busy={shown?.width !== width && !problem}>
@@ -63,7 +63,7 @@ export default function Plop({ challenge }: { challenge: string }) {
         </p>
         <p className="muted">The water is worked out live in your browser and slowed down. One drop can go either way, so the answer comes from the average.</p>
       </div>
-      <div style={{ margin: "10px 0" }}><Share label="Send this to a friend" path={`/c/${challenge}/test?set=${width}`} text={ASK} /></div>
+      <div style={{ margin: "10px 0" }}><Share label="Send this to a friend" path={`/c/${challenge}/test?set=${width}`} text={TOILET} /></div>
       <details>
         <summary>What this leaves out</summary>
         <p className="muted">

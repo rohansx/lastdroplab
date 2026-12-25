@@ -85,6 +85,7 @@ svg { display: block; width: 100%; }
 .filter { padding: 8px 0; }
 .filter button, .tabs [role="tab"], .pill { font-size: 13px; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 18px; }
+@media (min-width: 1000px) { .grid.four { grid-template-columns: repeat(4, 1fr); gap: 18px; } }
 .card { border-top: 1px solid var(--line); padding: 13px 0 18px; display: flex; flex-direction: column; position: relative; overflow-wrap: anywhere; }
 .card:hover h3 { color: var(--blue); }
 .card .art { position: relative; display: block; margin: 12px 0 4px; overflow: hidden; background-size: 18px 18px; background-color: var(--diagram); }

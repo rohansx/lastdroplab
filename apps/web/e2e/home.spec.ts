@@ -107,6 +107,13 @@ test("a visitor sees an example and what review means before being asked to sign
   await expect(page.getByRole("link", { name: /Sign in to start/ })).toHaveAttribute("href", "/login?next=%2Fsubmit");
 });
 
+test("cards and tests say what you need at home", async ({ page }) => {
+  await page.goto("/?q=spoon+splash");
+  await expect(page.locator("#board .card").first()).toContainText("You need: spoon, dry towels, kitchen scale");
+  await page.goto("/c/1/test");
+  await expect(page.getByText("You need: spoon, dry towels, kitchen scale.")).toBeVisible();
+});
+
 test("a test says which study it comes from", async ({ page }) => {
   await page.goto("/c/71/test");
   await expect(page.getByRole("link", { name: /four legged tables/ })).toHaveAttribute("href", /arxiv\.org/);
