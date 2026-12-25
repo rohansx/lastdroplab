@@ -41,6 +41,22 @@ test("the toilet question plays without signing in", async ({ page }) => {
   await expect(page.locator("#board").getByText("Squat pan splash")).toBeVisible();
 });
 
+test("the tanker brakes in the browser, and its link carries the dividers", async ({ page }) => {
+  await page.goto("/c/57/test?set=2");
+  await expect(page.getByRole("img", { name: /with 2 dividers/ })).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator(".answer")).toContainText("Calmer: the water climbs");
+  await page.getByRole("slider").fill("0");
+  await expect(page.locator(".answer")).toContainText("No real difference.", { timeout: 40_000 });
+  await expect(page.getByRole("button", { name: /Send this to a friend/ })).toBeVisible();
+});
+
+test("a toilet link opens on the width that was sent, and nonsense is ignored", async ({ page }) => {
+  await page.goto("/c/10/test?set=100");
+  await expect(page.getByRole("button", { name: "Wider", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/c/10/test?set=9999");
+  await expect(page.getByRole("button", { name: "Very wide" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("with motion turned off, the water still shows its splash", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/c/5/test");
@@ -67,7 +83,7 @@ test("water screens for review", async ({ page }) => {
   test.skip(!process.env.SHOTS, "only when asked");
   for (const [name, width, height] of [["wide", 1280, 800], ["phone", 390, 844]] as const) {
     await page.setViewportSize({ width, height });
-    for (const [id, img] of [["10", /your bowl/], ["5", /Close-up/]] as const) {
+    for (const [id, img] of [["10", /your bowl/], ["5", /Close-up/], ["57", /tank with 1/]] as const) {
       await page.goto(`/c/${id}/test`);
       await expect(page.getByRole("img", { name: img })).toBeVisible({ timeout: 40_000 });
       await page.waitForTimeout(1200);

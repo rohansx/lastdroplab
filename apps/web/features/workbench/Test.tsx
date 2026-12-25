@@ -233,7 +233,7 @@ export default function Test({ item, go, reload }: PanelProps) {
         </>
       ) : (
         <>
-          {water && <Plop />}
+          {water && <Plop challenge={item.id} />}
           <h3>Try it at home</h3>
           {!original && !water && (
             <p className="callout">

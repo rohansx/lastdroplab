@@ -17,6 +17,7 @@ import { download, partFor, stl } from "./cad";
 
 const Stage = dynamic(() => import("../lab3d/Stage"), { ssr: false, loading: () => <div className="viewer" /> });
 
+const Tank = dynamic(() => import("../lab3d/Tank"), { ssr: false, loading: () => <div className="viewer" /> });
 const Landing = dynamic(() => import("../lab3d/Landing"), { ssr: false, loading: () => <div className="viewer" /> });
 
 const CASES: Partial<Record<string, string>> = {   // what the headline number averages over
@@ -69,7 +70,8 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
     }
   }
   const drawing = model.template === "chai-cooling/1" ? <ChaiCup params={params} baseline={model.baseline} />
-    : model.template === "splash-bowl/1" ? <BowlStreams params={params} /> : null;
+    : model.template === "splash-bowl/1" ? <BowlStreams params={params} />
+    : model.template === "tanker/1" ? <Tank dividers={params.dividers} /> : null;
   const total = preview && (
     <p className="big" aria-live="polite">
         {fmt(mean(preview(model.baseline)))}{unitOf(unit)} → {fmt(mean(preview(params)))}{unitOf(unit)}
@@ -133,6 +135,11 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
         <div style={{ margin: "10px 0" }}>
           <Share label="Dare a friend to beat it" path={`/c/${item.id}/test?try=${packed(model, params)}`}
             text={`I got ${score(params)} on “${item.title}” in a computed model at Last Drop Lab. Can you beat it?`} />
+        </div>
+      )}
+      {!preview && (
+        <div style={{ margin: "10px 0" }}>
+          <Share label="Send this to a friend" path={`/c/${item.id}/test?set=${packed(model, params)}`} text={PLAIN[model.template]?.ask ?? item.title} />
         </div>
       )}
       <details><summary>What this leaves out</summary><p className="muted">{model.note}</p></details>

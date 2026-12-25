@@ -65,6 +65,7 @@ A simulated model is worked out in two ways that share only the inputs. For soli
 
 - **Challenge 10, the toilet drop.** The picture is one live drop. The answer comes from 900 drops made by `engine/drop-sweep.mjs`: 5 widths, 6 depths, 2 ball sizes, 5 landing spots, 3 grid sizes. Wider bowls splash less on all three grids, so the page gives the range between them. The grids disagree about splash height in millimetres and about water depth, so the page claims neither. It is a slice, so water cannot escape around the ball. That may overstate the effect.
 - **Challenge 5, the urinal.** A close-up of the stream at the angle it lands. The percentage shown is the textbook one, `(1 - cos angle) / 2`. Measured at every whole angle from 5° to 90°, the engine is within 5 points of it from 60° up, and below that reads low by up to 10 points (worst at 37°).
+- **Challenge 57, the tanker.** The open tank and yours, live. A difference under 1.5 mm is called no difference, because that is how closely the engine is checked. The board's result still comes only from the server.
 - **Checks.** `e2e/water.spec.ts` compares the engine with small-wave theory on five braking tanks (within 1.5 mm) and with momentum balance at six angles, the two worst included.
 
 A challenge listed in `WATCH` (`apps/api/lab/challenges.py`) counts as playable without having a scored model.

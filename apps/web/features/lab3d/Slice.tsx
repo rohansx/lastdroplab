@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { Pour } from "./worker";
 
-type Scene = { left?: number; wide: number; high: number; wall?: (y: number) => number; radius?: number; drop: number; tilt?: number };
+type Scene = { left?: number; wide: number; high: number; wall?: (y: number) => number; radius?: number; drop: number; tanks?: number };   // tanks: the same water drawn this many times, side by side
 
 /** The frame that says most on its own: the top of the splash, or the stream once it is flowing. */
 function telling({ frames, ball }: Pour): number {
@@ -32,7 +32,8 @@ export default function Slice({ pour, scene, playing, turn, label, mine }: {
       pen.beginPath(); pen.rect(left, 0, scene.wide * k, el.height); pen.clip();
       pen.fillStyle = blue;
       pen.globalAlpha = 0.75;
-      for (let i = 0; i < dots.length; i += 2) pen.fillRect(X(dots[i]) - size / 2, Y(dots[i + 1]) - size / 2, size, size);
+      const tanks = scene.tanks ?? 1, each = scene.wide / tanks;
+      for (let t = 0; t < tanks; t++) for (let i = 0; i < dots.length; i += 2) pen.fillRect(X(dots[i] + t * each) - size / 2, Y(dots[i + 1]) - size / 2, size, size);
       pen.globalAlpha = 1;
       pen.strokeStyle = mine ? blue : ink; pen.lineWidth = 2.5 * sharp;
       if (scene.wall) for (const side of [-1, 1]) {
@@ -43,6 +44,7 @@ export default function Slice({ pour, scene, playing, turn, label, mine }: {
         pen.fillStyle = grey; pen.fill();
         pen.beginPath(); edge.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y))); pen.stroke();
       }
+      if (scene.tanks) for (let t = 0; t <= tanks; t++) { pen.beginPath(); pen.moveTo(X(t * each), el.height); pen.lineTo(X(t * each), Y(scene.high)); pen.stroke(); }
       pen.beginPath(); pen.moveTo(left, el.height - pen.lineWidth / 2); pen.lineTo(left + scene.wide * k, el.height - pen.lineWidth / 2); pen.stroke();
       if (pour.ball && scene.radius) {
         pen.beginPath(); pen.arc(X(pour.ball[2 * n]), Y(pour.ball[2 * n + 1]), scene.radius * k, 0, 2 * Math.PI);
