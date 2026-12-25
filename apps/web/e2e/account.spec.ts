@@ -127,3 +127,21 @@ test("a maker's shared link tells them when a friend joins through it", async ({
   await expect(sharer.page.getByText("1 maker joined from your links")).toBeVisible();
   await sharer.context.close();
 });
+
+test("with an identity provider, sign-in goes straight to its page and only a problem stops here", async ({ page }) => {
+  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { oidc: true, providers: ["google"] } }));
+  await page.route("**/api/v1/auth/oidc/start?*", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<h1>The provider's page</h1>" }));
+  await page.goto("/how");
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "The provider's page" })).toBeVisible();
+  await page.goBack();                                         // Back leaves sign-in instead of bouncing into it again
+  await expect(page).toHaveURL(/\/how$/);
+
+  await page.goto("/login?next=/me");
+  await expect(page).toHaveURL(/oidc\/start\?next=%2Fme$/);
+  await page.goto("/login?problem=taken");
+  await expect(page.getByText("That email already belongs to a different sign-in here.")).toBeVisible();
+  await page.getByRole("button", { name: /Try again/ }).click();
+  await expect(page.getByRole("heading", { name: "The provider's page" })).toBeVisible();
+});

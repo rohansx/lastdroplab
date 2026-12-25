@@ -1,13 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, message, type User } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { safePath } from "../../lib/path";
 
-type Methods = { oidc: boolean; providers: string[] };
-const NAMES: Record<string, string> = { google: "Google", github: "GitHub" };
 const PROBLEMS: Record<string, string> = {
   failed: "That sign-in did not finish. Please try again.",
   unverified: "Confirm your email address with the sign-in service first, then try again.",
@@ -18,7 +16,7 @@ const PROBLEMS: Record<string, string> = {
 export default function Login() {
   const router = useRouter();
   const query = useSearchParams();
-  const { user, setUser } = useAuth();
+  const { user, ready, setUser } = useAuth();
   const [joining, setJoining] = useState(query.get("mode") === "join");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,12 +30,23 @@ export default function Login() {
     if (user && target !== null) router.replace(target);
   }, [user, target, router]);
 
-  const [methods, setMethods] = useState<Methods | null>(null);
-  const [from, setFrom] = useState("");
+  const [oidc, setOidc] = useState<boolean | null>(null);
   useEffect(() => {
-    api<Methods>("/auth/methods").then(setMethods).catch(() => setMethods({ oidc: false, providers: [] }));
-    try { setFrom(localStorage.getItem("ldl.from") ?? ""); } catch { /* storage blocked: only the thank-you is lost */ }
+    api<{ oidc: boolean }>("/auth/methods").then((m) => setOidc(m.oidc)).catch(() => setOidc(false));
   }, []);
+
+  // With an identity provider, its page is the sign-in page. This one only forwards, or says what went wrong.
+  const problem = PROBLEMS[query.get("problem") ?? ""] ?? "";
+  const forward = useCallback(() => {
+    let invited = "";
+    try { invited = localStorage.getItem("ldl.from") ?? ""; } catch { /* storage blocked: only the thank-you is lost */ }
+    const join = query.get("mode") === "join";
+    window.location.replace("/api/v1/auth/oidc/start?" + new URLSearchParams({
+      next: safePath(query.get("next")), ...(invited && { invited }), ...(join && { join: "true" }) }));
+  }, [query]);
+  useEffect(() => {
+    if (oidc && ready && !user && !problem) forward();
+  }, [oidc, ready, user, problem, forward]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -55,26 +64,14 @@ export default function Login() {
       setBusy(false);
     }
   }
-  const problem = PROBLEMS[query.get("problem") ?? ""] ?? "";
-  if (!methods) return <p className="page muted">One moment…</p>;
-  if (methods.oidc) {
-    const go = (extra: Record<string, string>) =>
-      "/api/v1/auth/oidc/start?" + new URLSearchParams({ next, ...(from ? { invited: from } : {}), ...extra });
+  if (oidc === null || (oidc && !problem)) return <p className="page muted">One moment…</p>;
+  if (oidc) {
     return (
       <div className="page">
         <div className="panel narrow">
-          <small>Your lab account</small>
-          <h2 style={{ margin: "12px 0 18px" }}>Sign in or join</h2>
-          {next !== "/" && <p>Sign in to finish what you started. We will take you straight back.</p>}
+          <h2 style={{ margin: "12px 0 18px" }}>You are not signed in</h2>
           <p role="alert">{problem}</p>
-          <div className="ways">
-            {methods.providers.map((p) => (
-              <a key={p} className="btn" href={go({ provider: p })}>Continue with {NAMES[p] ?? p}</a>
-            ))}
-            <a className="btn orange" href={go({})}>Sign in with email →</a>
-            <a className="btn plain" href={go({ join: "true" })}>New here? Create an account</a>
-          </div>
-          <p className="muted">You pick a public handle next. Your email is never shown.</p>
+          <button className="orange" onClick={forward}>Try again →</button>
         </div>
       </div>
     );

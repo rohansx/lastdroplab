@@ -13,7 +13,7 @@ What the software does today. It replaces the proposal dated 23 December 2026; t
 | `/research` | Outside studies, their doubts and reuse terms, each linked to a challenge. |
 | `/makers`, `/how` | Makers ranked by credit, and an explanation of the rules. |
 | `/review` | Reviewers and admins: briefs, runs, reports, users, audit log, weekly numbers. |
-| `/login`, `/verify`, `/reset`, `/unsubscribe` | Account pages. |
+| `/login`, `/verify`, `/reset`, `/unsubscribe` | Account pages. With an identity provider, `/login` only forwards to its sign-in page, or says why a sign-in failed. |
 
 ## Lifecycle and roles
 

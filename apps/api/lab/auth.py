@@ -39,7 +39,7 @@ def passwords() -> None:
     """With an identity provider, passwords live there. A second way in here would skip its checks."""
     from . import oidc     # it builds on this module
     if oidc.ISSUER:
-        raise HTTPException(409, "Sign in with the buttons on the sign-in page.")
+        raise HTTPException(409, "Use the Sign in button on the site.")
 
 
 DUMMY = hash_password("no such account")
