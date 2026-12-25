@@ -133,3 +133,9 @@ def test_passwords_are_off_while_a_provider_is_on(monkeypatch):
     assert c.get(API + "/auth/methods").json() == dict(oidc=False, providers=[])
     assert c.get(API + "/auth/oidc/start").status_code == 404
     assert auth.check_password("", "") is False             # an account without a password has no empty one
+
+
+def test_there_is_time_to_find_the_confirmation_email():
+    """The provider waits an hour, so forgetting sooner would fail a new member who did everything right."""
+    r = TestClient(app).get(f"{API}/auth/oidc/start", follow_redirects=False)
+    assert "Max-Age=3600" in r.headers["set-cookie"]

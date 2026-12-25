@@ -29,7 +29,7 @@ ISSUER = os.getenv("LDL_OIDC_ISSUER", "").rstrip("/")
 CLIENT, SECRET = os.getenv("LDL_OIDC_CLIENT_ID", ""), os.getenv("LDL_OIDC_CLIENT_SECRET", "")
 # Buttons that go straight to one provider, e.g. "google,github". Each must be set up at the issuer under that name.
 PROVIDERS = [p.strip() for p in os.getenv("LDL_OIDC_PROVIDERS", "").split(",") if p.strip()]
-FLOW = "ldl_oidc"                 # what this browser started; ten minutes, one use
+FLOW = "ldl_oidc"                 # what this browser started; an hour, like the provider, and one use
 PATH = "/api/v1/auth/oidc"
 CALLBACK = f"{mail.SITE}{PATH}/callback"
 _found: dict[str, Row] = {}
@@ -128,7 +128,7 @@ def start(request: Request, next: str = "/", provider: str = "", join: bool = Fa
         logger.exception("The identity provider did not answer")
         return leave("/login?problem=failed")
     # Lax, not strict: the way back is a navigation from the provider's site.
-    answer.set_cookie(FLOW, base64.urlsafe_b64encode(json.dumps(flow).encode()).decode(), max_age=600, httponly=True,
+    answer.set_cookie(FLOW, base64.urlsafe_b64encode(json.dumps(flow).encode()).decode(), max_age=3600, httponly=True,
                       samesite="lax", secure=auth.SECURE, path=PATH)
     return answer
 
