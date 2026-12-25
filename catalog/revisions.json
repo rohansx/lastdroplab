@@ -81,5 +81,33 @@
       "min_pairs": 3,
       "constraints": "Cold, clean water only. Level stream, 250 mm above the front edge. Bowl 300 mm long, no deeper than 200 mm. The earlier towel-weighing test is protocol v1."
     }
+  },
+  {
+    "id": 50,
+    "version": 2,
+    "title": "The bottle that rolls away",
+    "metric": "Travel distance (cm)",
+    "brief": "Put a bottle on a sloping table and off it goes. How many coins taped to its base does it take to keep it there?",
+    "method": "Prop up one end of a flat board so that it slopes by about 2, 4 and 6 degrees: a rise of 3.5, 7 and 10.5 cm for every metre of board. Lay an empty glass bottle across it, let go, and measure the furthest it gets within two seconds. Weigh a stack of coins and tape it to the flat base, off to one side, with the middle of the stack about 22 mm from the centre. Start with the coins at the bottom and do it again. Put a cushion at the end to catch the bottle.",
+    "protocol": {
+      "direction": "lower",
+      "template": "bottle-roll/1",
+      "min_pairs": 3,
+      "constraints": "Same empty bottle, about 300 g and 70 mm across, and same board. The coins go on the flat base, not on the side, so they never touch the board. The earlier test of different bottle shapes is protocol v1."
+    }
+  },
+  {
+    "id": 42,
+    "version": 2,
+    "title": "The door that slams itself",
+    "metric": "Impact speed (cm/s)",
+    "brief": "Some doors swing shut on their own. How much slower does the edge arrive if you do not open the door so far?",
+    "method": "Find a door that swings shut by itself. Lay a tape measure on the floor under the path of the free edge, and wedge a folded towel in the frame before you start, so that the door lands softly. Open the door to a marked angle, let go and step back. Film the bottom corner while you stand on the floor, and work out its speed over the last few centimetres before the towel. Do it again with a smaller opening. Nobody, and no child, should be within reach of the gap while the door moves.",
+    "protocol": {
+      "direction": "lower",
+      "template": "door-slam/1",
+      "min_pairs": 3,
+      "constraints": "Same door for every try, let go from rest, windows closed. The earlier cardboard door test is protocol v1."
+    }
   }
 ]

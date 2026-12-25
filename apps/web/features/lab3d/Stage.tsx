@@ -5,10 +5,11 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { BUMP, CUP_HIGH, FEET, LEG, TYRE, WHEELS, ground, road, type Frame, type Inputs, type Track } from "./physics";
 import { TURNS } from "../workbench/chair";
+import { BOTTLE, DOOR } from "../workbench/home";
 import { PLAIN } from "./plain";
 import { run } from "./engine";
 
-const INK = "#222723", BLUE = "#214ac3", PAPER = "#fffdf9", SOFT = "#c9d5fa", GREY = "#dedcd0";
+const INK = "#222723", BLUE = "#214ac3", PAPER = "#fffdf9", SOFT = "#c9d5fa", GREY = "#dedcd0", ORANGE = "#e8743b";
 const TALLER = 8;           // the chair's floor is uneven by millimetres; drawn as is, nobody could see it
 const FPS = 60, REST = 45;  // frames held at the end before it starts again
 
@@ -18,8 +19,10 @@ const VIEW: Record<string, { from: [number, number, number]; at: [number, number
   "square-wheel/1": { from: [6, 11, 33], at: [10, 2, 0], apart: 6, fov: 30 },
   "cup-tilt/1": { from: [0, 17, 58], at: [0, 5.5, 0], apart: 0, fov: 30 },
   "wobbly-chair/1": { from: [18, 78, 235], at: [0, 30, 0], apart: 0, fov: 30 },
+  "bottle-roll/1": { from: [38, 62, 165], at: [52, -3, 0], apart: 30, fov: 30, wide: 1.8 },
+  "door-slam/1": { from: [30, 230, 620], at: [0, 95, 0], apart: 0, fov: 30 },
 };
-const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46 };   // these two stand side by side instead
+const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46, "door-slam/1": 75 };   // these stand side by side instead
 
 function outline(points: [number, number][]): THREE.Shape {
   const shape = new THREE.Shape();
@@ -73,6 +76,26 @@ function Thing({ template, params, which, mine }: { template: string; params: In
     const wall = [[0, -h], [r, -h], [r, h], [r - 0.35, h], [r - 0.35, -h + 0.5], [0, -h + 0.5]].map(([x, y]) => new THREE.Vector2(x, y));
     return <mesh><latheGeometry key={r} args={[wall, 48]} /><Skin mine={mine} /><Edges color={line} threshold={30} /></mesh>;
   }
+  if (template === "bottle-roll/1") {
+    const r = BOTTLE.r * 100, stack = params.weight_g * 0.025;       // cm; about 2 mm for an 8 g coin
+    const glass = [[0, -9], [r, -9], [r, 3], [1.4, 7], [1.4, 10], [0, 10]].map(([x, y]) => new THREE.Vector2(x, y));
+    return (
+      <group>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}><latheGeometry args={[glass, 40]} /><Skin mine={mine} /><Edges color={line} threshold={30} /></mesh>
+        <mesh position={[0, 0, 9.05]}><ringGeometry args={[r - 0.35, r, 40]} /><meshBasicMaterial color={line} /></mesh>
+        {stack > 0 && <mesh position={[0, -BOTTLE.d * 100, 9 + stack / 2]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[1.25, 1.25, stack, 24]} /><meshStandardMaterial color={ORANGE} /><Edges color={line} threshold={30} /></mesh>}
+      </group>
+    );
+  }
+  if (template === "door-slam/1") {
+    const wide = DOOR.wide * 100;
+    return (
+      <group>
+        <mesh position={[wide / 2, 100, 0]}><boxGeometry args={[wide, 200, 4]} /><Skin mine={mine} /><Edges color={line} /></mesh>
+        <mesh position={[wide - 8, 100, 4]}><sphereGeometry args={[3, 20, 14]} /><meshStandardMaterial color={line} /></mesh>
+      </group>
+    );
+  }
   const turn = (params[TURNS[which]] * Math.PI) / 180;
   return (
     <group rotation={[0, -turn, 0]}>
@@ -123,11 +146,17 @@ function Lane({ template, params, which, track, mine, clock }: {
   const path = useMemo(() => track.frames.map((f): [number, number, number] => [f[0] - from, f[1], 1.6]), [track, from]);
   const side = SIDE[template] ?? 0, apart = VIEW[template].apart;
   return (
-    <group position={side ? [mine ? side : -side, 0, 0] : [0, 0, mine ? apart / 2 : -apart / 2]}>
+    <group position={side ? [(mine ? side : -side) - (template === "door-slam/1" ? 40 : 0), 0, 0] : [0, 0, mine ? apart / 2 : -apart / 2]}>
       <group ref={table}>
         {template === "speed-bump/1" && <Road wide={params.width_mm / 10} />}
         {rolls && <mesh position={[10, -0.6, 0]}><boxGeometry args={[36, 1.2, 4]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>}
         {template === "cup-tilt/1" && <mesh position={[0, -0.6, 0]}><boxGeometry args={[23, 1.2, 14]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>}
+        {template === "bottle-roll/1" && <mesh position={[52, -0.6, 0]}><boxGeometry args={[124, 1.2, 24]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>}
+        {template === "door-slam/1" && <>
+          <mesh position={[40, -1, 35]}><boxGeometry args={[110, 2, 100]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>
+          {([[-5, 101, 6, 206], [85, 101, 6, 206], [40, 207, 96, 6]] as const).map(([x, y, w, h]) => (
+            <mesh key={x + y} position={[x, y, -2]}><boxGeometry args={[w, h, 8]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>))}
+        </>}
         {chair && <ChairFloor which={which} />}
         <group ref={thing}><Thing template={template} params={params} which={which} mine={mine} /></group>
         {(rolls || template === "speed-bump/1") && <Line points={path} color={mine ? BLUE : INK} lineWidth={1.6} />}

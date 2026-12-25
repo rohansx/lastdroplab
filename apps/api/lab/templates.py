@@ -126,6 +126,33 @@ def _bowl(p, high=250, long=300, deepest=200, speeds=(0.6, 1.0, 1.3)):
     return hits
 
 
+def _bottle(p, bottle=0.3, r=0.035, d=0.022, g=9.81, step=0.002):
+    """Furthest an empty bottle rolls, in cm, in two seconds on a 2, 4 and 6 degree slope, with coins taped to its base.
+
+    The wall carries the bottle's mass, r from its axis; the coins are a point d from the axis and start at the bottom.
+    One angle describes it all, so this integrates its energy equation. With enough coins, the bottle only rocks."""
+    m, out = p["weight_g"] / 1000, []
+    for slope in (2, 4, 6):
+        s, c = sin(radians(slope)), cos(radians(slope))
+        def gain(a, w):
+            push = (bottle + m) * g * r * s - m * g * d * sin(a + radians(slope))
+            return (push - m * r * d * sin(a) * w * w) / (2 * bottle * r * r + m * (r * r + d * d - 2 * r * d * cos(a)))
+        a = w = far = 0
+        for _ in range(round(2 / step)):      # midpoint rule
+            am, wm = a + w * step / 2, w + gain(a, w) * step / 2
+            a, w = a + wm * step, w + gain(am, wm) * step
+            far = max(far, a)
+        out.append(100 * r * far)
+    return out
+
+
+def _door(p, wide=0.8, g=9.81):
+    """Speed of the free edge, in cm/s, as a door shuts by itself from rest, its hinge line 1, 2 and 3 degrees out of upright.
+
+    Energy conservation for an even slab. Its mass cancels out: a heavy door shuts as fast as a light one."""
+    return [100 * sqrt(3 * g * wide * sin(radians(lean)) * (1 - cos(radians(p["open_deg"])))) for lean in (1, 2, 3)]
+
+
 TEMPLATES = {
     "cup-tilt/1": dict(
         title="Slip or tip", formula=_cup,
@@ -155,6 +182,18 @@ TEMPLATES = {
         note="Three water streams leaving level at 0.6, 1.0 and 1.3 m/s, 250 mm above a bowl 300 mm long and at most 200 mm deep. "
              "It works out only the angle at which each one first lands. It does not compute the splash, and it leaves out "
              "standing water, drips, side walls and anything solid."),
+    "bottle-roll/1": dict(
+        title="Rolling bottle", formula=_bottle,
+        inputs=dict(weight_g=dict(label="Coins taped to its base", unit="g", min=0, max=100, step=5)),
+        baseline=dict(weight_g=0),
+        note="An empty 300 g bottle 70 mm across, all its mass in the wall, let go from rest with the coins at the bottom, "
+             "their middle 22 mm from the centre of the base. It rolls without slipping on a flat slope. It leaves out liquid inside, labels, dents and draughts."),
+    "door-slam/1": dict(
+        title="Self-closing door", formula=_door,
+        inputs=dict(open_deg=dict(label="How far open you leave it", unit="°", min=30, max=90, step=5)),
+        baseline=dict(open_deg=90),
+        note="A door 80 cm wide that swings shut because its hinges lean by 1, 2 or 3 degrees. It leaves out wind, hinge friction, "
+             "the cushion of air and the latch."),
     "square-wheel/1": dict(
         title="Rolling square", formula=_square_wheel, modes=("quick",), engines="Rapier and MuJoCo",
         inputs=dict(corner_mm=dict(label="Corner rounding", unit="mm", min=0, max=14, step=1)),

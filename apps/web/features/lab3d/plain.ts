@@ -38,6 +38,18 @@ export const PLAIN: Record<string, Plain> = {
     cases: ["Floor A", "Floor B", "Floor C"], start: 0, less: "Steadier", more: "Wobblier", reading: "rocking",
     note: "Heights are drawn 8 times larger so you can see them. The engine used the real ones.",
   },
+  "bottle-roll/1": {
+    ask: "How do you stop a bottle rolling away?", hint: "Keep it on my sloping desk",
+    ideas: [{ label: "A tall stack of coins", params: { weight_g: 90 } }, { label: "A few coins", params: { weight_g: 20 } }],
+    cases: ["Slight slope", "Steeper", "Steepest"], start: 1, less: "Stays closer", more: "Rolls further", reading: "rolling",
+    note: "Two seconds, at real speed. The orange coins are taped to the flat base, off centre.",
+  },
+  "door-slam/1": {
+    ask: "How do you stop a door slamming by itself?", hint: "The baby is asleep next door",
+    ideas: [{ label: "Leave it half open", params: { open_deg: 45 } }, { label: "Just ajar", params: { open_deg: 30 } }],
+    cases: ["Slightly crooked", "Crooked", "Very crooked"], start: 1, less: "Slower", more: "Faster", reading: "speed at the edge",
+    note: "Real speed. The hinges lean by 1, 2 or 3 degrees, so the door falls shut. A bag on the handle is no cure: 10 kg on a 20 kg door slows it by only 7% and makes the hit nearly twice as hard.",
+  },
   "chai-cooling/1": {
     ask: "Can a cold mug steal your chai’s heat?", hint: "I drink very slowly",
     ideas: [{ label: "Warm the cup first", params: { mouth_mm: 80, wall_mm: 4, warm_c: 50 } },

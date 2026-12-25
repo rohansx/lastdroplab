@@ -23,6 +23,13 @@ def test_cup_model_fixture():
     assert (round(r["baseline"], 2), round(r["variant"], 2)) == (20.96, 25.03)
 
 
+def test_bottle_and_door_models_are_scored_on_the_server(maker):
+    for cid, params, before, after in (("50", dict(weight_g=90), 68.4, 3.52), ("42", dict(open_deg=45), 88.58, 47.94)):
+        r = maker.post(API + f"/challenges/{cid}/model-runs", json=dict(params=params))
+        assert r.status_code == 201, r.text
+        assert (r.json()["baseline"], r.json()["variant"]) == (pytest.approx(before, abs=.05), pytest.approx(after, abs=.05))
+
+
 def test_flight_challenge_has_a_new_protocol_and_keeps_the_old_one(maker, guest):
     detail = guest.get(API + "/challenges/70").json()
     assert detail["title"] == "One sheet, longest flight"

@@ -4,6 +4,7 @@
  * Lengths are centimetres inside the engine; readings are in the challenge's own unit.
  */
 import { FLOORS, TURNS, height } from "../workbench/chair";
+import { BOTTLE, DOOR, LEANS, SLOPES } from "../workbench/home";
 
 type Rapier = typeof import("@dimforge/rapier3d-compat").default;
 type World = InstanceType<Rapier["World"]>;
@@ -161,8 +162,56 @@ function chair(R: Rapier, w: World, p: Inputs, which: number): Track {
   return { value, frames };
 }
 
+/** Gravity as felt by something standing on a surface that drops towards +x. */
+const leaning = (deg: number) => ({ x: G * Math.sin((deg * Math.PI) / 180), y: -G * Math.cos((deg * Math.PI) / 180), z: 0 });
+const NONE = { x: 0, y: 0, z: 0 }, UNTURNED = { x: 0, y: 0, z: 0, w: 1 };
+
+function roll(R: Rapier, w: World, p: Inputs, which: number): Track {
+  const step = 0.0005, r = BOTTLE.r * 100, d = BOTTLE.d * 100, wall = BOTTLE.mass * 1000, m = p.weight_g, all = wall + m, low = (m * d) / all;
+  w.timestep = step;
+  w.gravity = leaning(SLOPES[which]);
+  floor(R, w, 1);
+  // Rolling needs only the round outline, so a ball that can turn one way stands in for the bottle, with the bottle's own mass and balance.
+  const spin = wall * (r * r + low * low) + m * (d - low) ** 2;
+  const body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, r, 0).setCanSleep(false)
+    .enabledTranslations(true, true, false));      // locking the turning as well would stop it turning at all
+  w.createCollider(R.ColliderDesc.ball(r).setMassProperties(all, { x: 0, y: -low, z: 0 }, { x: spin, y: spin, z: spin }, UNTURNED).setFriction(1), body);
+  const frames: Frame[] = [frame(body, SLOPES[which])];
+  let value = 0;
+  for (let n = 1; n <= 2 / step; n++) {
+    w.step();
+    value = Math.max(value, body.translation().x);
+    if (n % 33 === 0) frames.push(frame(body, SLOPES[which]));
+  }
+  return { value, frames };
+}
+
+function slam(R: Rapier, w: World, p: Inputs, which: number): Track {
+  const wide = DOOR.wide * 100, open = (p.open_deg * Math.PI) / 180;
+  w.gravity = leaning(LEANS[which]);
+  const half = open / 2, post = w.createRigidBody(R.RigidBodyDesc.fixed());
+  const body = w.createRigidBody(R.RigidBodyDesc.dynamic().setRotation({ x: 0, y: -Math.sin(half), z: 0, w: Math.cos(half) }).setCanSleep(false));
+  // Mass in kg and lengths in cm. The door is a slab as thin as makes no difference.
+  const slab = (DOOR.mass * wide ** 2) / 12;
+  w.createCollider(R.ColliderDesc.cuboid(wide / 2, 100, 0.1).setTranslation(wide / 2, 100, 0).setSensor(true)
+    .setMassProperties(DOOR.mass, NONE, { x: slab, y: slab, z: slab }, UNTURNED), body);
+  w.createImpulseJoint(R.JointData.revolute(NONE, NONE, { x: 0, y: 1, z: 0 }), post, body, true);
+  const frames: Frame[] = [frame(body, LEANS[which])];
+  let value = 0;
+  for (let n = 1; n < 20000; n++) {
+    w.step();
+    const q = body.rotation();
+    value = Math.abs(body.angvel().y) * wide;
+    if (q.y * q.w >= 0) break;                 // shut
+    if (n % 16 === 0) frames.push(frame(body, LEANS[which]));
+  }
+  frames.push([0, 0, 0, 0, 0, 0, 1, LEANS[which]]);
+  return { value, frames };
+}
+
 const RUNS: Record<string, (R: Rapier, w: World, p: Inputs, which: number) => Track> = {
   "speed-bump/1": bump, "square-wheel/1": square, "cup-tilt/1": cup, "wobbly-chair/1": chair,
+  "bottle-roll/1": roll, "door-slam/1": slam,
 };
 export const playable = (template: string) => template in RUNS;
 

@@ -53,6 +53,8 @@ Fixtures the tests hold to:
 |---|---|---|
 | `cup-tilt/1` | At once, by formula | First motion at `atan(min(friction, radius / 75 mm))`, over friction 0.35, 0.50 and 0.65 |
 | `splash-bowl/1` | At once, by formula | Angle at which level streams of 0.6, 1.0 and 1.3 m/s land in a bowl 300 mm long and up to 200 mm deep, sloped 0 to 70° at the front and back |
+| `bottle-roll/1` | At once, by formula | Furthest an empty 300 g bottle rolls in 2 s on slopes of 2, 4 and 6°, with 0 to 100 g of coins on its base 22 mm off centre |
+| `door-slam/1` | At once, by formula | Speed of the free edge of an 80 cm door falling shut from 30 to 90° open, hinges leaning 1, 2 and 3° |
 | `square-wheel/1` | On a server, simulated | Axle travel of slowly rolled 40, 50 and 60 mm wheels with 0 to 14 mm corner rounding |
 | `speed-bump/1` | On a server, simulated | Peak rise of a light 15 mm wheel over a 10 mm bump 120 to 300 mm long, at 1, 1.5 and 2 m/s |
 | `tanker/1` | On a server, simulated | Climb of the water at the front wall of a 300 mm tank, 100 mm deep, with 0 to 4 dividers, stopped from 0.2, 0.3 and 0.4 m/s in half a second |

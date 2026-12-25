@@ -28,7 +28,7 @@ const PLAY = [
   { id: "71", title: "Can you stop the wobble without folding a napkin?", hook: "Turn the chair. Less lift is better." },
   { id: "5", title: "Can you make three streams land at a gentler angle?", hook: "Bend the bowl. Watch the landing angle. Splash still needs a towel test." },
   { id: "14", title: "Which speed bump throws you up the least?", hook: "Stretch the bump. Watch a wheel fly off it in 3D." },
-  { id: "68", title: "How far can a table tilt before the cup goes?", hook: "Widen the base. Watch the cup slip or tip in 3D." },
+  { id: "50", title: "How do you stop a bottle rolling away?", hook: "Tape coins to its base. Find the point where it stays." },
   { id: "74", title: "How round does a square wheel need to be?", hook: "Round the corners. Watch it bump along in 3D." },
   { id: "57", title: "How do you stop the water surging when a tanker brakes?", hook: "Add walls inside. Watch the water calm down." },
 ];
