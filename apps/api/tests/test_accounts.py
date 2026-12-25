@@ -265,3 +265,21 @@ def test_digest_keeps_updates_queued_when_the_mail_server_fails(monkeypatch):
     monkeypatch.setattr(digest, "TESTING", False)                        # production with no SMTP configured
     monkeypatch.setattr(mail, "SMTP_URL", "")
     assert digest.run() == 0
+
+
+def test_the_daily_job_forgets_old_addresses_and_ended_sessions():
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from lab import digest
+    maker = client("sweep")
+    with db.engine.begin() as conn:
+        for age in (0, 2):
+            conn.execute(db.hits.insert().values(key=f"ip:sweep-{age}", action="x", at=deps.now() - timedelta(days=age)))
+        conn.execute(db.sessions.insert().values(token="ended", user=maker.uid, expires=deps.now() - timedelta(days=1)))
+    digest.run()
+    with db.engine.connect() as conn:
+        assert list(conn.scalars(select(db.hits.c.key).where(db.hits.c.key.like("ip:sweep-%")))) == ["ip:sweep-0"]
+        assert not conn.scalar(select(db.sessions.c.token).where(db.sessions.c.token == "ended"))
+    assert maker.get(API + "/auth/me").json()["id"] == maker.uid       # a live session is left alone

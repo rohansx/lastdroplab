@@ -10,7 +10,7 @@ from secrets import token_urlsafe
 from sqlalchemy import select
 
 from . import mail
-from .db import TESTING, bootstrap, engine, inbox, tokens, users
+from .db import TESTING, bootstrap, engine, hits, inbox, sessions, tokens, users
 from .deps import digest, now
 
 logger = logging.getLogger("lab.digest")
@@ -22,8 +22,11 @@ def run() -> int:
         logger.warning("No LDL_SMTP_URL set, so no digest was sent. Updates stay queued.")
         return 0
     sent = 0
-    with engine.begin() as conn:   # this is the one scheduled job, so it also sweeps out expired emailed links
+    with engine.begin() as conn:   # this is the one scheduled job, so it also sweeps out what has expired
         conn.execute(tokens.delete().where(tokens.c.expires <= now()))
+        conn.execute(sessions.delete().where(sessions.c.expires <= now()))
+        # Rate-limit rows can hold an address. No limit looks back further than a day.
+        conn.execute(hits.delete().where(hits.c.at <= now() - timedelta(days=1)))
     with engine.connect() as conn:
         waiting = select(inbox.c.user).where(~inbox.c.read, ~inbox.c.mailed).distinct()
         people = conn.execute(select(users.c.id, users.c.email, users.c.handle).where(
