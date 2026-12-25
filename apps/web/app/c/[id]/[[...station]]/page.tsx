@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { stations, type Station } from "../../../../features/workbench/stations";
+import { dared, packed, score } from "../../../../features/workbench/score";
 import Workbench from "../../../../features/workbench/Workbench";
+import { PLAIN } from "../../../../features/lab3d/plain";
 import { gain } from "../../../../lib/api";
 import { fetchChallenge, fetchFinding } from "../../../../lib/server";
 
-type Props = { params: Promise<{ id: string; station?: string[] }> };
+type Props = { params: Promise<{ id: string; station?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { id } = await params;
   const item = await fetchChallenge(id);   // public data only: no cookie is forwarded
   // Private or missing: the page still loads for a signed-in author, so it is kept out of search instead of 404ing.
@@ -17,6 +19,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? `Confirmed: ${found.design ?? "a quick comparison"}, ${gain(found).text}${gain(found).percent ? ` (${gain(found).percent})` : ""}. Measured by @${found.performer}, repeated by ${found.repeated_by.map((h) => `@${h}`).join(", ")}. `
     : item.best_percent && item.best_percent > 0 ? `Best result so far: ${Math.round(item.best_percent)}% better. ` : "";
   const description = `${won}${item.brief} Measured by: ${item.metric}. ${item.status === "open" ? "Can you solve it?" : "Can you repeat it?"}`;
+  const asked = (await searchParams).try;
+  const target = item.model && typeof asked === "string" ? dared(item.model, asked) : null;
+  const got = target && score(item.model!.template, target, item.protocol?.unit ?? "");
+  if (got) {   // a dare is shared as the score to beat, with its own picture
+    const title = `A friend got ${got}. Can you beat it?`, text = `${PLAIN[item.model!.template]?.ask ?? item.title} A computed model, not a measurement.`;
+    const card = [{ url: `/c/${id}/card?try=${packed(item.model!, target)}`, width: 1200, height: 630, alt: title }];
+    return { title, description: text, alternates: { canonical: `/c/${id}` }, openGraph: { title, description: text, images: card },
+      twitter: { card: "summary_large_image", title, description: text, images: card } };
+  }
   const images = [{ url: `/c/${id}/opengraph-image`, width: 1200, height: 630, alt: item.title }];
   return {
     title: item.title, description, alternates: { canonical: `/c/${id}` },

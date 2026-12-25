@@ -85,7 +85,7 @@ function RunCard({ run, rank, all, title, canRepeat, canReview, focused, onRepea
       {!rank && <p className="muted">{unrankedReason(run)}</p>}
       <div className="row" style={{ marginTop: 10 }}>
         {canRepeat && !run.params && run.state === "accepted" && !run.mine && !run.repeat_of && (
-          <button type="button" onClick={onRepeat}>⟳ Repeat this test</button>
+          <><button type="button" onClick={onRepeat}>⟳ Repeat this test</button><span className="muted">Earns 3 credits, whether you agree or not.</span></>
         )}
         {run.state !== "pending" && run.state !== "rejected" && (
           <Share path={`/c/${run.challenge}/results?run=${run.id}`} text={share} label={!run.mine ? "Share" : run.params ? "Dare a friend to beat it" : "Dare a friend to repeat it"} />

@@ -10,7 +10,7 @@ const kept = [
   ["Google or GitHub", "If you use one to sign in, our sign-in service gets your basic profile, such as your name, email address and account ID. We use it only to sign you in. We never post for you or read your files, mail or code."],
   ["What you publish", "Challenges, designs, test readings, photos and comments appear with your handle. Location details are removed from photos."],
   ["What you save", "Your votes, follows and bookmarks."],
-  ["Which pages get used", "When a challenge is opened or a test is started, we count it against a scrambled ID, made from your account if you are signed in. There are no advertising or outside tracking tools."],
+  ["Which pages get used", "We count a few steps, such as opening a challenge, moving the homepage slider, tapping Share or opening a friend’s dare. Each is counted once a day against a scrambled ID, made from your account if you are signed in. We do not record your settings or how long you stay. There are no advertising or outside tracking tools."],
   ["Your internet address", "Used to stop repeated attempts and deleted within about two days. The server may also keep short technical logs."],
 ];
 

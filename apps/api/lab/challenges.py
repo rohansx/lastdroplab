@@ -33,7 +33,14 @@ BEST = (select(func.max(runs.c.percent)).select_from(runs.join(protocols, protoc
                    exists().where(assets.c.run == runs.c.id, assets.c.state == "approved")))
         .correlate(challenges).scalar_subquery().label("best_percent"))
 AUTHOR = select(users.c.handle).where(users.c.id == challenges.c.author).correlate(challenges).scalar_subquery().label("author_handle")
-SUMMARY = [challenges, VOTES, COMMENTS, RUNS, BEST, AUTHOR]
+def _current(column):
+    """A column of the method in force now."""
+    return (select(column).where(protocols.c.challenge == challenges.c.id, protocols.c.version == LATEST)
+            .correlate(challenges).scalar_subquery())
+
+
+PLAYABLE = func.coalesce(_current(protocols.c.template).in_(tuple(templates.TEMPLATES)), False)
+SUMMARY = [challenges, VOTES, COMMENTS, RUNS, BEST, AUTHOR, PLAYABLE.label("playable"), _current(protocols.c.min_pairs).label("min_pairs")]
 
 
 def mine(conn: Connection, table: Table, user: Row | None) -> set[str]:
@@ -44,12 +51,12 @@ def mine(conn: Connection, table: Table, user: Row | None) -> set[str]:
 
 def summaries(conn: Connection, user: Row | None, query) -> list[Row]:
     voted, saved, followed = (mine(conn, t, user) for t in (votes, saves, follows))
-    return [dict(row, voted=row["id"] in voted, saved=row["id"] in saved, following=row["id"] in followed)
+    return [dict(row, playable=bool(row["playable"]), voted=row["id"] in voted, saved=row["id"] in saved, following=row["id"] in followed)
             for row in conn.execute(query).mappings()]
 
 
 @router.get("")
-def catalog(conn: Db, user: Viewer, q: str = "", category: str = "", status: str = "",
+def catalog(conn: Db, user: Viewer, q: str = "", category: str = "", status: str = "", playable: bool = False,
             sort: Literal["featured", "newest", "votes", "discussed", "replication"] = "featured",
             cursor: int = Query(0, ge=0), size: int = Query(20, ge=1, le=50)) -> Row:
     where = [challenges.c.status.in_(PUBLIC)]
@@ -57,6 +64,8 @@ def catalog(conn: Db, user: Viewer, q: str = "", category: str = "", status: str
         where.append(challenges.c.category == category)
     if status in PUBLIC:
         where.append(challenges.c.status == status)
+    if playable:
+        where.append(PLAYABLE)
     if sort == "replication":
         where.append(challenges.c.status == "testing")
     for word in q.lower().split()[:6]:

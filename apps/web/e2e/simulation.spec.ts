@@ -47,6 +47,7 @@ print(json.dumps(dict(pairs=[[8.281, 3.31], [10.352, 5.38], [12.424, 7.45]], det
     await expect(maker.page).toHaveURL(/\/c\/74\/results\?run=/);
     // Water plays back as a surface in every compartment, not as a wheel.
     await maker.page.goto("/c/57/test");
+    await maker.page.getByRole("slider", { name: /Dividers/ }).fill("2");
     await expect(panel).toContainText("with Salva and wave theory");
     await panel.getByRole("button", { name: /Get an official result/ }).click();
     await panel.getByRole("button", { name: /Start simulation/ }).click();

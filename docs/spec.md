@@ -76,6 +76,18 @@ A test page opens on the question, with the usual design and yours already movin
 
 Challenges with no model say so, and show the home test in three steps with a made-up example that is never put into the form.
 
+### The first screen
+
+The homepage opens on one question: can a cold mug steal your chai's heat? It has the cup, one slider and the score, all above the fold at 360 × 740 and 1280 × 720. The score, the Test page and a shared dare all use `features/workbench/score.ts`, so the same settings always show the same rounded number: the average over every case, named beside it. `?set=` carries settings to the Test page. `?try=` is a dare.
+
+### Dares
+
+A dare shows the friend's settings with units, "Use their settings" and "Start over", and starts from the usual design. Copying a design is a tie. If the friend already has the model's best score, it asks for a match instead. "Find the best settings" waits behind a hint. The score is always worked out from the settings, so a link cannot claim one its design does not get. The link preview shows it too, marked as an estimate (`/c/{id}/card`). If the browser will not copy, the link is shown to select.
+
+### What is counted
+
+`EVENTS` in `apps/api/lab/profiles.py`, once per visitor, challenge and day, against a scrambled ID. The browser decides whether the first change came within ten seconds of opening the page, and whether a second setting was tried, so no times or sessions are stored. Settings are never sent. A tap on Share is an intent, not proof that anything was sent. Reviewers see the week's numbers. The first gate is a proposal: four of five fresh visitors change the score within ten seconds without help.
+
 ## Server runs
 
 For models too heavy for the API. Off unless both budget settings are above zero, and offered only for templates that name the modes they are qualified for. Both simulations use Quick; nothing needs Standard yet.

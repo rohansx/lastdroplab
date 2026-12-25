@@ -40,8 +40,8 @@ test("360 px: a maker can post a result end to end", async ({ browser }) => {
 test("reduced motion stops the looping spray", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 360, height: 740 } });
   const page = await context.newPage();
-  await page.goto("/");
-  await expect(page.locator(".figure .dash")).toHaveCSS("animation-name", "none");   // the hero's drifting flight path holds still
+  await page.goto("/c/70");
+  await expect(page.locator(".dash").first()).toHaveCSS("animation-name", "none");   // the plane's drifting flight path holds still
   await page.goto("/c/1/test");
   await expect(page.getByRole("button", { name: "▶ Play" })).toBeVisible();
   expect(await page.locator(".figure animate").count()).toBe(0);
@@ -52,8 +52,8 @@ test("reduced motion stops the looping spray", async ({ browser }) => {
 
 test("360 px: a play card lands on the model, not past it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("region", { name: "Play now" }).getByRole("link", { name: /Stop a chair/ }).click();
-  const title = page.getByRole("region", { name: "Model" }).getByRole("heading", { name: /wobbly chair just by turning/ });
+  await page.getByRole("region", { name: "Play now" }).getByRole("link", { name: /stop the wobble/ }).click();
+  const title = page.getByRole("region", { name: "Model" }).getByRole("heading", { name: /stop the wobble without/ });
   await expect(title).toBeInViewport();
   await page.waitForTimeout(1500);   // the page used to shift after it had scrolled
   await expect(title).toBeInViewport();

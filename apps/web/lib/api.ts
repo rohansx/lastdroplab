@@ -14,6 +14,7 @@ export type Challenge = {
   id: string; legacy: number | null; title: string; category: string; metric: string; brief: string;
   method: string; status: Status; review_note: string; help_wanted: boolean; published: string | null;
   created: string; author_handle: string | null; votes: number; comments: number; runs: number;
+  playable: boolean; min_pairs: number | null;   // it has a model to play with; pairs needed for a ranked home test
   best_percent: number | null; voted: boolean; saved: boolean; following: boolean;
   sponsor: string; sponsor_url: string;   // a disclosed label only; never affects ranking
   scene: unknown;                          // a Sketch Engine scene or null; validate before drawing
@@ -142,4 +143,4 @@ export function gain(r: Pick<Run, "improvement" | "unit" | "direction" | "percen
 
 /** A model's inputs in words: { corner_mm: 12 } is "corner 12 mm". */
 export const inputs = (params: Record<string, number>): string =>
-  Object.entries(params).map(([k, v]) => (k.endsWith("_mm") ? `${k.slice(0, -3)} ${v} mm` : k.endsWith("_c") ? `${k.slice(0, -2)} ${v} °C` : k.endsWith("_deg") ? `${k.slice(0, -4)} ${v}°` : `${k} ${v}`).replace(/_/g, " ")).join(", ");
+  Object.entries(params).map(([k, v]) => (k.endsWith("_mm") ? `${k.slice(0, -3)} ${v} mm` : k === "warm_c" ? `warmed ${v} °C above the room` : k.endsWith("_c") ? `${k.slice(0, -2)} ${v} °C` : k.endsWith("_deg") ? `${k.slice(0, -4)} ${v}°` : `${k} ${v}`).replace(/_/g, " ")).join(", ");

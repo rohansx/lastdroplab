@@ -3,7 +3,7 @@ import { person, signUpInUi } from "./helpers";
 
 test("board: search, category, sort and list view live in the URL and survive Back", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /How far can/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Can a cold mug steal/ })).toBeVisible();
   const cards = page.locator("#board .card");
   await expect(cards).toHaveCount(21);
   await page.getByRole("button", { name: /Show more/ }).click();
@@ -125,8 +125,8 @@ test("a crafted link cannot cast a vote or send a signed-in visitor off the site
 test("a visitor can play with a model from the homepage without signing in", async ({ page }) => {
   await page.goto("/");
   const play = page.getByRole("region", { name: "Play now" });
-  await expect(play.getByRole("link")).toHaveCount(3);
-  await play.getByRole("link", { name: /Shape a splash-free bowl/ }).click();
+  await expect(play.getByRole("link")).toHaveCount(6);
+  await play.getByRole("link", { name: /three streams land/ }).click();
   const model = page.getByRole("region", { name: "Model" });
   await expect(model.getByRole("img", { name: /Bowl from the side/ })).toBeInViewport();   // lands on the toy, not on the method
   await model.getByRole("button", { name: "Find the best settings" }).click();
@@ -149,10 +149,14 @@ test("a visitor dares a friend, who sees the score to beat and is told when they
   expect(copied).toContain(`I got ${mine}°`);
   await page.goto(copied.match(/https?:\S+/)![0]);
   await expect(model.getByText(`A friend got ${mine}°. Can you go lower?`)).toBeInViewport();
-  await set("20", "20");
+  await expect(model.getByText("Their settings: slope at the front 20° · slope at the back 20°")).toBeVisible();
+  await model.getByRole("button", { name: "Use their settings" }).click();              // copying a design is a tie, never a win
   await expect(model.getByText(`You matched your friend’s ${mine}°.`)).toBeVisible();
   await set("35", "70");
   await expect(model.getByText(`You beat your friend’s ${mine}°. Dare them back.`)).toBeVisible();
+  await model.getByRole("button", { name: "Start over" }).click();
+  await expect(model.getByText(`A friend got ${mine}°. Can you go lower?`)).toBeVisible();
+  await expect(model.getByRole("button", { name: "Find the best settings" })).toBeHidden();   // only a hint during a dare
   for (const nonsense of ["999,0", "33,33", "abc", "20", ","]) {   // a broken link is just the normal page
     await page.goto(`/c/5/test?try=${nonsense}`);
     await expect(model.getByRole("button", { name: "Find the best settings" })).toBeVisible();

@@ -215,7 +215,8 @@ label.check input { display: inline; width: auto; margin: 0 8px 0 0; }
 .replay .row { flex-wrap: nowrap; }
 .replay input[type=range] { flex: 1; margin: 0; min-height: 44px; }
 .replay p { margin: 6px 0 0; }
-.model .big small { font-size: 12px; font-weight: normal; }
+.model .big small { font: 13px/1.4 Arial, sans-serif; letter-spacing: 0; text-transform: none; }
+.model:not(.taste) .big small { display: block; }
 h4 { margin: 22px 0 8px; }
 
 .post p.big { font-size: 28px; }   /* the headline number of a result keeps its size inside a card */
@@ -259,3 +260,19 @@ h4 { margin: 22px 0 8px; }
 .how li { margin: 6px 0; }
 summary { cursor: pointer; padding: 10px 0; font-weight: 600; font-size: 14px; }
 @media (max-width: 600px) { .stage .viewer { height: 240px; } }
+
+/* The homepage question: cup, one control and the score, all on the first screen of a small phone. */
+.hero.ask { align-items: center; gap: 0 32px; grid-template-columns: 1fr 1.1fr; }
+.hero.ask h1 { font-size: clamp(34px, 5.4vw, 72px); }
+.taste { display: grid; grid-template-columns: minmax(90px, 1fr) 1.7fr; gap: 6px 20px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+.taste .cup svg { display: block; width: 100%; max-height: 220px; }
+.taste .after { grid-column: 1 / -1; }
+.taste p { margin: 2px 0; }
+.taste label { margin: 0; font: 600 16px Arial, sans-serif; letter-spacing: 0; text-transform: none; }
+.taste .big { font-size: 40px; min-height: 76px; }      /* room for the comparison, so nothing jumps when it appears */
+.taste.model .big small.good, .taste.model .big small.bad { display: block; font-weight: 600; font-size: 15px; }
+.taste .good { color: #1f6b34; }
+.taste .bad { color: #a23a01; }
+.taste summary { min-height: 44px; }
+@media (max-width: 900px) { .hero.ask { grid-template-columns: 1fr; gap: 12px; padding: 16px 0; } .hero.ask .lede { margin: 8px 0 0; } }
+@media (max-width: 600px) { .taste { padding: 14px; grid-template-columns: 96px 1fr; } .taste .big { font-size: 34px; } }

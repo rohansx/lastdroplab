@@ -31,6 +31,7 @@ export function Card({ item, note }: { item: Challenge; note?: ReactNode }) {
       <section>
         <h3><Link href={`/c/${item.id}`}>{item.title}</Link></h3>
         <span className="muted">{item.metric || "Measurement to be defined"}</span>
+        <span className="muted">{item.playable ? <><b>▶ Play it here</b> or try at home</> : "Try at home"}{item.min_pairs && ` · ${2 * item.min_pairs} tries`}</span>
         {note && <p className="dare">{note}</p>}
         <div className="row">
           <VoteButton id={item.id} voted={item.voted} votes={item.votes} />
@@ -65,7 +66,8 @@ export default function Board() {
   const { user } = useAuth();
   const get = (key: string, fallback = "") => query.get(key) ?? fallback;
   const [q, category, sort, view] = [get("q"), get("category"), get("sort", "featured"), get("view", "cards")];
-  const key = new URLSearchParams({ q, category, sort }).toString();
+  const playable = get("playable") === "true";
+  const key = new URLSearchParams({ q, category, sort, ...(playable && { playable: "true" }) }).toString();
   const [page, setPage] = useState<Page | null>(cache.get(key) ?? null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -132,6 +134,7 @@ export default function Board() {
         </div>
       </div>
       <div className="row filter" role="group" aria-label="Category">
+        <button type="button" className="pill" aria-pressed={playable} onClick={() => set("playable", playable ? "" : "true")}>▶ Playable now</button>
         {["All", ...groups].map((c) => {
           const active = (c === "All" && !category) || c === category;
           return (

@@ -11,9 +11,11 @@ type Queue = { briefs: (Challenge & { plan: Plan | null; similar: { id: string; 
 type Person = { id: string; handle: string; email: string; role: string; status: string };
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
 type Metrics = {
-  brief_opened: number; test_started: number; run_submitted: number; repeat_accepted: number; report_resolved: number;
+  brief_opened: number; test_started: number; home_opened: number; activation: number | null; replay: number | null;
+  dare_opened: number; dare_edits: number | null; share_tapped: number; link_copied: number; real_test_opened: number; run_submitted: number; repeat_accepted: number; report_resolved: number;
   returning_makers: number; invited_signups: number; unresolved_reports: number; brief_to_test: number | null;
 };
+const part = (percent: number | null) => (percent === null ? "–" : `${percent}%`);
 const tabs = ["Briefs", "Runs", "Reports", "People", "History", "Numbers"] as const;
 
 export default function Review() {
@@ -254,7 +256,7 @@ export default function Review() {
             <p className="muted">Last 7 days. Events are counted once per visitor per day and hold no comment text or identity.</p>
             <div className="stats">
               <div className="north"><b>{metrics.repeat_accepted}</b><small>Independent repeats accepted</small></div>
-              <div><b>{metrics.brief_to_test === null ? "–" : `${metrics.brief_to_test}%`}</b><small>Brief to test</small></div>
+              <div><b>{part(metrics.brief_to_test)}</b><small>Brief to test</small></div>
               <div><b>{metrics.run_submitted}</b><small>Runs submitted</small></div>
               <div><b>{metrics.unresolved_reports}</b><small>Unresolved reports</small></div>
               <div><b>{metrics.brief_opened}</b><small>Briefs opened</small></div>
@@ -262,6 +264,14 @@ export default function Review() {
               <div><b>{metrics.returning_makers}</b><small>Returning makers</small></div>
               <div><b>{metrics.report_resolved}</b><small>Reports resolved</small></div>
               <div><b>{metrics.invited_signups}</b><small>Joined from a shared link</small></div>
+              <div><b>{metrics.home_opened}</b><small>Homepage visitors, per day</small></div>
+              <div><b>{part(metrics.activation)}</b><small>Changed the score within 10 s</small></div>
+              <div><b>{part(metrics.replay)}</b><small>Then tried a second setting</small></div>
+              <div><b>{metrics.share_tapped}</b><small>Share taps (not proof it was sent)</small></div>
+              <div><b>{metrics.link_copied}</b><small>Links copied</small></div>
+              <div><b>{metrics.dare_opened}</b><small>Dares opened</small></div>
+              <div><b>{part(metrics.dare_edits)}</b><small>Of those, tried to beat it</small></div>
+              <div><b>{metrics.real_test_opened}</b><small>Real-test guides opened</small></div>
             </div>
           </>
         )}

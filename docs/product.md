@@ -13,7 +13,7 @@ This page updates the original product overview (23 December 2026) to match the 
 
 ## The front door
 
-The home page asks "How far can one sheet fly?": one A4 sheet, no glue, scored on the median distance of five paired throws. Below it come results the lab has confirmed, results one repeat away from confirmed, and the board of 79 starter challenges. Six are illustrated and lead the board; the rest are numbered entries.
+The home page asks "Can a cold mug steal your chai’s heat?": one cup, one slider, and the minutes above 60 °C, worked out as you drag. The paper plane is now under "Try at home". Below it come results the lab has confirmed, results one repeat away from confirmed, and the board of 79 starter challenges. Six are illustrated and lead the board; the rest are numbered entries.
 
 ## The workbench
 

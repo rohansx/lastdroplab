@@ -14,6 +14,32 @@ const empty: Fields = { title: "", category: "Kitchen", brief: "", metric: "", m
 // Drawings a creator can pick and adjust. The other templates are fixed figures for seeded challenges.
 const DRAWINGS = Object.entries(TEMPLATES).filter(([, t]) => Object.keys(t.params).length > 0);
 
+/** What a finished one looks like and what happens to it, before anyone is asked for an account. */
+function Welcome({ next }: { next: string }) {
+  return (
+    <div className="page">
+      <div className="panel narrow">
+        <small>New challenge</small>
+        <h2 style={{ margin: "12px 0 18px" }}>Create experiment</h2>
+        <p>Something small annoys you every day? Describe it, and other people can help you fix it.</p>
+        <div className="callout">
+          <span className="tag">Example</span>
+          <p><b>The leaky lunchbox</b></p>
+          <p><b>What goes wrong:</b> Dal leaks into my bag. Would a second seal help?</p>
+          <p><b>What to measure:</b> Water that escapes, in grams.</p>
+          <p><b>How to test:</b> Fill the box with 200 ml of water, shake it for 10 seconds over a dry towel and weigh the towel.</p>
+        </div>
+        <ol className="how">
+          <li><b>You write it.</b> Rough is fine. Drafts are private.</li>
+          <li><b>An editor reads it.</b> They check that it is safe, new and fair to measure, and may suggest changes.</li>
+          <li><b>It goes on the board.</b> Anyone can test it, and you hear about every result.</li>
+        </ol>
+        <Link href={"/login?next=" + encodeURIComponent(next)} className="btn orange">Sign in to start →</Link>
+      </div>
+    </div>
+  );
+}
+
 export default function Submit() {
   const router = useRouter();
   const draftId = useSearchParams().get("draft");
@@ -29,9 +55,6 @@ export default function Submit() {
   }, []);
   const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }));
 
-  useEffect(() => {
-    if (ready && !user) router.replace("/login?next=" + encodeURIComponent("/submit" + (draftId ? `?draft=${draftId}` : "")));
-  }, [ready, user, router, draftId]);
   // "Create experiment" from an open draft is a fresh form, never an edit of that draft.
   useEffect(() => {
     setId(draftId);
@@ -78,7 +101,8 @@ export default function Submit() {
       method: p.method, plan: p.plan, scene: f.scene ?? (p.scene ? newScene(p.scene, 1 + Math.floor(Math.random() * 9999)) : null) }));
   }
   const untouched = !fields.metric && !fields.method && !Object.values(fields.plan ?? {}).some(Boolean);
-  if (!user) return <p className="page muted">Checking your account…</p>;
+  if (!ready) return <p className="page muted">Checking your account…</p>;
+  if (!user) return <Welcome next={"/submit" + (draftId ? `?draft=${draftId}` : "")} />;
   return (
     <div className="page">
       <form className="panel narrow" onSubmit={save}>

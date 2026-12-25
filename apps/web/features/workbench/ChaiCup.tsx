@@ -7,7 +7,7 @@ const ROOM = 25, W = 300, H = 150, LEFT = 30, TOP = 8;   // the chart's middle r
 const HOT = 90, COOL = 55;
 
 /** The cup in section, to scale: 200 ml fills a wide cup less deep. */
-function Section({ p }: { p: Inputs }) {
+export function Section({ p }: { p: Inputs }) {
   const r = p.mouth_mm / 2, w = p.wall_mm, deep = depth(p.mouth_mm);
   return (
     <svg viewBox="-62 -120 124 126" role="img" fill="none" strokeLinejoin="round"
@@ -25,7 +25,7 @@ function Section({ p }: { p: Inputs }) {
 export default function ChaiCup({ params, baseline }: { params: Inputs; baseline: Inputs }) {
   const [at, setAt] = useState<number | null>(null);
   const lines = [
-    { name: "Baseline", points: curve(baseline, ROOM), colour: "var(--ink)", dash: "5 4" },
+    { name: "Usual cup", points: curve(baseline, ROOM), colour: "var(--ink)", dash: "5 4" },
     { name: "Your cup", points: curve(params, ROOM), colour: "var(--blue)", dash: undefined },
   ];
   const longest = Math.max(...lines.map((l) => l.points.at(-1)![0]));
@@ -77,7 +77,7 @@ export default function ChaiCup({ params, baseline }: { params: Inputs; baseline
               {" "}{l.name} <b>{says[i]}</b>
             </span>
           ))}
-          <span className="muted">{at === null ? `${ROOM} °C room` : `after ${at.toFixed(1)} min`}</span>
+          <span className="muted">{at === null ? `Example room · ${ROOM} °C` : `Example room · ${ROOM} °C, after ${at.toFixed(1)} min`}</span>
         </figcaption>
       </figure>
     </div>

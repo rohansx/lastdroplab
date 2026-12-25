@@ -33,18 +33,18 @@ export const PLAIN: Record<string, Plain> = {
     note: "The table tilts slowly. It is sped up here until the cup moves.",
   },
   "wobbly-chair/1": {
-    ask: "Can you stop a wobbly chair just by turning it?", hint: "Stop it rocking on every floor",
+    ask: "Can you stop the wobble without folding a napkin?", hint: "Stop it rocking on every floor",
     ideas: [{ label: "Turn it a lot", params: turns(60, 60, 60) }, { label: "Turn it a little", params: turns(20, 20, 20) }],
     cases: ["Floor A", "Floor B", "Floor C"], start: 0, less: "Steadier", more: "Wobblier", reading: "rocking",
     note: "Heights are drawn 8 times larger so you can see them. The engine used the real ones.",
   },
   "chai-cooling/1": {
-    ask: "Which cup keeps chai hot the longest?", hint: "I drink very slowly",
+    ask: "Can a cold mug steal your chai’s heat?", hint: "I drink very slowly",
     ideas: [{ label: "Warm the cup first", params: { mouth_mm: 80, wall_mm: 4, warm_c: 50 } },
       { label: "Narrow cup", params: { mouth_mm: 60, wall_mm: 4, warm_c: 0 } }],
   },
   "splash-bowl/1": {
-    ask: "What bowl shape stops splashing?", hint: "Every stream should land softly",
+    ask: "Can you make three streams land at a gentler angle?", hint: "Every stream should land softly",
     ideas: [{ label: "Gentle slope", params: { near_deg: 20, far_deg: 40 } }, { label: "Steep all the way", params: { near_deg: 60, far_deg: 70 } }],
   },
   "tanker/1": {

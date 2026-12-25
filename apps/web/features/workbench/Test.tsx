@@ -63,6 +63,9 @@ export default function Test({ item, go, reload }: PanelProps) {
   }, [draft, storageKey]);
 
   useEffect(() => track("test_started", item.id), [item.id]);
+  useEffect(() => {   // the page loads its data first, so the browser cannot jump here by itself
+    if (window.location.hash === "#real-test") document.getElementById("real-test")?.scrollIntoView();
+  }, []);
 
   const loadDesigns = useCallback(() => {
     api<Design[]>(`/challenges/${item.id}/designs`).then(setDesigns).catch((e) => setError(message(e)));
@@ -220,7 +223,7 @@ export default function Test({ item, go, reload }: PanelProps) {
       {playing ? (
         <>
           <Model item={item} onSaved={(run) => go("results", `?run=${run}`)} />
-          <details id="real-test" className="callout" open={window.location.hash === "#real-test" || undefined}>
+          <details id="real-test" className="callout" onToggle={(e) => e.currentTarget.open && track("real_test_opened", item.id)} open={window.location.hash === "#real-test" || undefined}>
             <summary>I tried it for real. Record my numbers</summary>
             {real}
           </details>

@@ -128,13 +128,18 @@ def activity(conn: Db) -> list[Row]:
     titles = dict(conn.execute(select(challenges.c.id, challenges.c.title)
                                .where(challenges.c.id.in_([r["challenge"] for r in rows]))).all())
     return [dict(id=r["id"], challenge=r["challenge"], challenge_title=titles.get(r["challenge"], ""),
-                 performer=r["performer"], improvement=r["improvement"], percent=r["percent"], unit=r["unit"],
+                 performer=r["performer"], improvement=r["improvement"], percent=r["percent"], unit=r["unit"], kind=r["kind"],
                  direction=r["direction"], repeat_of=r["repeat_of"], agrees=r["agrees"], created=r["created"])
             for r in rows]
 
 
+# Each is counted once per visitor, challenge and day. The browser works out "fast" and "replayed", so no times or sessions are stored.
+EVENTS = ("brief_opened", "test_started", "real_test_opened", "home_opened", "home_changed", "home_changed_fast", "home_replayed",
+          "share_tapped", "link_copied", "dare_opened", "dare_edited")
+
+
 class Event(BaseModel):
-    name: Literal["brief_opened", "test_started"]   # the rest are derived from records the server already keeps
+    name: Literal[EVENTS]             # the rest are derived from records the server already keeps
     challenge: text(40)
     visitor: text(64, 8)
 
@@ -160,17 +165,19 @@ def metrics(conn: Db, user: Reviewer) -> Row:
         return conn.scalar(select(func.count()).select_from(audit)
                            .where(audit.c.action.like(action), audit.c.created >= since))
 
-    opened, started = seen("brief_opened"), seen("test_started")
+    counts = {name: seen(name) for name in EVENTS}
+    share = lambda part, whole: round(100 * counts[part] / counts[whole]) if counts[whole] else None
     submitted = conn.scalar(select(func.count()).select_from(runs).where(runs.c.created >= since))
     repeats = conn.scalar(select(func.count()).select_from(runs)
                           .where(runs.c.created >= since, runs.c.repeat_of.is_not(None), runs.c.state == "accepted"))
     returning = conn.scalar(select(func.count()).select_from(
         select(runs.c.performer).group_by(runs.c.performer).having(func.count() > 1).subquery()))
-    return dict(brief_opened=opened, test_started=started, run_submitted=submitted, repeat_accepted=repeats,
+    return dict(counts, run_submitted=submitted, repeat_accepted=repeats,
                 report_resolved=logged("report.%"), returning_makers=returning,
                 invited_signups=conn.scalar(select(func.count()).select_from(users).where(
                     users.c.created >= since, users.c.invited_by.is_not(None), users.c.verified,
                     users.c.status == "active")),
                 unresolved_reports=conn.scalar(select(func.count()).select_from(reports)
                                                .where(reports.c.state == "open")),
-                brief_to_test=round(100 * started / opened) if opened else None)
+                brief_to_test=share("test_started", "brief_opened"), activation=share("home_changed_fast", "home_opened"),
+                replay=share("home_replayed", "home_changed"), dare_edits=share("dare_edited", "dare_opened"))

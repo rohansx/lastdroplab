@@ -160,9 +160,12 @@ def test_events_are_deduplicated_and_feed_review_metrics(maker, guest, reviewer)
         assert guest.post(API + "/events", json=event).status_code == 204
     assert maker.post(API + "/events", json=dict(event, name="test_started")).status_code == 204
     assert guest.post(API + "/events", json=dict(event, name="password_typed")).status_code == 422
+    for name in ("home_opened", "home_changed", "home_changed_fast"):
+        assert guest.post(API + "/events", json=dict(event, name=name)).status_code == 204
     assert maker.get(API + "/review/metrics").status_code == 403
     numbers = reviewer.get(API + "/review/metrics").json()
     assert numbers["brief_opened"] >= 1 and numbers["test_started"] >= 1 and numbers["brief_to_test"] is not None
+    assert numbers["activation"] == 100 and numbers["replay"] == 0 and numbers["dare_edits"] is None
     again = reviewer.get(API + "/review/metrics").json()
     guest.post(API + "/events", json=event)
     assert reviewer.get(API + "/review/metrics").json()["brief_opened"] == again["brief_opened"]
@@ -324,3 +327,12 @@ def test_short_words_count_when_looking_for_duplicates(guest):
     close = guest.get(C + "/similar?title=A cup that will not tip over").json()
     assert "68" in [c["id"] for c in close]
     assert guest.get(C + "/similar?title=How can you stop this").json() == []
+
+
+def test_the_board_can_list_only_what_has_a_model(guest):
+    page = guest.get(C + "?playable=true&size=50").json()
+    assert page["total"] == len(page["items"]) and all(c["playable"] for c in page["items"])
+    assert {"5", "14", "57", "68", "71", "74", "80"} <= {c["id"] for c in page["items"]}
+    assert all(guest.get(f"{C}/{c['id']}").json()["model"] for c in page["items"])
+    plane = guest.get(f"{C}/70").json()
+    assert not plane["playable"] and plane["min_pairs"] == 5

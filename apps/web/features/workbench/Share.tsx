@@ -2,31 +2,50 @@
 import { useState, type FormEvent } from "react";
 import { api, message } from "../../lib/api";
 import { useAuth, useGate } from "../../lib/auth";
+import { track } from "../../lib/track";
 
 /** Share a challenge or a result. Uses the device share sheet where there is one, otherwise copies the link. */
 export function Share({ path, text, label = "Share" }: { path: string; text: string; label?: string }) {
   const [done, setDone] = useState("");
+  const [manual, setManual] = useState("");      // shown when this browser will not let the page copy
   const { user } = useAuth();
   // A signed-in maker's links carry their handle, so they hear when someone joins through one.
   const url = () => window.location.origin + path + (user ? `${path.includes("?") ? "&" : "?"}from=${user.handle}` : "");
+  const challenge = path.split("/")[2];           // every shared path is /c/{id}/…
   async function share() {
-    try {
-      if (navigator.share) await navigator.share({ text, url: url() });
-      else {
-        await navigator.clipboard.writeText(`${text} ${url()}`);
-        setDone("Link copied");
-        setTimeout(() => setDone(""), 2200);
+    track("share_tapped", challenge);
+    if (navigator.share) {
+      try {
+        return await navigator.share({ text, url: url() });
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;   // they closed the share sheet
       }
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${url()}`);
+      track("link_copied", challenge);
+      setManual("");
+      setDone("Link copied");
+      setTimeout(() => setDone(""), 2200);
     } catch {
-      // Closing the share sheet is not an error worth reporting.
+      setManual(`${text} ${url()}`);
     }
   }
-  const open = (base: string) => window.open(base + encodeURIComponent(`${text} ${url()}`), "_blank", "noopener");
+  const open = (base: string) => {
+    track("share_tapped", challenge);
+    window.open(base + encodeURIComponent(`${text} ${url()}`), "_blank", "noopener");
+  };
   return (
     <span className="row" style={{ gap: 6 }}>
       <button type="button" onClick={share} title={user ? "Your link includes your handle, so you hear when someone joins through it." : undefined}>↗ {done || label}</button>
       <button type="button" className="mini" aria-label="Share on X" onClick={() => open("https://x.com/intent/post?text=")}>X</button>
       <button type="button" className="mini" aria-label="Share on WhatsApp" onClick={() => open("https://wa.me/?text=")}>WhatsApp</button>
+      {manual && (
+        <label style={{ flexBasis: "100%" }}>
+          Copy this link
+          <input readOnly autoFocus value={manual} onFocus={(e) => e.target.select()} />
+        </label>
+      )}
     </span>
   );
 }

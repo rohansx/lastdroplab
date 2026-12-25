@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, message } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
+type Stats = { challenges: number; testing: number; replicated: number; runs: number };
 type Maker = { handle: string; role: string; results: number; repeats: number; score: number };
 
 /** What the signed-in maker needs to do to move up one place. Credit is the only thing that moves it. */
@@ -24,8 +25,10 @@ function nudge(makers: Maker[], handle: string): string {
 export default function Makers() {
   const [makers, setMakers] = useState<Maker[] | null>(null);
   const [error, setError] = useState("");
+  const [stats, setStats] = useState<Stats | null>(null);
   const { user } = useAuth();
   useEffect(() => {
+    api<Stats>("/stats").then(setStats).catch(() => setStats(null));   // decorative: the page works without it
     api<Maker[]>("/leaderboard").then(setMakers).catch((e) => setError(message(e)));
   }, []);
   return (
@@ -37,6 +40,14 @@ export default function Makers() {
           Credit comes from accepted work. A result earns 1 point. Independently repeating someone else’s test earns 3,
           whether it agrees or not. Votes and popularity earn nothing.
         </p>
+        {stats && (
+          <div className="stats" aria-label="Lab numbers">
+            <div className="north"><b>{stats.replicated}</b><small>Independently repeated</small></div>
+            <div><b>{stats.testing}</b><small><Link href="/?sort=replication#board">Waiting for a repeat →</Link></small></div>
+            <div><b>{stats.runs}</b><small>Results on record</small></div>
+            <div><b>{stats.challenges}</b><small>Open challenges</small></div>
+          </div>
+        )}
         <p role="alert">{error}</p>
         {makers && !makers.length && <p>No accepted results yet. The first one puts you at the top.</p>}
         {makers && makers.length > 0 && (
