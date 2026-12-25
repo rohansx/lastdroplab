@@ -8,6 +8,7 @@ import { PREVIEW, mean, packed, score, unitOf, type Inputs } from "../workbench/
 import { Share } from "../workbench/Share";
 
 const MAIN = "warm_c";          // the one control on the first screen; the rest wait behind "Change the cup"
+const READY = 3_000;            // ms from opening the page until the slider works
 const FAST = 10_000;            // ms from opening the page
 
 /** One question a visitor can answer before reading anything. The score is the same calculation the Test page uses. */
@@ -16,7 +17,10 @@ export default function ChaiHero({ item, id }: { item: ChallengeDetail | null; i
   const unit = item?.protocol?.unit ?? "min";
   const [params, setParams] = useState<Inputs>(() => ({ ...model?.baseline }));
   const picked = useRef(new Set<string>());
-  useEffect(() => track("home_opened", id), [id]);
+  useEffect(() => {
+    track("home_opened", id);
+    if (performance.now() < READY) track("home_ready_fast", id);   // effects run once the slider answers to touch
+  }, [id]);
 
   /** Count a setting once the visitor lets go of the slider, not every step it passes. */
   function commit() {

@@ -7,6 +7,7 @@ import TapFigure, { ANGLES } from "../../components/TapFigure";
 import { api, gain, message, type Design, type Run } from "../../lib/api";
 import { useAuth, useGate } from "../../lib/auth";
 import { track } from "../../lib/track";
+import { studiesFor } from "../research/studies";
 import DesignPicker from "./DesignPicker";
 import Model from "./Model";
 import { MethodEditor } from "./ReviewerTools";
@@ -241,6 +242,11 @@ export default function Test({ item, go, reload }: PanelProps) {
           {real}
         </>
       )}
+      {studiesFor(item.id).map((s) => (
+        <p key={s.title} className="muted">
+          Where this comes from: <a href={s.source.href} target="_blank" rel="noopener">{s.source.label} ↗</a>. <Link href="/research">What could be wrong with it →</Link>
+        </p>
+      ))}
       {item.can.review && <MethodEditor item={item} reload={reload} />}
     </>
   );

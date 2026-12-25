@@ -11,7 +11,7 @@ type Queue = { briefs: (Challenge & { plan: Plan | null; similar: { id: string; 
 type Person = { id: string; handle: string; email: string; role: string; status: string };
 type Entry = { id: number; handle: string; action: string; target: string; detail: string; created: string };
 type Metrics = {
-  brief_opened: number; test_started: number; home_opened: number; activation: number | null; replay: number | null;
+  brief_opened: number; test_started: number; home_opened: number; ready: number | null; activation: number | null; replay: number | null;
   dare_opened: number; dare_edits: number | null; share_tapped: number; link_copied: number; real_test_opened: number; run_submitted: number; repeat_accepted: number; report_resolved: number;
   returning_makers: number; invited_signups: number; unresolved_reports: number; brief_to_test: number | null;
 };
@@ -265,6 +265,7 @@ export default function Review() {
               <div><b>{metrics.report_resolved}</b><small>Reports resolved</small></div>
               <div><b>{metrics.invited_signups}</b><small>Joined from a shared link</small></div>
               <div><b>{metrics.home_opened}</b><small>Homepage visitors, per day</small></div>
+              <div><b>{part(metrics.ready)}</b><small>Slider worked within 3 s</small></div>
               <div><b>{part(metrics.activation)}</b><small>Changed the score within 10 s</small></div>
               <div><b>{part(metrics.replay)}</b><small>Then tried a second setting</small></div>
               <div><b>{metrics.share_tapped}</b><small>Share taps (not proof it was sent)</small></div>

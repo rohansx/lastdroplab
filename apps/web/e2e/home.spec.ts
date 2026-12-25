@@ -37,7 +37,7 @@ test("the same cup scores the same on the homepage, the test and the dare a frie
   const score = await shown(page);
   await slider.press("ArrowLeft");
   await slider.press("End");
-  expect([...new Set(sent.filter((n) => n.startsWith("home_")))]).toEqual(   // the server also counts each once a day
+  expect([...new Set(sent.filter((n) => n.startsWith("home_") && n !== "home_ready_fast"))]).toEqual(   // the server also counts each once a day
     ["home_opened", "home_changed", "home_changed_fast", "home_replayed"]);
 
   await cup(page).getByRole("button", { name: /Challenge a friend/ }).click();
@@ -105,6 +105,14 @@ test("a visitor sees an example and what review means before being asked to sign
   await page.goto("/submit");
   await expect(page.getByText("The leaky lunchbox")).toBeVisible();
   await expect(page.getByRole("link", { name: /Sign in to start/ })).toHaveAttribute("href", "/login?next=%2Fsubmit");
+});
+
+test("a test says which study it comes from", async ({ page }) => {
+  await page.goto("/c/71/test");
+  await expect(page.getByRole("link", { name: /four legged tables/ })).toHaveAttribute("href", /arxiv\.org/);
+  await page.goto("/c/26/test");
+  await expect(page.getByText("Do it the usual way.")).toBeVisible();
+  await expect(page.getByText("Where this comes from")).toHaveCount(0);
 });
 
 test("home screens for review", async ({ page }) => {

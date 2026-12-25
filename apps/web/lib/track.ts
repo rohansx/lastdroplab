@@ -1,7 +1,7 @@
 import { api } from "./api";
 
 export type Tracked = "brief_opened" | "test_started" | "real_test_opened"
-  | "home_opened" | "home_changed" | "home_changed_fast" | "home_replayed"
+  | "home_opened" | "home_ready_fast" | "home_changed" | "home_changed_fast" | "home_replayed"
   | "share_tapped" | "link_copied" | "dare_opened" | "dare_edited";
 
 /**

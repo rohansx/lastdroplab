@@ -134,7 +134,7 @@ def activity(conn: Db) -> list[Row]:
 
 
 # Each is counted once per visitor, challenge and day. The browser works out "fast" and "replayed", so no times or sessions are stored.
-EVENTS = ("brief_opened", "test_started", "real_test_opened", "home_opened", "home_changed", "home_changed_fast", "home_replayed",
+EVENTS = ("brief_opened", "test_started", "real_test_opened", "home_opened", "home_ready_fast", "home_changed", "home_changed_fast", "home_replayed",
           "share_tapped", "link_copied", "dare_opened", "dare_edited")
 
 
@@ -179,5 +179,5 @@ def metrics(conn: Db, user: Reviewer) -> Row:
                     users.c.status == "active")),
                 unresolved_reports=conn.scalar(select(func.count()).select_from(reports)
                                                .where(reports.c.state == "open")),
-                brief_to_test=share("test_started", "brief_opened"), activation=share("home_changed_fast", "home_opened"),
+                brief_to_test=share("test_started", "brief_opened"), ready=share("home_ready_fast", "home_opened"), activation=share("home_changed_fast", "home_opened"),
                 replay=share("home_replayed", "home_changed"), dare_edits=share("dare_edited", "dare_opened"))

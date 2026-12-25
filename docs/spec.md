@@ -86,7 +86,7 @@ A dare shows the friend's settings with units, "Use their settings" and "Start o
 
 ### What is counted
 
-`EVENTS` in `apps/api/lab/profiles.py`, once per visitor, challenge and day, against a scrambled ID. The browser decides whether the first change came within ten seconds of opening the page, and whether a second setting was tried, so no times or sessions are stored. Settings are never sent. A tap on Share is an intent, not proof that anything was sent. Reviewers see the week's numbers. The first gate is a proposal: four of five fresh visitors change the score within ten seconds without help.
+`EVENTS` in `apps/api/lab/profiles.py`, once per visitor, challenge and day, against a scrambled ID. The browser decides whether the slider worked within three seconds, whether the first change came within ten seconds of opening the page, and whether a second setting was tried, so no times or sessions are stored. Settings are never sent. A tap on Share is an intent, not proof that anything was sent. Reviewers see the week's numbers. The first gate is a proposal: four of five fresh visitors change the score within ten seconds without help.
 
 ## Server runs
 
