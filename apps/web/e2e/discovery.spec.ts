@@ -85,7 +85,9 @@ test("vote, follow and save are separate and show up privately in My notebook", 
   await maker.page.goto("/c/22");
   await maker.page.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(maker.page.getByRole("button", { name: "✓ Following" })).toBeVisible();
+  const kept = maker.page.waitForResponse((r) => r.url().endsWith("/save") && r.ok());   // the button changes before the server answers
   await maker.page.getByRole("button", { name: "☆ Save" }).click();
+  await kept;
   await expect(maker.page.getByRole("button", { name: "★ Saved" })).toBeVisible();
   await expect(maker.page.locator('[role="tabpanel"] [data-signal="vote"]')).toHaveText("↑ 0");
   await maker.page.goto("/me");

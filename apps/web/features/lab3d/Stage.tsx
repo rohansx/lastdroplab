@@ -13,8 +13,8 @@ const TALLER = 8;           // the chair's floor is uneven by millimetres; drawn
 const FPS = 60, REST = 45;  // frames held at the end before it starts again
 
 /** Where to stand for each scene, in cm: camera, target, and how far apart the two lanes are. */
-const VIEW: Record<string, { from: [number, number, number]; at: [number, number, number]; apart: number; fov: number }> = {
-  "speed-bump/1": { from: [12, 15, 44], at: [18, 1.5, 0], apart: 8, fov: 30 },
+const VIEW: Record<string, { from: [number, number, number]; at: [number, number, number]; apart: number; fov: number; wide?: number }> = {
+  "speed-bump/1": { from: [12, 15, 44], at: [18, 1.5, 0], apart: 8, fov: 30, wide: 2.5 },
   "square-wheel/1": { from: [6, 11, 33], at: [10, 2, 0], apart: 6, fov: 30 },
   "cup-tilt/1": { from: [0, 17, 58], at: [0, 5.5, 0], apart: 0, fov: 30 },
   "wobbly-chair/1": { from: [18, 78, 235], at: [0, 30, 0], apart: 0, fov: 30 },
@@ -155,7 +155,7 @@ function Lane({ template, params, which, track, mine, clock }: {
 /** Step back on a narrow screen, so the whole scene fits whatever its shape. */
 function Fit({ view }: { view: (typeof VIEW)[string] }) {
   const { camera, size } = useThree();
-  const far = Math.max(1, 1.75 / (size.width / size.height));
+  const far = Math.max(1, (view.wide ?? 1.75) / (size.width / size.height));
   useEffect(() => {
     camera.position.set(...view.from.map((v, i) => view.at[i] + (v - view.at[i]) * far) as [number, number, number]);
     camera.lookAt(...view.at);
