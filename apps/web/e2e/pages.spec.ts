@@ -92,7 +92,7 @@ test("the research shelf states its doubts, and every entry leads to a live chal
   await expect(page.getByRole("heading", { name: "What can we reproduce?" })).toBeVisible();
   const entries = page.getByRole("article");
   await expect(entries).toHaveCount(6);
-  const leadsTo = ["The splash-free bowl", "The wobbly chair", "The chai that stays hot", "The untippable cup", "The flush plume", "One sheet, longest flight"];
+  const leadsTo = ["The splash-free bowl", "The wobbly chair", "The chai that stays hot", "The untippable cup", "Squat pan splash", "One sheet, longest flight"];
   for (const [i, entry] of (await entries.all()).entries()) {
     await expect(entry.getByText("Doubts")).toBeVisible();
     await expect(entry.getByRole("link", { name: /opens another site/ })).toHaveAttribute("rel", "noopener");

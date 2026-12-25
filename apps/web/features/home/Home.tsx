@@ -26,6 +26,7 @@ const PLAY = [
   { id: "80", title: "Does a wider cup cool faster?", hook: "Change the cup. Watch the minutes above 60 °C." },
   { id: "71", title: "Can you stop the wobble without folding a napkin?", hook: "Turn the chair. Less lift is better." },
   { id: "5", title: "Can you make three streams land at a gentler angle?", hook: "Bend the bowl. Watch the landing angle. Splash still needs a towel test." },
+  { id: "10", title: "What shape of toilet doesn’t splash back?", hook: "Widen the bowl. Watch the water jump." },
   { id: "14", title: "Which speed bump throws you up the least?", hook: "Stretch the bump. Watch a wheel fly off it in 3D." },
   { id: "68", title: "How far can a table tilt before the cup goes?", hook: "Widen the base. Watch the cup slip or tip in 3D." },
   { id: "74", title: "How round does a square wheel need to be?", hook: "Round the corners. Watch it bump along in 3D." },

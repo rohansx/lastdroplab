@@ -17,6 +17,8 @@ import { download, partFor, stl } from "./cad";
 
 const Stage = dynamic(() => import("../lab3d/Stage"), { ssr: false, loading: () => <div className="viewer" /> });
 
+const Landing = dynamic(() => import("../lab3d/Landing"), { ssr: false, loading: () => <div className="viewer" /> });
+
 const CASES: Partial<Record<string, string>> = {   // what the headline number averages over
   "chai-cooling/1": "three room temperatures", "wobbly-chair/1": "three floors", "splash-bowl/1": "three streams", "cup-tilt/1": "three tables",
 };
@@ -144,6 +146,7 @@ export default function Model({ item, onSaved }: { item: ChallengeDetail; onSave
       )}
       </div>
       </div>
+      {model.template === "splash-bowl/1" && <Landing params={params} />}
       {part && (
         <details style={{ marginTop: 14 }}>
           <summary>Build it and test it for real</summary>

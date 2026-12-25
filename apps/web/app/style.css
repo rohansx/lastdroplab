@@ -241,6 +241,9 @@ h4 { margin: 22px 0 8px; }
 .stage .viewer { height: clamp(260px, 46vh, 460px); margin-bottom: 10px; touch-action: pan-y; }
 .stage[aria-busy="true"] canvas { opacity: .55; }
 .stage canvas { transition: opacity .2s; }
+.stage .viewer.pair { display: grid; grid-template: minmax(0, 1fr) / 1fr 1fr; gap: 10px; }
+.stage .pair .key { background: var(--diagram); padding-right: 8px; }
+.stage .viewer.close { height: 240px; }
 .stage .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; }
 .stage .key { position: absolute; left: 14px; top: 12px; z-index: 1; display: flex; gap: 14px; font-size: 14px; font-weight: 600; pointer-events: none; }
 .stage .key span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 2px solid var(--ink); border-radius: 3px; background: var(--card); }

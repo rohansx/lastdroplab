@@ -71,7 +71,7 @@ export default function Workbench({ id, station }: { id: string; station: Statio
   if (!item) return <p className="page muted">Loading workbench…</p>;
 
   const counts: Partial<Record<Station, number>> = { results: item.runs, discuss: item.comments };
-  const wide = station === "test" && Boolean(item.model);   // the 3D view needs the room, and the tabs already say where you are
+  const wide = station === "test" && (Boolean(item.model) || item.playable);   // the 3D view needs the room, and the tabs already say where you are
   const Panel = { brief: Brief, test: Test, results: Results, discuss: Discuss }[station];
   return (
     <div className="page">

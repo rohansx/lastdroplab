@@ -45,10 +45,10 @@ export const studies: Study[] = [
     title: "Poseidon’s Kiss", evidence: "2D simulation",
     summary: "A study of toilet splashback. Its best computer-designed bowl cut high splashes from 17 to 8 in 120 simulated drops, while the typical splash barely changed. Two connected sheets of paper lowered the splash in 115 of 150 drops. One sheet made no reliable difference.",
     method: "A two-dimensional fluid solver, with designs tested on drops the search had not seen, then rebuilt with four sets of compiler settings.",
-    doubt: "No physical toilets were involved. The bowl result is not statistically firm (p = 0.09), and an independent review found it also depends on how the falling object moves.",
+    doubt: "No physical toilets were involved. The bowl result is not statistically firm (p = 0.09), and an independent review found it also depends on how the falling object moves. We wrote our own flat water engine and dropped 900 balls. Wider bowls splashed less on all three grid sizes, by amounts that differ, and depth gave no steady answer.",
     reuse: "No licence is stated, so the lab links to it and copies nothing.",
     source: { href: "https://github.com/noclipepe/poseidons-kiss", label: "Read the study and its review" },
-    tryIt: { href: "/c/11", label: "Test rim angles on a miniature bowl" },
+    tryIt: { href: "/c/10/test", label: "Drop one into two bowls" },
   },
   {
     title: "How far does a paper dart glide?", evidence: "Hand-thrown tests",

@@ -145,7 +145,7 @@ test("a crafted link cannot cast a vote or send a signed-in visitor off the site
 test("a visitor can play with a model from the homepage without signing in", async ({ page }) => {
   await page.goto("/");
   const play = page.getByRole("region", { name: "Play now" });
-  await expect(play.getByRole("link")).toHaveCount(6);
+  await expect(play.getByRole("link")).toHaveCount(7);
   await play.getByRole("link", { name: /three streams land/ }).click();
   const model = page.getByRole("region", { name: "Model" });
   await expect(model.getByRole("img", { name: /Bowl from the side/ })).toBeInViewport();   // lands on the toy, not on the method

@@ -39,7 +39,8 @@ def _current(column):
             .correlate(challenges).scalar_subquery())
 
 
-PLAYABLE = func.coalesce(_current(protocols.c.template).in_(tuple(templates.TEMPLATES)), False)
+WATCH = ("10",)   # simulated water in the browser, with nothing for the server to score
+PLAYABLE = func.coalesce(_current(protocols.c.template).in_(tuple(templates.TEMPLATES)), False) | challenges.c.id.in_(WATCH)
 SUMMARY = [challenges, VOTES, COMMENTS, RUNS, BEST, AUTHOR, PLAYABLE.label("playable"), _current(protocols.c.min_pairs).label("min_pairs")]
 
 

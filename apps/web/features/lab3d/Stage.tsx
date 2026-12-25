@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { BUMP, CUP_HIGH, FEET, LEG, TYRE, WHEELS, ground, road, type Frame, type Inputs, type Track } from "./physics";
 import { TURNS } from "../workbench/chair";
 import { PLAIN } from "./plain";
-import type { Job, Reply } from "./worker";
+import { run } from "./engine";
 
 const INK = "#222723", BLUE = "#214ac3", PAPER = "#fffdf9", SOFT = "#c9d5fa", GREY = "#dedcd0";
 const TALLER = 8;           // the chair's floor is uneven by millimetres; drawn as is, nobody could see it
@@ -20,22 +20,6 @@ const VIEW: Record<string, { from: [number, number, number]; at: [number, number
   "wobbly-chair/1": { from: [18, 78, 235], at: [0, 30, 0], apart: 0, fov: 30 },
 };
 const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46 };   // these two stand side by side instead
-
-/** One worker for the page. Each request gets its own answer, whatever order they finish in. */
-let worker: Worker | null = null, asked = 0;
-const waiting = new Map<number, (r: Reply) => void>();
-function run(job: Omit<Job, "id">): Promise<Track> {
-  if (!worker) {
-    worker = new Worker(new URL("./worker.ts", import.meta.url));
-    worker.onmessage = ({ data }: MessageEvent<Reply>) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
-    worker.onerror = () => { waiting.forEach((done, id) => done({ id, error: "stopped" })); waiting.clear(); worker = null; };
-  }
-  const id = ++asked;
-  return new Promise((done, fail) => {
-    waiting.set(id, (r) => (r.track ? done(r.track) : fail(new Error(r.error))));
-    worker!.postMessage({ ...job, id });
-  });
-}
 
 function outline(points: [number, number][]): THREE.Shape {
   const shape = new THREE.Shape();

@@ -16,6 +16,7 @@ import type { PanelProps } from "./Workbench";
 
 // The 3D viewer is heavy, so it is only fetched when someone asks to inspect the model.
 const Viewer = dynamic(() => import("./Viewer"), { ssr: false, loading: () => <p className="muted">Loading 3D model…</p> });
+const Plop = dynamic(() => import("../lab3d/Plop"), { ssr: false, loading: () => <div className="viewer" /> });
 const HAS_MODEL = new Set(["1"]);   // ponytail: one hand-built scene; make this a challenge field with the second model.
 
 // How a filled-in table looks. Never a result, and never put into the form.
@@ -120,6 +121,7 @@ export default function Test({ item, go, reload }: PanelProps) {
     }
   }
   const playing = Boolean(item.model && !original);
+  const water = item.playable && !item.model && !original;      // simulated water to watch, with nothing to score
   const real = (
     <>
       <ol className="how">
@@ -231,8 +233,9 @@ export default function Test({ item, go, reload }: PanelProps) {
         </>
       ) : (
         <>
+          {water && <Plop />}
           <h3>Try it at home</h3>
-          {!original && (
+          {!original && !water && (
             <p className="callout">
               <b>No 3D engine for this one yet.</b> See one working on <Link href="/c/14/test">the speed bump</Link>,{" "}
               <Link href="/c/68/test">the untippable cup</Link>, <Link href="/c/71/test">the wobbly chair</Link> or{" "}
