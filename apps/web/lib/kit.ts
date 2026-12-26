@@ -24,7 +24,7 @@ const KIT: Record<string, string> = {
   "22": "two wrist cuffs, model arm, cup, kitchen scale",
   "23": "toothbrushes, dark card",
   "24": "bottles, gel, kitchen scale, timer",
-  "25": "two cups, cold water, measuring jug",
+  "25": "two clear cups, cold water, a metronome app, camera",
   "26": "biscuits, warm tea, timer",
   "27": "paper pouches, cereal, kitchen scale",
   "28": "splash shields, dropper, cold water, paper",

@@ -5,6 +5,7 @@
  */
 import { FLOORS, TURNS, height } from "../workbench/chair";
 import { DOUGHS, droop, sag } from "../workbench/pizza";
+import { SECONDS, STEPS, climb, sway, waves } from "../workbench/walk";
 import { BOTTLE, DOOR, LEANS, ROW, SLOPES, TAPS } from "../workbench/home";
 
 type Rapier = typeof import("@dimforge/rapier3d-compat").default;
@@ -13,7 +14,7 @@ type Body = ReturnType<World["createRigidBody"]>;
 export type Inputs = Record<string, number>;
 /** x, y, z and a quaternion for the moving thing, then how far the whole table is tilted, in degrees. */
 export type Frame = [number, number, number, number, number, number, number, number];
-/** `others` holds the same for any further moving things, such as the rest of a row. `bends` holds, for each frame, the slope along something soft. */
+/** `others` holds the same for any further moving things, such as the rest of a row. `bends` holds, for each frame, the slope along something soft, or the size of each wave in a cup. */
 export type Track = { value: number; frames: Frame[]; others?: Frame[][]; bends?: number[][] };
 
 const G = 981;
@@ -245,10 +246,17 @@ function slice(p: Inputs, which: number): Track {
   return { value: sag(droop(p.curl_deg, DOUGHS[which])), frames: bends.map((): Frame => [0, 0, 0, 0, 0, 0, 1, 0]), bends };
 }
 
-export const playable = (template: string) => template in RUNS || template === "pizza-flop/1";
+/** Also not Rapier: tea in a cup as small waves, solved exactly. Lengths in cm, as everywhere in a picture. */
+function walking(p: Inputs, which: number): Track {
+  const steps = STEPS[which], each = waves(p, steps), times = Array.from({ length: 60 * SECONDS }, (_, i) => i / 60);
+  return { value: climb(p, steps), frames: times.map((t): Frame => [100 * sway(steps, t), 0, 0, 0, 0, 0, 1, 0]), bends: times.map((t) => each.map((f) => 100 * f(t))) };
+}
+
+const SOLVED: Record<string, (p: Inputs, which: number) => Track> = { "pizza-flop/1": slice, "chai-walk/1": walking };
+export const playable = (template: string) => template in RUNS || template in SOLVED;
 
 export async function simulate(template: string, params: Inputs, which: number): Promise<Track> {
-  if (template === "pizza-flop/1") return slice(params, which);
+  if (template in SOLVED) return SOLVED[template](params, which);
   const R = await load();
   const w = world(R, 0.001);
   try {

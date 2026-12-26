@@ -1,5 +1,5 @@
 """Studio: forks keep their parent, protocols choose their statistic, and the cup model is scored on the server."""
-from math import cos, pi, radians, sin
+from math import cos, pi, radians, sin, sqrt, tanh
 
 import pytest
 
@@ -26,10 +26,27 @@ def test_cup_model_fixture():
 
 
 def test_household_models_are_scored_on_the_server(maker):
-    for cid, params, before, after in (("38", dict(curl_deg=120), 112.48, 18.87), ("17", dict(gap_mm=10, depth_mm=40), 8, 0), ("50", dict(weight_g=90), 68.4, 3.52), ("42", dict(open_deg=45), 88.58, 47.94)):
+    for cid, params, before, after in (("25", dict(mouth_mm=60, tea_ml=200), 6.56, 3.88), ("38", dict(curl_deg=120), 112.48, 18.87), ("17", dict(gap_mm=10, depth_mm=40), 8, 0), ("50", dict(weight_g=90), 68.4, 3.52), ("42", dict(open_deg=45), 88.58, 47.94)):
         r = maker.post(API + f"/challenges/{cid}/model-runs", json=dict(params=params))
         assert r.status_code == 201, r.text
         assert (r.json()["baseline"], r.json()["variant"]) == (pytest.approx(before, abs=.05), pytest.approx(after, abs=.05))
+
+
+def test_walking_tea_matches_its_equations_stepped_through_time():
+    """The template solves each wave exactly. Here the same springs are pushed forward in small steps instead."""
+    for mouth, ml in ((80, 200), (90, 150), (50, 300)):
+        r, dt = mouth / 2000, 5 / 20000
+        deep = ml / 1e6 / (pi * r * r)
+        for steps, known in zip((1.5, 1.9, 2.3), templates._walk(dict(mouth_mm=mouth, tea_ml=ml))):
+            w, high = 2 * pi * steps, 0
+            waves = [[0, 0, 9.81 * e / r * tanh(e * deep / r), part * r / 9.81] for e, part in templates.SLOSH]
+            for i in range(20000):
+                for wave in waves:
+                    x, v, own2, share = wave
+                    wave[1] += dt * (own2 * share * .005 * w * w * sin(w * (i + .5) * dt) - own2 * x - .04 * sqrt(own2) * v)
+                    wave[0] += dt * wave[1]
+                high = max(high, abs(sum(wave[0] for wave in waves)))
+            assert known == pytest.approx(1000 * high, rel=.01)
 
 
 @pytest.mark.parametrize("curl", (0, 40, 120))

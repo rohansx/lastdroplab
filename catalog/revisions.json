@@ -137,5 +137,19 @@
       "min_pairs": 3,
       "constraints": "Matching slices about 18 cm long and 12 cm wide, held only by the crust. The earlier test, which did not say how to hold them, is protocol v1."
     }
+  },
+  {
+    "id": 25,
+    "version": 2,
+    "title": "Chai on the move",
+    "metric": "Slosh up the side (mm)",
+    "brief": "Your cup is fine until you start walking. Does a narrow glass spill less than a wide mug with the same tea in it?",
+    "method": "Use cold water with a drop of colour, in clear, straight-sided cups. Fill your usual cup and your chosen cup with the same amount, leaving plenty of room. Mark the still water line. Hold the cup in one hand, walk ten steps in time with a metronome app, and film the cup from the side with someone walking beside you, or with the camera on a table as you pass. Read off how far the water climbs above the mark at the wall. Do it at 90, 114 and 138 steps a minute, taking turns between the cups, on a clear, dry floor. Plastic cups are safest.",
+    "protocol": {
+      "direction": "lower",
+      "template": "chai-walk/1",
+      "min_pairs": 3,
+      "constraints": "Cold water only, round straight-sided cups, same person and same pace. The earlier test, which measured the spill itself, is protocol v1."
+    }
   }
 ]

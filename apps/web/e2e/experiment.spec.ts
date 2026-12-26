@@ -113,14 +113,14 @@ test.describe("result, review, repeat, replicated", () => {
 test("invalid and incomplete readings are refused without losing the form", async ({ browser }) => {
   const maker = await person(browser, "careful");
   const page = maker.page;
-  await page.goto("/c/25/test");
+  await page.goto("/c/36/test");
   await page.getByLabel("Trial 1 baseline").fill("9");
   await page.getByLabel("Trial 1 your design").fill("4");
   await page.getByLabel("Notes").fill("Only one trial so far.");
   await page.getByLabel("Trial 2 baseline").fill("8");
   await page.getByRole("button", { name: "Remove trial 3" }).click();
   await page.getByRole("button", { name: /Post result/ }).click();   // trial 2 is half filled: browser validation stops it
-  await expect(page).toHaveURL(/\/c\/25\/test$/);
+  await expect(page).toHaveURL(/\/c\/36\/test$/);
   await page.getByRole("button", { name: "Remove trial 2" }).click();
   await expect(page.getByText(/Add 2 more to be ranked/)).toBeVisible();
   await page.getByRole("button", { name: /Post result/ }).click();   // no photo yet: asked for, readings kept
@@ -129,7 +129,7 @@ test("invalid and incomplete readings are refused without losing the form", asyn
   await page.locator('input[type="file"]').setInputFiles(evidence);
   await page.getByRole("button", { name: /Post result/ }).click();
   await expect(page).toHaveURL(/\/results\?run=/);
-  await expect(page.locator(".post").first()).toContainText("5 ml less · 55.6%");
+  await expect(page.locator(".post").first()).toContainText("5 g less · 55.6%");
   await maker.context.close();
 });
 

@@ -45,6 +45,13 @@ export const PLAIN: Record<string, Plain> = {
     cases: ["Slight slope", "Steeper", "Steepest"], start: 1, less: "Stays closer", more: "Rolls further", reading: "rolling",
     note: "Two seconds, at real speed. The orange coins are taped to the flat base, off centre.",
   },
+  "chai-walk/1": {
+    ask: "Why does your chai spill when you walk?", hint: "I rush to my desk with a full cup",
+    ideas: [{ label: "A narrow glass", params: { mouth_mm: 60, tea_ml: 200 } }, { label: "A wide mug", params: { mouth_mm: 90, tea_ml: 200 } }],
+    cases: ["Stroll", "Normal walk", "In a hurry"], start: 2, less: "Calmer", more: "Sloshier", reading: "slosh up the side",
+    by: "Worked out live in your browser with small-wave theory.",
+    note: "Real speed, seen from beside you as you walk. Each cup is drawn with 15 mm of room above the tea. Over the rim means it would spill. In a wide cup with little tea, take the number as rough: real tea swirls and breaks.",
+  },
   "pizza-flop/1": {
     ask: "Why does your pizza slice flop, and how do you stop it?", hint: "I hate cheese on my shirt",
     ideas: [{ label: "A gentle curl", params: { curl_deg: 40 } }, { label: "A proper fold", params: { curl_deg: 120 } }],

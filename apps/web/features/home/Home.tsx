@@ -30,7 +30,7 @@ const PLAY = [
   { id: "50", title: "How do you stop a bottle rolling away?", hook: "Tape coins to its base. Find the point where it stays." },
   { id: "17", title: "How do you stop one shampoo bottle knocking over the rest?", hook: "Move them closer, or further apart. The middle is the trap." },
   { id: "38", title: "Why does your pizza slice flop?", hook: "Curl the crust a little. Watch the tip come up." },
-  { id: "57", title: "How do you stop the water surging when a tanker brakes?", hook: "Add walls inside. Watch the water calm down." },
+  { id: "25", title: "Why does your chai spill when you walk?", hook: "Change the cup. Watch it calm down, or go wild." },
 ];
 type Stats = { challenges: number; testing: number; replicated: number; runs: number; makers: number };
 

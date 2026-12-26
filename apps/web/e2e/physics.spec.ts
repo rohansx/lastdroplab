@@ -4,6 +4,7 @@ import { simulate, type Inputs } from "../features/lab3d/physics";
 import { FLOORS, TURNS, gap } from "../features/workbench/chair";
 import { bottle, door, fallen } from "../features/workbench/home";
 import { SLICE, droop, pizza, sag } from "../features/workbench/pizza";
+import { walk } from "../features/workbench/walk";
 
 // The browser's engine against answers worked out another way. No page is opened. 2% or 0.2 mm, as on the server.
 async function check(template: string, params: Inputs, known: number[], slack = 0.2) {
@@ -60,6 +61,13 @@ test("a slice of pizza droops as the server says, and as the textbook says when 
   for (const [curl_deg, known] of [[0, [75.7, 116.1, 145.6]], [40, [31.8, 59.1, 96.1]], [120, [8.3, 16.4, 31.9]]] as const) {
     pizza({ curl_deg }).forEach((v, i) => expect(v).toBeCloseTo(known[i], 0));
     await check("pizza-flop/1", { curl_deg }, [...known]);
+  }
+});
+
+test("tea in a walking cup climbs as the server says", async () => {
+  for (const [mouth_mm, tea_ml, known] of [[80, 200, [2.7, 5.7, 11.2]], [60, 200, [1.9, 3.2, 6.5]], [90, 200, [3.1, 7.5, 16.8]]] as const) {
+    walk({ mouth_mm, tea_ml }).forEach((v, i) => expect(Math.abs(v - known[i])).toBeLessThan(0.06));
+    await check("chai-walk/1", { mouth_mm, tea_ml }, [...known]);
   }
 });
 

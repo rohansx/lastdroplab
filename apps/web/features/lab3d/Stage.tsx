@@ -7,6 +7,7 @@ import { BUMP, CUP_HIGH, FEET, LEG, TYRE, WHEELS, ground, road, type Frame, type
 import { TURNS } from "../workbench/chair";
 import { BOTTLE, DOOR, ROW } from "../workbench/home";
 import { SLICE } from "../workbench/pizza";
+import { ROOTS, deepOf } from "../workbench/walk";
 import { PLAIN } from "./plain";
 import { run } from "./engine";
 
@@ -24,7 +25,7 @@ const VIEW: Record<string, { from: [number, number, number]; at: [number, number
   "pizza-flop/1": { from: [24, 15, 52], at: [8, -5, 0], apart: 17, fov: 30, wide: 1.5 },
   "door-slam/1": { from: [30, 230, 620], at: [0, 95, 0], apart: 0, fov: 30 },
 };
-const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46, "door-slam/1": 75 };   // these stand side by side instead
+const SIDE: Record<string, number> = { "cup-tilt/1": 13, "wobbly-chair/1": 46, "door-slam/1": 75, "chai-walk/1": 6.5 };   // these stand side by side instead
 
 const ROWS = 120, ACROSS = 64, HOLES = [[0.19, -0.5], [0.24, 0.42], [0.42, -0.1], [0.64, 0.1]];   // pepperoni: how far along, how far across
 /** A slice of pizza, bent along its length as worked out and curled across. */
@@ -76,11 +77,60 @@ function Pizza({ curl, bends, clock, mine }: { curl: number; bends: number[][]; 
   );
 }
 
+/** J1, the shape of a wave across a round cup. A few terms are plenty below 9. */
+function j1(x: number): number {
+  let term = x / 2, sum = term;
+  for (let k = 1; k < 20; k++) sum += term *= -(x * x) / 4 / (k * (k + 1));
+  return sum;
+}
+const RINGS = 14, ROUND = 56;
+/** Tea sloshing in a clear cup. */
+function Tea({ params, bends, sways, clock, mine }: { params: Inputs; bends: number[][]; sways: Frame[]; clock: RefObject<number>; mine: boolean }) {
+  const r = params.mouth_mm / 20, deep = deepOf(params) * 100, line = mine ? BLUE : INK, cup = useRef<THREE.Group>(null);
+  const { tea, shape, glass } = useMemo(() => {
+    const g = new THREE.BufferGeometry(), faces: number[] = [], at = (i: number, j: number) => i * ROUND + (j % ROUND);
+    for (let i = 0; i <= RINGS; i++) for (let j = 0; j < ROUND; j++) faces.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((RINGS + 2) * ROUND * 3), 3)).setIndex(faces);   // rings from the middle out, then the foot of the wall
+    return {
+      tea: g, shape: Array.from({ length: RINGS + 1 }, (_, i) => ROOTS.map((e) => j1((e * i) / RINGS) / j1(e))),
+      glass: [[0, 0], [r, 0], [r, deep + ROOM]].map(([x, y]) => new THREE.Vector2(x, y)),
+    };
+  }, [r, deep]);
+  useEffect(() => () => tea.dispose(), [tea]);
+  useFrame(() => {
+    const n = Math.min(Math.floor(clock.current), bends.length - 1), at = tea.attributes.position;
+    cup.current?.position.setX(sways[n][0]);
+    for (let i = 0, k = 0; i <= RINGS + 1; i++) {
+      const out = (Math.min(i, RINGS) / RINGS) * r * 0.985, high = i > RINGS ? 0 : bends[n].reduce((sum, q, m) => sum - q * shape[i][m], 0);
+      for (let j = 0; j < ROUND; j++, k++) {
+        const a = (2 * Math.PI * j) / ROUND;
+        at.setXYZ(k, out * Math.cos(a), i > RINGS ? 0.05 : Math.max(0.05, deep + high * Math.cos(a)), out * Math.sin(a));
+      }
+    }
+    at.needsUpdate = true;
+    tea.computeVertexNormals();
+  });
+  return (
+    <group ref={cup}>
+      <mesh geometry={tea} frustumCulled={false}><meshStandardMaterial color="#b9814f" side={THREE.DoubleSide} /></mesh>
+      <mesh><latheGeometry key={`${r} ${deep}`} args={[glass, 56]} /><meshStandardMaterial color={mine ? SOFT : PAPER} transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} /></mesh>
+      {[0, deep + ROOM].map((y) => <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[r, 0.05, 8, 64]} /><meshBasicMaterial color={line} /></mesh>)}
+    </group>
+  );
+}
+
 /** How long a row of bottles is, and where to stand to see all of it, with room for the last one to fall. */
 const long = (p: Inputs) => ((ROW.many - 1) * (p.gap_mm + p.depth_mm)) / 10;
 function rowView(length: number): (typeof VIEW)[string] {
   const far = (length + 45) * 1.25;
   return { from: [length * 0.3, far * 0.5, far], at: [length / 2 + 6, 6, 0], apart: 46, fov: 30 };
+}
+
+const ROOM = 1.5;   // cm of cup drawn above the still tea
+const tall = (p: Inputs) => deepOf(p) * 100 + ROOM;
+function cupView(height: number): (typeof VIEW)[string] {
+  const far = Math.max(36, (height + 5) * 2.1);
+  return { from: [0, height * 0.42 + far * 0.27, far], at: [0, height * 0.42, 0], apart: 0, fov: 30 };
 }
 
 function outline(points: [number, number][]): THREE.Shape {
@@ -217,7 +267,7 @@ function Lane({ template, params, which, track, mine, clock }: {
     if (table.current) table.current.rotation.z = (-f[7] * Math.PI) / 180;
   });
   const path = useMemo(() => track.frames.map((f): [number, number, number] => [f[0] - from, f[1], 1.6]), [track, from]);
-  const side = SIDE[template] ?? 0, apart = template === "bottle-row/1" ? rowView(0).apart : VIEW[template].apart;
+  const side = SIDE[template] ?? 0, apart = template === "bottle-row/1" ? rowView(0).apart : VIEW[template]?.apart ?? 0;
   return (
     <group position={side ? [(mine ? side : -side) - (template === "door-slam/1" ? 40 : 0), 0, 0] : [0, 0, mine ? apart / 2 : -apart / 2]}>
       <group ref={table}>
@@ -233,7 +283,8 @@ function Lane({ template, params, which, track, mine, clock }: {
         {template === "bottle-row/1" && <mesh position={[long(params) / 2 + 6, -0.6, 0]}><boxGeometry args={[long(params) + 42, 1.2, 16]} /><meshStandardMaterial color={GREY} /><Edges color={INK} /></mesh>}
         {track.others && <group ref={rest}>{track.others.map((_, i) => <group key={i}><Thing template={template} params={params} which={which} mine={mine} /></group>)}</group>}
         {chair && <ChairFloor which={which} />}
-        {track.bends ? <Pizza curl={params.curl_deg} bends={track.bends} clock={clock} mine={mine} />
+        {track.bends && template === "chai-walk/1" ? <Tea params={params} bends={track.bends} sways={track.frames} clock={clock} mine={mine} />
+          : track.bends ? <Pizza curl={params.curl_deg} bends={track.bends} clock={clock} mine={mine} />
           : <group ref={thing}><Thing template={template} params={params} which={which} mine={mine} /></group>}
         {(rolls || template === "speed-bump/1") && <Line points={path} color={mine ? BLUE : INK} lineWidth={1.6} />}
       </group>
@@ -266,8 +317,9 @@ export default function Stage({ template, params, baseline, unit, higher }: {
   const plain = PLAIN[template];
   const [which, setWhich] = useState(plain.start ?? 0);
   const [pair, setPair] = useState<{ tracks: [Track, Track]; params: Inputs; which: number } | null>(null);
-  const span = template === "bottle-row/1" ? Math.max(long(baseline), long(pair?.params ?? params)) : 0;
-  const view = useMemo(() => VIEW[template] ?? rowView(span), [template, span]);
+  const size = template === "bottle-row/1" ? long : template === "chai-walk/1" ? tall : () => 0;      // some scenes change size with the settings
+  const span = Math.max(size(baseline), size(pair?.params ?? params));
+  const view = useMemo(() => VIEW[template] ?? (template === "chai-walk/1" ? cupView : rowView)(span), [template, span]);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(true);
   const [playing, setPlaying] = useState(true);

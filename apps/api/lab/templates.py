@@ -153,6 +153,29 @@ def _door(p, wide=0.8, g=9.81):
     return [100 * sqrt(3 * g * wide * sin(radians(lean)) * (1 - cos(radians(p["open_deg"])))) for lean in (1, 2, 3)]
 
 
+SLOSH = tuple((e, 2 / (e * e - 1)) for e in (1.8412, 5.3314, 8.5363))   # roots of J1', and each wave's share of the climb at the wall
+
+
+def _walk(p, sway=0.005, damp=0.02, g=9.81):
+    """Highest climb of the tea at the wall, in mm, over five seconds of walking at 1.5, 1.9 and 2.3 steps a second.
+
+    Small-wave theory for a round, straight-sided cup that sways 5 mm each way with every step. Each wave across the cup is a
+    spring that the steps push; near its own rhythm it builds up. Solved exactly, starting from still tea."""
+    r, out = p["mouth_mm"] / 2000, []
+    deep = p["tea_ml"] / 1e6 / (pi * r * r)
+    for steps in (1.5, 1.9, 2.3):
+        w, waves = 2 * pi * steps, []
+        for e, part in SLOSH:
+            own = sqrt(g * e / r * tanh(e * deep / r))
+            push, lag, slow = part * r * own * own * sway * w * w / g, own * own - w * w, damp * own
+            size, swing = lag * lag + (2 * slow * w) ** 2, own * sqrt(1 - damp * damp)
+            a, b = push * lag / size, -2 * push * slow * w / size
+            waves.append((a, b, slow, swing, (-slow * b - a * w) / swing))
+        out.append(1000 * max(abs(sum(a * sin(w * t) + b * cos(w * t) + exp(-slow * t) * (c * sin(q * t) - b * cos(q * t))
+                                      for a, b, slow, q, c in waves)) for t in (i / 120 for i in range(601))))
+    return out
+
+
 # Weight over stiffness, per cubic metre. Chosen, not measured: held flat, an 18 cm slice of each droops by 7.6, 11.6 and 14.6 cm.
 DOUGHS = (2000, 4000, 8000)
 
@@ -255,6 +278,15 @@ TEMPLATES = {
         baseline=dict(open_deg=90),
         note="A door 80 cm wide that swings shut because its hinges lean by 1, 2 or 3 degrees. It leaves out wind, hinge friction, "
              "the cushion of air and the latch."),
+    "chai-walk/1": dict(
+        title="Chai on the move", formula=_walk,
+        inputs=dict(mouth_mm=dict(label="Width inside", unit="mm", min=50, max=90, step=5),
+                    tea_ml=dict(label="Tea in it", unit="ml", min=150, max=300, step=10)),
+        baseline=dict(mouth_mm=80, tea_ml=200),
+        note="A round, straight-sided cup that sways 5 mm forwards and back with every step, for five seconds at 1.5, 1.9 and 2.3 steps a second. "
+             "The sway and the drag on the waves (2% of critical) are assumed, not measured. It spills if the climb is more than the room "
+             "left above the tea. This is a small-wave theory, so it is rough for wide cups with little tea, where real tea swirls and breaks. "
+             "It leaves out side-to-side sway, your wrist steadying the cup, bumps, lids and thick or frothy drinks."),
     "pizza-flop/1": dict(
         title="Drooping slice", formula=_pizza,
         inputs=dict(curl_deg=dict(label="How much you curl the crust", unit="°", min=0, max=120, step=10)),
